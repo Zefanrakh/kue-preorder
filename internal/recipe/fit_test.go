@@ -91,30 +91,33 @@ func TestFitAffine_SingleUnitCountFitsThroughOrigin(t *testing.T) {
 }
 
 // An amount that does not change with the units is a flat line, not a fall.
-// Rounding in the least-squares sums can leave a slope of about -1e-16 on
-// such data; it must fit as b = 0 (#54).
-func TestFitAffine_FlatAmountsFitWithZeroSlope(t *testing.T) {
+// Rounding in the least-squares sums leaves a slope a hair from zero, of
+// either sign; affine and power must both fit it as exactly a = the amount,
+// b = 0 (#54).
+func TestFit_FlatAmountsFitWithZeroSlope(t *testing.T) {
 	tests := []struct {
 		name   string
 		points []recipe.Point
-		wantA  float64
 	}{
-		{"12.3 g at every batch size", []recipe.Point{{U: 5, Amount: 12.3}, {U: 10, Amount: 12.3}, {U: 20, Amount: 12.3}}, 12.3},
+		{"12.3 g at every batch size", []recipe.Point{{U: 5, Amount: 12.3}, {U: 10, Amount: 12.3}, {U: 20, Amount: 12.3}}},
 		// Found by TestProperty_FitsOfRisingDataAreValidModels (seed 4).
-		{"rapid case", []recipe.Point{{U: 1, Amount: 6.000000000000002}, {U: 2.0625, Amount: 6.000000000000002}, {U: 3.0625, Amount: 6.000000000000002}}, 6.000000000000002},
+		{"rapid case", []recipe.Point{{U: 1, Amount: 6.000000000000002}, {U: 2.0625, Amount: 6.000000000000002}, {U: 3.0625, Amount: 6.000000000000002}}},
+		// From the review of #56: the noise makes the affine slope positive,
+		// or leaves the intercept a hair off, and power's slope negative.
+		{"positive affine noise", []recipe.Point{{U: 1, Amount: 0.1}, {U: 2, Amount: 0.1}, {U: 7, Amount: 0.1}}},
+		{"intercept noise", []recipe.Point{{U: 5, Amount: 12.3}, {U: 10, Amount: 12.3}, {U: 21, Amount: 12.3}}},
+		{"negative power noise", []recipe.Point{{U: 1, Amount: 6}, {U: 2, Amount: 6}, {U: 12, Amount: 6}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m, report, err := recipe.FitAffine(tt.points)
-
-			if err != nil {
-				t.Fatalf("FitAffine() error = %v, want a flat line", err)
+			amount := tt.points[0].Amount
+			am, _, err := recipe.FitAffine(tt.points)
+			if err != nil || am.A != amount || am.B != 0 {
+				t.Errorf("FitAffine() = %+v, %v; want a=%v, b=0", am, err, amount)
 			}
-			if m.B != 0 || !near(m.A, tt.wantA) {
-				t.Errorf("FitAffine() = %+v, want a=%v, b=0", m, tt.wantA)
-			}
-			if report.MaxAbsError > 1e-12 {
-				t.Errorf("MaxAbsError = %v, want 0 on flat data", report.MaxAbsError)
+			pm, _, err := recipe.FitPower(tt.points)
+			if err != nil || pm.A != amount || pm.B != 0 {
+				t.Errorf("FitPower() = %+v, %v; want a=%v, b=0", pm, err, amount)
 			}
 		})
 	}
@@ -159,6 +162,7 @@ func TestFit_RejectsUnusablePoints(t *testing.T) {
 		{"power, zero amount", fitPower, []recipe.Point{{U: 1, Amount: 0}, {U: 2, Amount: 10}}, "every amount > 0"},
 		{"power, one unit count", fitPower, []recipe.Point{{U: 2, Amount: 10}, {U: 2, Amount: 11}}, "two different unit counts"},
 		{"power, falling amounts", fitPower, falling, "fall"},
+		{"power, falling a little", fitPower, []recipe.Point{{U: 1, Amount: 100}, {U: 2, Amount: 99.999}}, "fall"},
 		{"power, bad point", fitPower, []recipe.Point{{U: -1, Amount: 10}}, "point 1"},
 		// Found by the property test: a 500x jump between 12.5 and 13 units
 		// fits b of about 158, which overflows well before u = 100.

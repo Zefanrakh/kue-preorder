@@ -86,26 +86,25 @@ func TestProperty_FitPowerRecoversExactCurves(t *testing.T) {
 	})
 }
 
-// An amount that never changes with the units always fits affine as a flat
-// line at that amount, whatever rounding the least-squares sums leave (#54).
-func TestProperty_FitAffineFitsFlatData(t *testing.T) {
+// An amount that never changes with the units always fits affine and power
+// as exactly that amount with b = 0, whatever rounding the least-squares sums
+// leave (#54).
+func TestProperty_FitsOfFlatData(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		amount := rapid.Float64Range(0, 1e6).Draw(t, "amount")
+		amount := rapid.Float64Range(1e-6, 1e6).Draw(t, "amount")
 		units := drawUnits(t)
 		points := make([]recipe.Point, len(units))
 		for i, u := range units {
 			points[i] = recipe.Point{U: u, Amount: amount}
 		}
 
-		m, _, err := recipe.FitAffine(points)
-
-		if err != nil {
-			t.Fatalf("FitAffine() error = %v on flat data %v", err, points)
+		am, _, err := recipe.FitAffine(points)
+		if err != nil || am.A != amount || am.B != 0 {
+			t.Fatalf("FitAffine() = %+v, %v on flat data %v; want a=%v, b=0", am, err, points, amount)
 		}
-		for _, u := range units {
-			if got := resolve(t, m, u); !closeTo(got, amount, amount) {
-				t.Fatalf("Resolve(%v) = %v, want the flat amount %v (model %+v)", u, got, amount, m)
-			}
+		pm, _, err := recipe.FitPower(points)
+		if err != nil || pm.A != amount || pm.B != 0 {
+			t.Fatalf("FitPower() = %+v, %v on flat data %v; want a=%v, b=0", pm, err, points, amount)
 		}
 	})
 }

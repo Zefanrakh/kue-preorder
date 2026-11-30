@@ -71,9 +71,9 @@ func FitAll(points []Point) []FitResult {
 // FitAffine fits a + b*u by ordinary least squares. When the best line would
 // have a < 0 (a negative fixed part), it fits through the origin instead
 // (a = 0). A single distinct unit count also fits through the origin.
-// Amounts that fall as units grow give b < 0 and are rejected, unless the
-// fall is only rounding on amounts that do not change (see flatLevel): that
-// is the flat line b = 0.
+// Amounts that do not change with the units fit as the flat line a = their
+// mean, b = 0 (see flat); amounts that fall as units grow give b < 0 and are
+// rejected.
 func FitAffine(points []Point) (AffineModel, FitReport, error) {
 	if err := checkPoints(points); err != nil {
 		return AffineModel{}, FitReport{}, err
@@ -81,12 +81,12 @@ func FitAffine(points []Point) (AffineModel, FitReport, error) {
 	a, b := 0.0, throughOrigin(points)
 	if distinctUnits(points) >= 2 {
 		a, b = leastSquares(points, func(p Point) (float64, float64) { return p.U, p.Amount })
-		if b < 0 {
-			level, flat := flatLevel(points, b)
-			if !flat {
-				return AffineModel{}, FitReport{}, fmt.Errorf("%w: amounts fall as units grow", ErrFit)
-			}
+		lo, hi, level := spread(points)
+		switch {
+		case flat(math.Abs(b)*(hi-lo), level):
 			a, b = level, 0
+		case b < 0:
+			return AffineModel{}, FitReport{}, fmt.Errorf("%w: amounts fall as units grow", ErrFit)
 		}
 		if a < 0 {
 			a, b = 0, throughOrigin(points)
@@ -103,9 +103,10 @@ func FitAffine(points []Point) (AffineModel, FitReport, error) {
 }
 
 // FitPower fits a * u^b by least squares on ln(amount) = ln(a) + b*ln(u).
-// Every amount must be > 0 (zero has no logarithm), there must be at least
-// two distinct unit counts, and amounts that fall as units grow (b < 0) are
-// rejected.
+// Every amount must be > 0 (zero has no logarithm) and there must be at
+// least two distinct unit counts. Amounts that do not change with the units
+// fit as a = their mean, b = 0 (see flat); amounts that fall as units grow
+// (b < 0) are rejected.
 func FitPower(points []Point) (PowerModel, FitReport, error) {
 	if err := checkPoints(points); err != nil {
 		return PowerModel{}, FitReport{}, err
@@ -119,10 +120,17 @@ func FitPower(points []Point) (PowerModel, FitReport, error) {
 		return PowerModel{}, FitReport{}, fmt.Errorf("%w: a power fit needs at least two different unit counts", ErrFit)
 	}
 	lnA, b := leastSquares(points, func(p Point) (float64, float64) { return math.Log(p.U), math.Log(p.Amount) })
-	if b < 0 {
+	a := math.Exp(lnA)
+	lo, hi, level := spread(points)
+	// Across the measured units a*u^b changes by the factor (hi/lo)^b, which
+	// is about level*|b|*ln(hi/lo) in amount.
+	switch {
+	case flat(level*math.Abs(b)*math.Log(hi/lo), level):
+		a, b = level, 0
+	case b < 0:
 		return PowerModel{}, FitReport{}, fmt.Errorf("%w: amounts fall as units grow", ErrFit)
 	}
-	m, err := NewPower(math.Exp(lnA), b)
+	m, err := NewPower(a, b)
 	if err != nil {
 		return PowerModel{}, FitReport{}, fmt.Errorf("%w: %w", ErrFit, err)
 	}
@@ -235,18 +243,25 @@ func leastSquares(points []Point, xy func(Point) (float64, float64)) (intercept,
 	return meanY - slope*meanX, slope
 }
 
-// flatLevel tells a fitted slope b < 0 that is only float rounding from a
-// real fall. Least squares on amounts that never change can leave b of about
-// -1e-16; across the measured units such a line falls by less than slack
-// (Validate's tolerance) of the mean amount. Then the data is flat, and
-// flatLevel returns its mean amount as the line's level.
-func flatLevel(points []Point, b float64) (level float64, flat bool) {
-	lo, hi := points[0].U, points[0].U
+// flat tells a fitted slope that is only float rounding from a real rise or
+// fall. Least squares on amounts that never change leaves a slope a hair from
+// zero, of either sign, which used to reject flat data as falling (#54). When
+// the fitted model changes by no more than slack (Validate's tolerance) of
+// the mean amount across the measured units, the data is flat, and the fit is
+// that mean amount with b = 0.
+func flat(change, level float64) bool {
+	return change <= slack(level)
+}
+
+// spread returns the smallest and largest measured units and the mean
+// amount, a running mean so that huge amounts cannot overflow it.
+func spread(points []Point) (lo, hi, level float64) {
+	lo, hi = points[0].U, points[0].U
 	for i, p := range points {
 		lo, hi = math.Min(lo, p.U), math.Max(hi, p.U)
-		level += (p.Amount - level) / float64(i+1) // a running mean cannot overflow
+		level += (p.Amount - level) / float64(i+1)
 	}
-	return level, -b*(hi-lo) <= slack(level)
+	return lo, hi, level
 }
 
 // throughOrigin is the least-squares b of amount = b*u.
