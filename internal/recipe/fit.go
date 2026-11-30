@@ -71,7 +71,9 @@ func FitAll(points []Point) []FitResult {
 // FitAffine fits a + b*u by ordinary least squares. When the best line would
 // have a < 0 (a negative fixed part), it fits through the origin instead
 // (a = 0). A single distinct unit count also fits through the origin.
-// Amounts that fall as units grow give b < 0 and are rejected.
+// Amounts that fall as units grow give b < 0 and are rejected, unless the
+// fall is only rounding on amounts that do not change (see flatLevel): that
+// is the flat line b = 0.
 func FitAffine(points []Point) (AffineModel, FitReport, error) {
 	if err := checkPoints(points); err != nil {
 		return AffineModel{}, FitReport{}, err
@@ -80,7 +82,11 @@ func FitAffine(points []Point) (AffineModel, FitReport, error) {
 	if distinctUnits(points) >= 2 {
 		a, b = leastSquares(points, func(p Point) (float64, float64) { return p.U, p.Amount })
 		if b < 0 {
-			return AffineModel{}, FitReport{}, fmt.Errorf("%w: amounts fall as units grow", ErrFit)
+			level, flat := flatLevel(points, b)
+			if !flat {
+				return AffineModel{}, FitReport{}, fmt.Errorf("%w: amounts fall as units grow", ErrFit)
+			}
+			a, b = level, 0
 		}
 		if a < 0 {
 			a, b = 0, throughOrigin(points)
@@ -227,6 +233,20 @@ func leastSquares(points []Point, xy func(Point) (float64, float64)) (intercept,
 	}
 	slope = sxy / sxx
 	return meanY - slope*meanX, slope
+}
+
+// flatLevel tells a fitted slope b < 0 that is only float rounding from a
+// real fall. Least squares on amounts that never change can leave b of about
+// -1e-16; across the measured units such a line falls by less than slack
+// (Validate's tolerance) of the mean amount. Then the data is flat, and
+// flatLevel returns its mean amount as the line's level.
+func flatLevel(points []Point, b float64) (level float64, flat bool) {
+	lo, hi := points[0].U, points[0].U
+	for i, p := range points {
+		lo, hi = math.Min(lo, p.U), math.Max(hi, p.U)
+		level += (p.Amount - level) / float64(i+1) // a running mean cannot overflow
+	}
+	return level, -b*(hi-lo) <= slack(level)
 }
 
 // throughOrigin is the least-squares b of amount = b*u.
