@@ -86,6 +86,29 @@ func TestProperty_FitPowerRecoversExactCurves(t *testing.T) {
 	})
 }
 
+// An amount that never changes with the units always fits affine and power
+// as exactly that amount with b = 0, whatever rounding the least-squares sums
+// leave (#54).
+func TestProperty_FitsOfFlatData(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		amount := rapid.Float64Range(1e-6, 1e6).Draw(t, "amount")
+		units := drawUnits(t)
+		points := make([]recipe.Point, len(units))
+		for i, u := range units {
+			points[i] = recipe.Point{U: u, Amount: amount}
+		}
+
+		am, _, err := recipe.FitAffine(points)
+		if err != nil || am.A != amount || am.B != 0 {
+			t.Fatalf("FitAffine() = %+v, %v on flat data %v; want a=%v, b=0", am, err, points, amount)
+		}
+		pm, _, err := recipe.FitPower(points)
+		if err != nil || pm.A != amount || pm.B != 0 {
+			t.Fatalf("FitPower() = %+v, %v on flat data %v; want a=%v, b=0", pm, err, points, amount)
+		}
+	})
+}
+
 // A fit never returns a model that Validate would refuse to save. On
 // measurements that never fall, affine and piecewise always fit; power may
 // refuse (say, a jump so steep the curve overflows) but only with ErrFit.

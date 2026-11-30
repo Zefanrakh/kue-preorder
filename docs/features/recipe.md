@@ -2,9 +2,9 @@
 
 ## Handoff
 
-- **Posisi:** engine selesai dan stabil (M1.1, M1.2, M1.6); dipakai `catalog` (simpan + fit) dan `aggregation` (`Quantity`). Terakhir: `Curve`, titik kurva grafik fit (M5.2, #53).
+- **Posisi:** engine selesai dan stabil (M1.1, M1.2, M1.6); dipakai `catalog` (simpan + fit) dan `aggregation` (`Quantity`). Terakhir: `FitAffine` dan `FitPower` menerima jumlah datar yang membawa sisa pembulatan (#56); sebelumnya `Curve` untuk grafik fit (M5.2, #53).
 - **Berikutnya:** tidak ada pekerjaan terjadwal. Modul ini disentuh lagi hanya kalau ada model baru atau bug.
-- **Jebakan:** pembulatan ke atas memakai `floatNoise`, bukan `slack` (Traps 1). `Resolve(0) == 0` walau affine punya `a` (Traps 2). Fit wajib lolos `Validate` (Traps 3).
+- **Jebakan:** pembulatan ke atas memakai `floatNoise`, bukan `slack` (Traps 1). `Resolve(0) == 0` walau affine punya `a` (Traps 2). Fit wajib lolos `Validate` (Traps 3). Tanda kemiringan hasil float butuh toleransi (Traps 5).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -69,6 +69,7 @@ go test -run '^$' -fuzz FuzzFormula -fuzztime 60s ./internal/recipe/   # sandbox
 
 - Property test (`property_test.go`, `fit_property_test.go`, `pgregory.net/rapid`): semua invariant §10 (`Resolve(0) == 0`, finite `>= 0`, tidak turun, power `b < 1` sublinear), `Quantity` dalam satu unit dari nilai pasti dan tidak turun, fit mengembalikan model yang valid, `Params` ↔ `Build` bolak-balik.
 - Contoh dari dokumen sebagai table test (`models_test.go`, `fit_test.go`, `quantity_test.go`, `curve_test.go`), termasuk input yang ditemukan `rapid` di #31.
+- Data datar: `TestProperty_FitsOfFlatData` (jumlah sama di setiap u selalu fit affine dan power sebagai persis jumlah itu dengan `b` = 0) dan `TestFit_FlatAmountsFitWithZeroSlope`, termasuk kasus `rapid` dari #54 dan kasus dari review #56.
 - Kurva fit: `TestProperty_FitsOfRisingDataAreValidModels` juga memeriksa bahwa setiap sampel sama dengan `Resolve` dan kurvanya mencapai titik ukur terjauh.
 - Batas modul: `internal/archtest`.
 
@@ -84,9 +85,11 @@ go test -run '^$' -fuzz FuzzFormula -fuzztime 60s ./internal/recipe/   # sandbox
 2. **`Resolve(0) == 0` dijaga di `evaluate`, bukan per model.** Affine `a + b*u` dengan `a` > 0 tetap 0 di u = 0. Model baru jangan menangani u = 0 sendiri; fungsi model hanya melihat u > 0.
 3. **Fit tidak boleh menghasilkan model yang ditolak `Validate`.** Lonjakan 500× antara 12,5 dan 13 unit memberi power `b` ≈ 158 yang meluap sebelum u = 100; sekarang menjadi `ErrFit`. Setiap fit baru harus diuji dengan `TestProperty_FitsOfRisingDataAreValidModels`.
 4. **`params` dibaca ketat.** Field tak dikenal atau data sisa menghasilkan `ErrInvalidParams`. Menambah field ke model berarti mengubah `Build` dan `Params` bersama, plus test bolak-balik.
+5. **Kemiringan dari sisa pembulatan.** Kuadrat terkecil pada jumlah yang sama di setiap u meninggalkan kemiringan yang hampir nol (sekitar 1e-31 pada kasus yang ditemukan), kadang negatif. Dulu `FitAffine` dan `FitPower` menolaknya sebagai "jumlah turun" (#54); property test menemukannya secara acak, beberapa persen per run CI. Sekarang `flat` (di `fit.go`) menyebut data datar kalau perubahan model di rentang u terukur tidak lebih dari `slack` rata-rata jumlah, lalu hasilnya persis `a` = rata-rata, `b` = 0. Pemeriksaan tanda lain pada hasil float, misalnya di fit baru, butuh toleransi yang sama.
 
 ## Changelog
 
+- 2026-11-30 · #56 · `FitAffine` dan `FitPower`: jumlah datar dengan sisa pembulatan float fit sebagai `a` = rata-rata, `b` = 0, tidak lagi ditolak "jumlah turun" (#54).
 - 2026-11-26 · #53 · `Curve` dan `FitResult.Curve`: titik kurva grafik fit dari Go (celah API 7).
 - 2026-10-26 · #38 · Dokumen modul ini dibuat (SDLC-4).
 - 2026-10-22 · #31 · `RoundUp` memakai `floatNoise`, tidak lagi kehilangan satu unit di jumlah besar.
