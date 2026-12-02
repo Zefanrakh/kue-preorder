@@ -2,10 +2,12 @@ syntax = "proto3";
 
 package kuepreorder.catalog.v1;
 
-// StorefrontService is the public shop: what is on sale, for anyone, signed
-// in or not (docs/architecture.md §8). A product shows when it is active and
-// has at least one active variant; only its active variants show. Both calls
-// are safe to send as HTTP GET and to cache.
+import "google/protobuf/timestamp.proto";
+
+// StorefrontService is the public shop: what is on sale and the shop's
+// profile, for anyone, signed in or not (docs/architecture.md §8). A product
+// shows when it is active and has at least one active variant; only its
+// active variants show. Every call is safe to send as HTTP GET and to cache.
 //
 // Prices are int64 rupiah for display; checkout recomputes every total on
 // the server. A present but invalid access token is still Unauthenticated.
@@ -19,6 +21,30 @@ service StorefrontService {
   rpc GetShopProduct(GetShopProductRequest) returns (GetShopProductResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // GetShopProfile returns the shop's story, where to pick up, and how to
+  // reach it; empty until the owner fills it in, never NotFound.
+  rpc GetShopProfile(GetShopProfileRequest) returns (GetShopProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// ShopProfile is what the storefront tells customers about the shop
+// (docs/screens.md B1, B7). Every field is empty until the owner fills it
+// in, in the CMS (CatalogAdminService.UpdateShopProfileSettings).
+message ShopProfile {
+  // One paragraph for the home page, plain text, at most 1000 characters.
+  string story = 1;
+  // Where customers pick up, at most 300 characters.
+  string address = 2;
+  // A map link, https only.
+  string maps_url = 3;
+  // E.164, such as "+6281234567890".
+  string whatsapp_phone = 4;
+  // Opens a chat with the shop, such as "https://wa.me/6281234567890";
+  // empty without a number.
+  string whatsapp_url = 5;
+  // Unset until the profile is first saved.
+  google.protobuf.Timestamp updated_at = 6;
 }
 
 // ShopProduct is a product as customers see it.
@@ -57,4 +83,10 @@ message GetShopProductRequest {
 
 message GetShopProductResponse {
   ShopProduct product = 1;
+}
+
+message GetShopProfileRequest {}
+
+message GetShopProfileResponse {
+  ShopProfile profile = 1;
 }

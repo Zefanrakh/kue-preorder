@@ -30,6 +30,12 @@ type Repository interface {
 	CreateIngredient(ctx context.Context, tenantID uuid.UUID, in IngredientInput, at time.Time) (Ingredient, error)
 	UpdateIngredient(ctx context.Context, tenantID, id uuid.UUID, in IngredientInput, at time.Time) (Ingredient, error)
 
+	// ShopProfile returns the shop's profile; ErrNotFound before it is first
+	// saved.
+	ShopProfile(ctx context.Context, tenantID uuid.UUID) (ShopProfile, error)
+	// SaveShopProfile creates or replaces the shop's profile.
+	SaveShopProfile(ctx context.Context, tenantID uuid.UUID, in ShopProfileInput, at time.Time) (ShopProfile, error)
+
 	ListSuppliers(ctx context.Context, tenantID uuid.UUID) ([]Supplier, error)
 	CreateSupplier(ctx context.Context, tenantID uuid.UUID, in SupplierInput, at time.Time) (Supplier, error)
 	UpdateSupplier(ctx context.Context, tenantID, id uuid.UUID, in SupplierInput, at time.Time) (Supplier, error)

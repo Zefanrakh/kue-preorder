@@ -9,6 +9,7 @@ package catalogv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,100 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// ShopProfile is what the storefront tells customers about the shop
+// (docs/screens.md B1, B7). Every field is empty until the owner fills it
+// in, in the CMS (CatalogAdminService.UpdateShopProfileSettings).
+type ShopProfile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One paragraph for the home page, plain text, at most 1000 characters.
+	Story string `protobuf:"bytes,1,opt,name=story,proto3" json:"story,omitempty"`
+	// Where customers pick up, at most 300 characters.
+	Address string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	// A map link, https only.
+	MapsUrl string `protobuf:"bytes,3,opt,name=maps_url,json=mapsUrl,proto3" json:"maps_url,omitempty"`
+	// E.164, such as "+6281234567890".
+	WhatsappPhone string `protobuf:"bytes,4,opt,name=whatsapp_phone,json=whatsappPhone,proto3" json:"whatsapp_phone,omitempty"`
+	// Opens a chat with the shop, such as "https://wa.me/6281234567890";
+	// empty without a number.
+	WhatsappUrl string `protobuf:"bytes,5,opt,name=whatsapp_url,json=whatsappUrl,proto3" json:"whatsapp_url,omitempty"`
+	// Unset until the profile is first saved.
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShopProfile) Reset() {
+	*x = ShopProfile{}
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShopProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShopProfile) ProtoMessage() {}
+
+func (x *ShopProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShopProfile.ProtoReflect.Descriptor instead.
+func (*ShopProfile) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ShopProfile) GetStory() string {
+	if x != nil {
+		return x.Story
+	}
+	return ""
+}
+
+func (x *ShopProfile) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *ShopProfile) GetMapsUrl() string {
+	if x != nil {
+		return x.MapsUrl
+	}
+	return ""
+}
+
+func (x *ShopProfile) GetWhatsappPhone() string {
+	if x != nil {
+		return x.WhatsappPhone
+	}
+	return ""
+}
+
+func (x *ShopProfile) GetWhatsappUrl() string {
+	if x != nil {
+		return x.WhatsappUrl
+	}
+	return ""
+}
+
+func (x *ShopProfile) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
 
 // ShopProduct is a product as customers see it.
 type ShopProduct struct {
@@ -38,7 +133,7 @@ type ShopProduct struct {
 
 func (x *ShopProduct) Reset() {
 	*x = ShopProduct{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[0]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +145,7 @@ func (x *ShopProduct) String() string {
 func (*ShopProduct) ProtoMessage() {}
 
 func (x *ShopProduct) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[0]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +158,7 @@ func (x *ShopProduct) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopProduct.ProtoReflect.Descriptor instead.
 func (*ShopProduct) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{0}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ShopProduct) GetId() string {
@@ -124,7 +219,7 @@ type ShopVariant struct {
 
 func (x *ShopVariant) Reset() {
 	*x = ShopVariant{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[1]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -136,7 +231,7 @@ func (x *ShopVariant) String() string {
 func (*ShopVariant) ProtoMessage() {}
 
 func (x *ShopVariant) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[1]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -149,7 +244,7 @@ func (x *ShopVariant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopVariant.ProtoReflect.Descriptor instead.
 func (*ShopVariant) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{1}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ShopVariant) GetId() string {
@@ -195,7 +290,7 @@ type ListShopProductsRequest struct {
 
 func (x *ListShopProductsRequest) Reset() {
 	*x = ListShopProductsRequest{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[2]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -207,7 +302,7 @@ func (x *ListShopProductsRequest) String() string {
 func (*ListShopProductsRequest) ProtoMessage() {}
 
 func (x *ListShopProductsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[2]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -220,7 +315,7 @@ func (x *ListShopProductsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShopProductsRequest.ProtoReflect.Descriptor instead.
 func (*ListShopProductsRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{2}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{3}
 }
 
 type ListShopProductsResponse struct {
@@ -232,7 +327,7 @@ type ListShopProductsResponse struct {
 
 func (x *ListShopProductsResponse) Reset() {
 	*x = ListShopProductsResponse{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[3]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -244,7 +339,7 @@ func (x *ListShopProductsResponse) String() string {
 func (*ListShopProductsResponse) ProtoMessage() {}
 
 func (x *ListShopProductsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[3]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -257,7 +352,7 @@ func (x *ListShopProductsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShopProductsResponse.ProtoReflect.Descriptor instead.
 func (*ListShopProductsResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{3}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListShopProductsResponse) GetProducts() []*ShopProduct {
@@ -277,7 +372,7 @@ type GetShopProductRequest struct {
 
 func (x *GetShopProductRequest) Reset() {
 	*x = GetShopProductRequest{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[4]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -289,7 +384,7 @@ func (x *GetShopProductRequest) String() string {
 func (*GetShopProductRequest) ProtoMessage() {}
 
 func (x *GetShopProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[4]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +397,7 @@ func (x *GetShopProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShopProductRequest.ProtoReflect.Descriptor instead.
 func (*GetShopProductRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{4}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetShopProductRequest) GetSlug() string {
@@ -321,7 +416,7 @@ type GetShopProductResponse struct {
 
 func (x *GetShopProductResponse) Reset() {
 	*x = GetShopProductResponse{}
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[5]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +428,7 @@ func (x *GetShopProductResponse) String() string {
 func (*GetShopProductResponse) ProtoMessage() {}
 
 func (x *GetShopProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[5]
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +441,7 @@ func (x *GetShopProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShopProductResponse.ProtoReflect.Descriptor instead.
 func (*GetShopProductResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{5}
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetShopProductResponse) GetProduct() *ShopProduct {
@@ -356,11 +451,99 @@ func (x *GetShopProductResponse) GetProduct() *ShopProduct {
 	return nil
 }
 
+type GetShopProfileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShopProfileRequest) Reset() {
+	*x = GetShopProfileRequest{}
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShopProfileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShopProfileRequest) ProtoMessage() {}
+
+func (x *GetShopProfileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShopProfileRequest.ProtoReflect.Descriptor instead.
+func (*GetShopProfileRequest) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{7}
+}
+
+type GetShopProfileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *ShopProfile           `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShopProfileResponse) Reset() {
+	*x = GetShopProfileResponse{}
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShopProfileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShopProfileResponse) ProtoMessage() {}
+
+func (x *GetShopProfileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_storefront_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShopProfileResponse.ProtoReflect.Descriptor instead.
+func (*GetShopProfileResponse) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetShopProfileResponse) GetProfile() *ShopProfile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
 var File_kuepreorder_catalog_v1_storefront_proto protoreflect.FileDescriptor
 
 const file_kuepreorder_catalog_v1_storefront_proto_rawDesc = "" +
 	"\n" +
-	"'kuepreorder/catalog/v1/storefront.proto\x12\x16kuepreorder.catalog.v1\"\xc7\x01\n" +
+	"'kuepreorder/catalog/v1/storefront.proto\x12\x16kuepreorder.catalog.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\x01\n" +
+	"\vShopProfile\x12\x14\n" +
+	"\x05story\x18\x01 \x01(\tR\x05story\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x19\n" +
+	"\bmaps_url\x18\x03 \x01(\tR\amapsUrl\x12%\n" +
+	"\x0ewhatsapp_phone\x18\x04 \x01(\tR\rwhatsappPhone\x12!\n" +
+	"\fwhatsapp_url\x18\x05 \x01(\tR\vwhatsappUrl\x129\n" +
+	"\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc7\x01\n" +
 	"\vShopProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -384,10 +567,14 @@ const file_kuepreorder_catalog_v1_storefront_proto_rawDesc = "" +
 	"\x15GetShopProductRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\"W\n" +
 	"\x16GetShopProductResponse\x12=\n" +
-	"\aproduct\x18\x01 \x01(\v2#.kuepreorder.catalog.v1.ShopProductR\aproduct2\x85\x02\n" +
+	"\aproduct\x18\x01 \x01(\v2#.kuepreorder.catalog.v1.ShopProductR\aproduct\"\x17\n" +
+	"\x15GetShopProfileRequest\"W\n" +
+	"\x16GetShopProfileResponse\x12=\n" +
+	"\aprofile\x18\x01 \x01(\v2#.kuepreorder.catalog.v1.ShopProfileR\aprofile2\xfb\x02\n" +
 	"\x11StorefrontService\x12z\n" +
 	"\x10ListShopProducts\x12/.kuepreorder.catalog.v1.ListShopProductsRequest\x1a0.kuepreorder.catalog.v1.ListShopProductsResponse\"\x03\x90\x02\x01\x12t\n" +
-	"\x0eGetShopProduct\x12-.kuepreorder.catalog.v1.GetShopProductRequest\x1a..kuepreorder.catalog.v1.GetShopProductResponse\"\x03\x90\x02\x01B\xf6\x01\n" +
+	"\x0eGetShopProduct\x12-.kuepreorder.catalog.v1.GetShopProductRequest\x1a..kuepreorder.catalog.v1.GetShopProductResponse\"\x03\x90\x02\x01\x12t\n" +
+	"\x0eGetShopProfile\x12-.kuepreorder.catalog.v1.GetShopProfileRequest\x1a..kuepreorder.catalog.v1.GetShopProfileResponse\"\x03\x90\x02\x01B\xf6\x01\n" +
 	"\x1acom.kuepreorder.catalog.v1B\x0fStorefrontProtoP\x01ZMgithub.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1;catalogv1\xa2\x02\x03KCX\xaa\x02\x16Kuepreorder.Catalog.V1\xca\x02\x16Kuepreorder\\Catalog\\V1\xe2\x02\"Kuepreorder\\Catalog\\V1\\GPBMetadata\xea\x02\x18Kuepreorder::Catalog::V1b\x06proto3"
 
 var (
@@ -402,30 +589,38 @@ func file_kuepreorder_catalog_v1_storefront_proto_rawDescGZIP() []byte {
 	return file_kuepreorder_catalog_v1_storefront_proto_rawDescData
 }
 
-var file_kuepreorder_catalog_v1_storefront_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_kuepreorder_catalog_v1_storefront_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_kuepreorder_catalog_v1_storefront_proto_goTypes = []any{
-	(*ShopProduct)(nil),              // 0: kuepreorder.catalog.v1.ShopProduct
-	(*ShopVariant)(nil),              // 1: kuepreorder.catalog.v1.ShopVariant
-	(*ListShopProductsRequest)(nil),  // 2: kuepreorder.catalog.v1.ListShopProductsRequest
-	(*ListShopProductsResponse)(nil), // 3: kuepreorder.catalog.v1.ListShopProductsResponse
-	(*GetShopProductRequest)(nil),    // 4: kuepreorder.catalog.v1.GetShopProductRequest
-	(*GetShopProductResponse)(nil),   // 5: kuepreorder.catalog.v1.GetShopProductResponse
-	nil,                              // 6: kuepreorder.catalog.v1.ShopVariant.OptionsEntry
+	(*ShopProfile)(nil),              // 0: kuepreorder.catalog.v1.ShopProfile
+	(*ShopProduct)(nil),              // 1: kuepreorder.catalog.v1.ShopProduct
+	(*ShopVariant)(nil),              // 2: kuepreorder.catalog.v1.ShopVariant
+	(*ListShopProductsRequest)(nil),  // 3: kuepreorder.catalog.v1.ListShopProductsRequest
+	(*ListShopProductsResponse)(nil), // 4: kuepreorder.catalog.v1.ListShopProductsResponse
+	(*GetShopProductRequest)(nil),    // 5: kuepreorder.catalog.v1.GetShopProductRequest
+	(*GetShopProductResponse)(nil),   // 6: kuepreorder.catalog.v1.GetShopProductResponse
+	(*GetShopProfileRequest)(nil),    // 7: kuepreorder.catalog.v1.GetShopProfileRequest
+	(*GetShopProfileResponse)(nil),   // 8: kuepreorder.catalog.v1.GetShopProfileResponse
+	nil,                              // 9: kuepreorder.catalog.v1.ShopVariant.OptionsEntry
+	(*timestamppb.Timestamp)(nil),    // 10: google.protobuf.Timestamp
 }
 var file_kuepreorder_catalog_v1_storefront_proto_depIdxs = []int32{
-	1, // 0: kuepreorder.catalog.v1.ShopProduct.variants:type_name -> kuepreorder.catalog.v1.ShopVariant
-	6, // 1: kuepreorder.catalog.v1.ShopVariant.options:type_name -> kuepreorder.catalog.v1.ShopVariant.OptionsEntry
-	0, // 2: kuepreorder.catalog.v1.ListShopProductsResponse.products:type_name -> kuepreorder.catalog.v1.ShopProduct
-	0, // 3: kuepreorder.catalog.v1.GetShopProductResponse.product:type_name -> kuepreorder.catalog.v1.ShopProduct
-	2, // 4: kuepreorder.catalog.v1.StorefrontService.ListShopProducts:input_type -> kuepreorder.catalog.v1.ListShopProductsRequest
-	4, // 5: kuepreorder.catalog.v1.StorefrontService.GetShopProduct:input_type -> kuepreorder.catalog.v1.GetShopProductRequest
-	3, // 6: kuepreorder.catalog.v1.StorefrontService.ListShopProducts:output_type -> kuepreorder.catalog.v1.ListShopProductsResponse
-	5, // 7: kuepreorder.catalog.v1.StorefrontService.GetShopProduct:output_type -> kuepreorder.catalog.v1.GetShopProductResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	10, // 0: kuepreorder.catalog.v1.ShopProfile.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 1: kuepreorder.catalog.v1.ShopProduct.variants:type_name -> kuepreorder.catalog.v1.ShopVariant
+	9,  // 2: kuepreorder.catalog.v1.ShopVariant.options:type_name -> kuepreorder.catalog.v1.ShopVariant.OptionsEntry
+	1,  // 3: kuepreorder.catalog.v1.ListShopProductsResponse.products:type_name -> kuepreorder.catalog.v1.ShopProduct
+	1,  // 4: kuepreorder.catalog.v1.GetShopProductResponse.product:type_name -> kuepreorder.catalog.v1.ShopProduct
+	0,  // 5: kuepreorder.catalog.v1.GetShopProfileResponse.profile:type_name -> kuepreorder.catalog.v1.ShopProfile
+	3,  // 6: kuepreorder.catalog.v1.StorefrontService.ListShopProducts:input_type -> kuepreorder.catalog.v1.ListShopProductsRequest
+	5,  // 7: kuepreorder.catalog.v1.StorefrontService.GetShopProduct:input_type -> kuepreorder.catalog.v1.GetShopProductRequest
+	7,  // 8: kuepreorder.catalog.v1.StorefrontService.GetShopProfile:input_type -> kuepreorder.catalog.v1.GetShopProfileRequest
+	4,  // 9: kuepreorder.catalog.v1.StorefrontService.ListShopProducts:output_type -> kuepreorder.catalog.v1.ListShopProductsResponse
+	6,  // 10: kuepreorder.catalog.v1.StorefrontService.GetShopProduct:output_type -> kuepreorder.catalog.v1.GetShopProductResponse
+	8,  // 11: kuepreorder.catalog.v1.StorefrontService.GetShopProfile:output_type -> kuepreorder.catalog.v1.GetShopProfileResponse
+	9,  // [9:12] is the sub-list for method output_type
+	6,  // [6:9] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_catalog_v1_storefront_proto_init() }
@@ -439,7 +634,7 @@ func file_kuepreorder_catalog_v1_storefront_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kuepreorder_catalog_v1_storefront_proto_rawDesc), len(file_kuepreorder_catalog_v1_storefront_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

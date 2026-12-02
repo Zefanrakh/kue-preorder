@@ -39,6 +39,9 @@ const (
 	// StorefrontServiceGetShopProductProcedure is the fully-qualified name of the StorefrontService's
 	// GetShopProduct RPC.
 	StorefrontServiceGetShopProductProcedure = "/kuepreorder.catalog.v1.StorefrontService/GetShopProduct"
+	// StorefrontServiceGetShopProfileProcedure is the fully-qualified name of the StorefrontService's
+	// GetShopProfile RPC.
+	StorefrontServiceGetShopProfileProcedure = "/kuepreorder.catalog.v1.StorefrontService/GetShopProfile"
 )
 
 // StorefrontServiceClient is a client for the kuepreorder.catalog.v1.StorefrontService service.
@@ -48,6 +51,9 @@ type StorefrontServiceClient interface {
 	// GetShopProduct returns the product on sale at a slug, matched
 	// case-insensitively; NotFound otherwise.
 	GetShopProduct(context.Context, *connect.Request[v1.GetShopProductRequest]) (*connect.Response[v1.GetShopProductResponse], error)
+	// GetShopProfile returns the shop's story, where to pick up, and how to
+	// reach it; empty until the owner fills it in, never NotFound.
+	GetShopProfile(context.Context, *connect.Request[v1.GetShopProfileRequest]) (*connect.Response[v1.GetShopProfileResponse], error)
 }
 
 // NewStorefrontServiceClient constructs a client for the kuepreorder.catalog.v1.StorefrontService
@@ -75,6 +81,13 @@ func NewStorefrontServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getShopProfile: connect.NewClient[v1.GetShopProfileRequest, v1.GetShopProfileResponse](
+			httpClient,
+			baseURL+StorefrontServiceGetShopProfileProcedure,
+			connect.WithSchema(storefrontServiceMethods.ByName("GetShopProfile")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -82,6 +95,7 @@ func NewStorefrontServiceClient(httpClient connect.HTTPClient, baseURL string, o
 type storefrontServiceClient struct {
 	listShopProducts *connect.Client[v1.ListShopProductsRequest, v1.ListShopProductsResponse]
 	getShopProduct   *connect.Client[v1.GetShopProductRequest, v1.GetShopProductResponse]
+	getShopProfile   *connect.Client[v1.GetShopProfileRequest, v1.GetShopProfileResponse]
 }
 
 // ListShopProducts calls kuepreorder.catalog.v1.StorefrontService.ListShopProducts.
@@ -94,6 +108,11 @@ func (c *storefrontServiceClient) GetShopProduct(ctx context.Context, req *conne
 	return c.getShopProduct.CallUnary(ctx, req)
 }
 
+// GetShopProfile calls kuepreorder.catalog.v1.StorefrontService.GetShopProfile.
+func (c *storefrontServiceClient) GetShopProfile(ctx context.Context, req *connect.Request[v1.GetShopProfileRequest]) (*connect.Response[v1.GetShopProfileResponse], error) {
+	return c.getShopProfile.CallUnary(ctx, req)
+}
+
 // StorefrontServiceHandler is an implementation of the kuepreorder.catalog.v1.StorefrontService
 // service.
 type StorefrontServiceHandler interface {
@@ -102,6 +121,9 @@ type StorefrontServiceHandler interface {
 	// GetShopProduct returns the product on sale at a slug, matched
 	// case-insensitively; NotFound otherwise.
 	GetShopProduct(context.Context, *connect.Request[v1.GetShopProductRequest]) (*connect.Response[v1.GetShopProductResponse], error)
+	// GetShopProfile returns the shop's story, where to pick up, and how to
+	// reach it; empty until the owner fills it in, never NotFound.
+	GetShopProfile(context.Context, *connect.Request[v1.GetShopProfileRequest]) (*connect.Response[v1.GetShopProfileResponse], error)
 }
 
 // NewStorefrontServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -125,12 +147,21 @@ func NewStorefrontServiceHandler(svc StorefrontServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	storefrontServiceGetShopProfileHandler := connect.NewUnaryHandler(
+		StorefrontServiceGetShopProfileProcedure,
+		svc.GetShopProfile,
+		connect.WithSchema(storefrontServiceMethods.ByName("GetShopProfile")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.catalog.v1.StorefrontService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StorefrontServiceListShopProductsProcedure:
 			storefrontServiceListShopProductsHandler.ServeHTTP(w, r)
 		case StorefrontServiceGetShopProductProcedure:
 			storefrontServiceGetShopProductHandler.ServeHTTP(w, r)
+		case StorefrontServiceGetShopProfileProcedure:
+			storefrontServiceGetShopProfileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -146,4 +177,8 @@ func (UnimplementedStorefrontServiceHandler) ListShopProducts(context.Context, *
 
 func (UnimplementedStorefrontServiceHandler) GetShopProduct(context.Context, *connect.Request[v1.GetShopProductRequest]) (*connect.Response[v1.GetShopProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.catalog.v1.StorefrontService.GetShopProduct is not implemented"))
+}
+
+func (UnimplementedStorefrontServiceHandler) GetShopProfile(context.Context, *connect.Request[v1.GetShopProfileRequest]) (*connect.Response[v1.GetShopProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.catalog.v1.StorefrontService.GetShopProfile is not implemented"))
 }

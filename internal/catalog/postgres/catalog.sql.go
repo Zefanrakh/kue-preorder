@@ -471,6 +471,25 @@ func (q *Queries) GetRecipeLine(ctx context.Context, arg GetRecipeLineParams) (C
 	return i, err
 }
 
+const getShopProfile = `-- name: GetShopProfile :one
+select tenant_id, story, address, maps_url, whatsapp_phone, updated_at from shop_profiles
+where tenant_id = $1
+`
+
+func (q *Queries) GetShopProfile(ctx context.Context, tenantID uuid.UUID) (ShopProfile, error) {
+	row := q.db.QueryRow(ctx, getShopProfile, tenantID)
+	var i ShopProfile
+	err := row.Scan(
+		&i.TenantID,
+		&i.Story,
+		&i.Address,
+		&i.MapsUrl,
+		&i.WhatsappPhone,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getVariant = `-- name: GetVariant :one
 select id, tenant_id, product_id, sku, name, options, price_idr, production_minutes, min_notice_hours, is_active, created_at, updated_at from product_variants
 where tenant_id = $1 and id = $2
@@ -1507,6 +1526,49 @@ func (q *Queries) UpdateVariant(ctx context.Context, arg UpdateVariantParams) (P
 		&i.MinNoticeHours,
 		&i.IsActive,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertShopProfile = `-- name: UpsertShopProfile :one
+insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, updated_at)
+values ($1, $2, $3, $4, $5, $6)
+on conflict (tenant_id) do update
+set story          = excluded.story,
+    address        = excluded.address,
+    maps_url       = excluded.maps_url,
+    whatsapp_phone = excluded.whatsapp_phone,
+    updated_at     = excluded.updated_at
+returning tenant_id, story, address, maps_url, whatsapp_phone, updated_at
+`
+
+type UpsertShopProfileParams struct {
+	TenantID      uuid.UUID
+	Story         string
+	Address       string
+	MapsUrl       string
+	WhatsappPhone string
+	Now           time.Time
+}
+
+// The owner saves the whole profile at once; the first save creates it.
+func (q *Queries) UpsertShopProfile(ctx context.Context, arg UpsertShopProfileParams) (ShopProfile, error) {
+	row := q.db.QueryRow(ctx, upsertShopProfile,
+		arg.TenantID,
+		arg.Story,
+		arg.Address,
+		arg.MapsUrl,
+		arg.WhatsappPhone,
+		arg.Now,
+	)
+	var i ShopProfile
+	err := row.Scan(
+		&i.TenantID,
+		&i.Story,
+		&i.Address,
+		&i.MapsUrl,
+		&i.WhatsappPhone,
 		&i.UpdatedAt,
 	)
 	return i, err

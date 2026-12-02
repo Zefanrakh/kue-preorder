@@ -271,6 +271,7 @@ var rateLimits = map[string]ratelimit.Rule{
 var cacheable = map[string]time.Duration{
 	catalogv1connect.StorefrontServiceListShopProductsProcedure: time.Minute,
 	catalogv1connect.StorefrontServiceGetShopProductProcedure:   time.Minute,
+	catalogv1connect.StorefrontServiceGetShopProfileProcedure:   time.Minute,
 	// A hint for the calendar: checkout checks the chosen time again.
 	schedulingv1connect.ShopScheduleServiceGetShopScheduleProcedure: time.Minute,
 }

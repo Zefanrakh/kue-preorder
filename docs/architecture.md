@@ -197,7 +197,7 @@ Tata letak:
 - `buf.gen.yaml` memakai managed mode untuk `go_package`. Plugin Go (`protoc-gen-go`, `protoc-gen-connect-go`) dijalankan lewat `go tool`, jadi versinya ikut `go.mod` dan selalu cocok dengan library runtime. Plugin TS (`buf.build/bufbuild/es`, protobuf-es v2) dikunci versinya di BSR; client memakai `@connectrpc/connect` v2.
 - Hasil generate (`api/gen/go`, `api/gen/ts`) di-commit.
 
-Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog dan resep, 26 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), dan `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB.
+Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), dan `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB.
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
@@ -285,6 +285,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | Aksi | `owner` | `kitchen` (ibu) | pelanggan / anonim |
 |---|---|---|---|
 | Produk, varian, **harga**, supplier, kemasan | ✅ | ❌ (hanya lihat) | ❌ |
+| Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
 | Komponen, bahan, dan resep (termasuk titik ukur) | ✅ | ✅ | ❌ |
 | Melihat seluruh katalog di CMS | ✅ | ✅ | ❌ |
 | Melihat yang dijual di storefront | ✅ | ✅ | ✅ |
@@ -400,6 +401,12 @@ Aturan skema (migrasi `00003_catalog.sql`):
 - Setiap tabel katalog punya `created_at` dan `updated_at`.
 - Storefront (`ShopCatalog`, `ShopProduct`) membaca produk dan variannya dengan satu `join`, jadi keduanya berasal dari snapshot yang sama. Tidak mungkin tampil produk yang variannya baru saja dimatikan di antara dua query.
 - Query baca untuk agregasi (`ComponentsOfVariants`, `IngredientsOfComponents`, `DefaultPacks`) selalu di-scope `tenant_id` dan berurutan deterministik. Varian yang dinonaktifkan tetap ikut, karena order yang masuk sebelumnya tetap harus diproduksi.
+- **Profil toko** (sejak M5.5, migrasi `00016`): `shop_profiles (tenant_id primary key, story, address, maps_url, whatsapp_phone, updated_at)`, satu baris per tenant.
+  - Diisi owner di CMS dan ditampilkan storefront (`GetShopProfile`): cerita di beranda; alamat, tautan peta, dan tombol "Hubungi toko" di halaman pesanan.
+  - Toko yang belum mengisinya mendapat profil kosong, bukan `NotFound`. Simpan ulang menimpa semuanya.
+  - Batas: cerita 1000 karakter, alamat 300, tautan peta 500 dan wajib `https://` tanpa nama pengguna (supaya tidak menyamar sebagai situs lain), nomor WhatsApp E.164 (ditulis "0812-…", dinormalkan seperti nomor supplier).
+  - Database memeriksa batas yang sama sebagai pengaman terakhir. Storefront mendapat tautan `https://wa.me/62…` siap pakai, jadi browser tidak merakitnya sendiri.
+  - Jam ambil tidak ada di sini; tempatnya `ShopScheduleService` (§15).
 
 Aturan menyimpan resep (M1.5):
 - **Baris resep hanya tersimpan setelah lolos `recipe.Build` + `recipe.Validate`.** Bisa diisi dari model langsung (`model_type` + `params`) atau dari titik ukur (`model_type` + titik; di-fit oleh engine, titik mentah ikut tersimpan di `measured_points`). Titik ukur paling banyak 100, termasuk yang disimpan hanya sebagai referensi di samping `params`. `params` disimpan dalam bentuk kanonik `recipe.Params`.

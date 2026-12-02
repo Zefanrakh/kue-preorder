@@ -2,9 +2,9 @@
 
 ## Handoff
 
-- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53).
+- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53). Profil toko: owner mengisinya di CMS, storefront membacanya (M5.5, #63).
 - **Berikutnya:** celah API 5 (foto produk dan bukti bayar, `docs/screens.md`), belum ada issue. Layar CMS C2–C4 (M5, menunggu desain disetujui).
-- **Jebakan:** `version` resep hanya naik pada perubahan nyata (Traps 1). Varian nonaktif tetap dibaca agregasi (Traps 2). `FitPreview` tidak gagal hanya karena tidak ada model yang cocok (Traps 3).
+- **Jebakan:** `version` resep hanya naik pada perubahan nyata (Traps 1). Varian nonaktif tetap dibaca agregasi (Traps 2). `FitPreview` tidak gagal hanya karena tidak ada model yang cocok (Traps 3). Tautan peta di profil harus lolos aturan Go dan database (Traps 4).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -19,19 +19,21 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 - `component_ingredients.params` selalu bentuk kanonik dari `recipe.Params`; `measured_points` maksimal `recipe.MaxPoints`.
 - Perubahan harga varian dicatat di `audit_log` (`catalog.variant.price_changed`, alasan wajib, §22).
 - Setiap perubahan resep menulis `catalog.recipe_changed` ke `outbox` di transaksi yang sama (§9.3, "Aturan menyimpan resep").
+- `shop_profiles` (migrasi `00016_shop_profiles.sql`): satu baris per tenant, string kosong untuk field yang belum diisi; tidak ada baris = profil kosong.
 
 ## Alur
 
 1. **CMS** → `connect.Handler` (terjemahan proto saja) → `catalog.Service` (otorisasi, normalisasi, validasi dengan pesan berbahasa Indonesia) → `catalog.Repository` (`postgres.Repository`, sqlc).
 2. **Simpan baris resep** (`SetRecipeLine`): `RecipeLineInput.resolve` memakai `recipe.Build` + `recipe.Validate`, atau fit dari titik ukur. Yang gagal tidak tersimpan; pesannya dari `ExplainRecipeError`.
 3. **Pratinjau fit** (`FitPreview`): `recipe.FitAll` untuk ketiga model, tanpa menyimpan. Setiap hasil membawa parameter, R², selisih per titik, dan kurva (`recipe.Curve`) untuk digambar CMS tanpa menghitung rumus di browser.
-4. **Storefront** (`catalog.Storefront`): produk aktif dan variannya, dibaca dengan satu `join`.
-5. **Modul lain** membaca lewat `catalog.Reader`, tidak lewat paket `postgres`.
+4. **Storefront** (`catalog.Storefront`): produk aktif dan variannya, dibaca dengan satu `join`; profil toko (`Profile`), kosong sebelum owner menyimpannya.
+5. **Profil toko** (`Service.ShopProfile`, `UpdateShopProfile`): normalisasi (trim, nomor ke E.164), validasi, lalu upsert utuh.
+6. **Modul lain** membaca lewat `catalog.Reader`, tidak lewat paket `postgres`.
 
 ## Akses
 
-- `kuepreorder.catalog.v1.CatalogAdminService` (staf, §8): owner mengelola produk, varian, harga, supplier, dan kemasan; owner dan kitchen mengelola komponen, bahan, dan resep (termasuk `FitPreview`); semua staf boleh membaca.
-- `kuepreorder.catalog.v1.StorefrontService` (publik): `ListShopProducts`, `GetShopProduct`, tanpa login dan boleh di-cache CDN 1 menit (`cacheable` di `cmd/api/main.go`).
+- `kuepreorder.catalog.v1.CatalogAdminService` (staf, §8): owner mengelola produk, varian, harga, supplier, kemasan, dan profil toko (`UpdateShopProfileSettings`); owner dan kitchen mengelola komponen, bahan, dan resep (termasuk `FitPreview`); semua staf boleh membaca.
+- `kuepreorder.catalog.v1.StorefrontService` (publik): `ListShopProducts`, `GetShopProduct`, `GetShopProfile`, tanpa login dan boleh di-cache CDN 1 menit (`cacheable` di `cmd/api/main.go`).
 
 ## Peta kode
 
@@ -43,9 +45,10 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 | `internal/catalog/service_recipes.go` | komposisi varian, baris resep, `FitPreview` |
 | `internal/catalog/reader.go` | `Reader` untuk modul lain: `ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`, `Variants`, `IngredientCosts`; `BrokenRecipeError` |
 | `internal/catalog/storefront.go` | `Storefront`: `Products`, `Product` |
+| `internal/catalog/profile.go` | `ShopProfile` (`WhatsAppURL`), `ShopProfileInput`, `Service.ShopProfile`/`UpdateShopProfile`, `Storefront.Profile` |
 | `internal/catalog/repo.go` | interface `Repository` |
 | `internal/catalog/postgres/` | `Repository` (sqlc), outbox dan audit di transaksi yang sama |
-| `internal/catalog/connect/` | `Handler`, `StorefrontHandler`, `convert.go` (proto ↔ domain), `errors.go` (`params` → `params_json` di `FieldErrors`) |
+| `internal/catalog/connect/` | `Handler`, `StorefrontHandler`, `profile.go` (RPC profil toko), `convert.go` (proto ↔ domain), `errors.go` (`params` → `params_json` di `FieldErrors`) |
 
 **Dipakai oleh:**
 - `aggregation`: `Reader` (`ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`, `Variants` untuk nama di jumlah per varian), `BrokenRecipeError`, `BaseUnit`.
@@ -64,6 +67,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 - `recipes_integration_test.go`: versi resep hanya naik pada perubahan nyata (dan event `outbox`-nya), resep tidak menyeberang tenant, `FitPreview`, `Reader` (termasuk `BrokenRecipeError` dan `IngredientCosts`).
 - `postgres/catalog_integration_test.go`: constraint skema dan query baca agregasi.
 - `storefront_integration_test.go` dan `connect/storefront_integration_test.go`: hanya yang aktif tampil, lewat service dan lewat API.
+- `profile_test.go`: normalisasi dan batas profil (karakter, bukan byte; tautan `http`, `javascript:`, `https://x@y`, huruf besar). `profile_integration_test.go`, `connect/profile_integration_test.go`: peran, profil kosong sebelum disimpan, simpan ulang menimpa utuh, tenant lain, `FieldErrors`, tautan `wa.me`. `postgres/catalog_integration_test.go`: constraint `shop_profiles`.
 - `connect/handler_integration_test.go`: API ujung ke ujung, `FieldErrors`, kurva `FitPreview`; `connect/errors_test.go`: nama field di `FieldErrors` (`params` → `params_json`).
 - Kurva dan fit sendiri diuji di `internal/recipe` (`curve_test.go`, `fit_property_test.go`).
 
@@ -71,15 +75,19 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 - `ListRecipeLines` tidak membawa kurva untuk baris yang sudah tersimpan; belum ada layar yang memintanya. Kalau dibutuhkan, panggil `recipe.Curve` dengan model hasil `Build` di sana juga.
 - Foto produk: `image_path` ada, tetapi bucket Storage dan aturan upload belum ada (celah API 5).
+- Perubahan profil toko tidak diaudit (seperti setelan jadwal); hanya `updated_at` yang tercatat.
 
 ## Traps
 
 1. **`version` resep hanya naik pada perubahan nyata.** Perbandingannya memakai `jsonb` dan `numeric` di SQL, jadi `100` vs `100.0` atau urutan kunci yang berbeda bukan perubahan, dan tidak menulis event `outbox`. Membandingkan teks JSON di Go akan menaikkan versi dan memicu recompute batch tanpa alasan.
 2. **Varian nonaktif tetap ikut query agregasi** (`ComponentUses`, `RecipeModels`). Order yang masuk sebelum varian dimatikan tetap harus diproduksi; jangan menambah filter `is_active` di sana. Storefront yang menyaring.
 3. **`FitPreview` tidak gagal hanya karena tidak ada model yang cocok.** Alasan gagal ada per model (`FitResult.error`, berbahasa Indonesia); error RPC hanya untuk otorisasi. Kurva kosong pada model yang gagal.
+4. **Tautan peta diperiksa dua kali, dan aturannya harus sama.** Go menerima hanya teks yang diawali `https://` persis (huruf kecil), punya host, dan tanpa nama pengguna. Database memeriksa `like 'https://%'`. `url.Parse` menerima `HTTPS://` (skemanya dikecilkan), jadi kalau Go memakai `u.Scheme`, tautan huruf besar lolos service lalu ditolak database sebagai error internal.
 
 ## Changelog
 
+- 2026-12-02 · #63 · Profil toko: `CatalogAdminService.Get/UpdateShopProfileSettings`, `StorefrontService.GetShopProfile`, tabel `shop_profiles` (celah API 3).
+- 2026-12-02 · #58 · `Reader.Variants` juga dipakai `aggregation` untuk nama di jumlah per varian.
 - 2026-11-26 · #53 · `FitResult.curve`: titik kurva setiap model yang cocok, dihitung `recipe.Curve` (celah API 7). Dokumen modul ini dibuat.
 - 2026-09-29 · #23 · `Reader.Labels` untuk daftar belanja (M3.1).
 - 2026-09-26 · #15 · `Reader.IngredientCosts` untuk penawaran order dan DP (M2.3).

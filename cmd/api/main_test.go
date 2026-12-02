@@ -326,6 +326,10 @@ func (emptyShop) ShopCatalog(context.Context, uuid.UUID) ([]catalog.ShopProduct,
 	return []catalog.ShopProduct{}, nil
 }
 
+func (emptyShop) ShopProfile(context.Context, uuid.UUID) (catalog.ShopProfile, error) {
+	return catalog.ShopProfile{}, catalog.ErrNotFound
+}
+
 // Quotes are open to everyone but limited per client address: the limit
 // answers before the service does any work.
 func TestAPI_RateLimitsQuotes(t *testing.T) {
@@ -370,6 +374,12 @@ func TestAPI_CacheHeaders(t *testing.T) {
 	}
 	if got := header.Get("Cache-Control"); got != "public, max-age=60" {
 		t.Errorf("storefront Cache-Control = %q, want public for a minute", got)
+	}
+	if _, err := shop.GetShopProfile(t.Context(), connect.NewRequest(&catalogv1.GetShopProfileRequest{})); err != nil {
+		t.Fatalf("GetShopProfile() error = %v", err)
+	}
+	if got := header.Get("Cache-Control"); got != "public, max-age=60" {
+		t.Errorf("shop profile Cache-Control = %q, want public for a minute", got)
 	}
 
 	checkout := ordersv1connect.NewCheckoutServiceClient(http.DefaultClient, s.url, capture)
