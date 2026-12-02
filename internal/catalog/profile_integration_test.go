@@ -5,10 +5,14 @@ package catalog_test
 import (
 	"errors"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/Zefanrakh/kue-preorder/internal/catalog"
 	"github.com/Zefanrakh/kue-preorder/internal/catalog/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/clock"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
 )
 
@@ -47,11 +51,19 @@ func TestShopProfile(t *testing.T) {
 		}
 	}
 
-	// Saving again replaces the whole profile, emptied fields too.
-	again, err := boss.UpdateShopProfile(ctx, catalog.ShopProfileInput{Story: "Cerita baru."})
+	// Saving again an hour later replaces the whole profile, emptied fields
+	// too, and records the new time.
+	later := now.Add(time.Hour)
+	bossLater := catalog.NewService(postgres.NewRepository(d), principals{p: identity.Principal{
+		AuthUserID: uuid.New(), TenantID: tenant, Roles: []identity.Role{identity.RoleOwner},
+	}}, clock.NewFake(later))
+	again, err := bossLater.UpdateShopProfile(ctx, catalog.ShopProfileInput{Story: "Cerita baru."})
 	noErr(t, err)
-	if p, _ := shop.Profile(ctx); p.Story != "Cerita baru." || p.Address != "" || p.WhatsAppPhone != "" || again.MapsURL != "" {
-		t.Errorf("after the second save: %+v, want only the new story", p)
+	if !again.UpdatedAt.Equal(later) || again.MapsURL != "" {
+		t.Errorf("second save = %+v, want only the new story at %s", again, later)
+	}
+	if p, _ := shop.Profile(ctx); p.Story != "Cerita baru." || p.Address != "" || p.WhatsAppPhone != "" || !p.UpdatedAt.Equal(later) {
+		t.Errorf("after the second save: %+v, want only the new story, updated at %s", p, later)
 	}
 
 	// Another tenant has its own, still empty.

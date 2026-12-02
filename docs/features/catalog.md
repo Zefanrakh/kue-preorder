@@ -27,7 +27,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 2. **Simpan baris resep** (`SetRecipeLine`): `RecipeLineInput.resolve` memakai `recipe.Build` + `recipe.Validate`, atau fit dari titik ukur. Yang gagal tidak tersimpan; pesannya dari `ExplainRecipeError`.
 3. **Pratinjau fit** (`FitPreview`): `recipe.FitAll` untuk ketiga model, tanpa menyimpan. Setiap hasil membawa parameter, R², selisih per titik, dan kurva (`recipe.Curve`) untuk digambar CMS tanpa menghitung rumus di browser.
 4. **Storefront** (`catalog.Storefront`): produk aktif dan variannya, dibaca dengan satu `join`; profil toko (`Profile`), kosong sebelum owner menyimpannya.
-5. **Profil toko** (`Service.ShopProfile`, `UpdateShopProfile`): normalisasi (trim, nomor ke E.164), validasi, lalu upsert utuh.
+5. **Profil toko** (`Service.ShopProfile`, `UpdateShopProfile`): normalisasi (trim, NUL dibuang, nomor ke E.164), validasi, lalu upsert utuh; `created_at` hanya diisi saat simpan pertama.
 6. **Modul lain** membaca lewat `catalog.Reader`, tidak lewat paket `postgres`.
 
 ## Akses
@@ -67,7 +67,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 - `recipes_integration_test.go`: versi resep hanya naik pada perubahan nyata (dan event `outbox`-nya), resep tidak menyeberang tenant, `FitPreview`, `Reader` (termasuk `BrokenRecipeError` dan `IngredientCosts`).
 - `postgres/catalog_integration_test.go`: constraint skema dan query baca agregasi.
 - `storefront_integration_test.go` dan `connect/storefront_integration_test.go`: hanya yang aktif tampil, lewat service dan lewat API.
-- `profile_test.go`: normalisasi dan batas profil (karakter, bukan byte; tautan `http`, `javascript:`, `https://x@y`, huruf besar). `profile_integration_test.go`, `connect/profile_integration_test.go`: peran, profil kosong sebelum disimpan, simpan ulang menimpa utuh, tenant lain, `FieldErrors`, tautan `wa.me`. `postgres/catalog_integration_test.go`: constraint `shop_profiles`.
+- `profile_test.go`: normalisasi dan batas profil (karakter, bukan byte, untuk cerita dan alamat; NUL dibuang; tautan `http`, `javascript:`, `https://x@y`, `https://:443`, huruf besar). `profile_integration_test.go`, `connect/profile_integration_test.go`: peran, profil kosong sebelum disimpan, simpan ulang menimpa utuh dan mencatat waktunya, tenant lain, `FieldErrors`, tautan `wa.me`. `postgres/catalog_integration_test.go`: constraint `shop_profiles`.
 - `connect/handler_integration_test.go`: API ujung ke ujung, `FieldErrors`, kurva `FitPreview`; `connect/errors_test.go`: nama field di `FieldErrors` (`params` → `params_json`).
 - Kurva dan fit sendiri diuji di `internal/recipe` (`curve_test.go`, `fit_property_test.go`).
 
@@ -76,13 +76,14 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 - `ListRecipeLines` tidak membawa kurva untuk baris yang sudah tersimpan; belum ada layar yang memintanya. Kalau dibutuhkan, panggil `recipe.Curve` dengan model hasil `Build` di sana juga.
 - Foto produk: `image_path` ada, tetapi bucket Storage dan aturan upload belum ada (celah API 5).
 - Perubahan profil toko tidak diaudit (seperti setelan jadwal); hanya `updated_at` yang tercatat.
+- Karakter NUL hanya dibuang di profil toko (`plainText`). Field teks katalog lain masih gagal sebagai error internal kalau berisi NUL (#64).
 
 ## Traps
 
 1. **`version` resep hanya naik pada perubahan nyata.** Perbandingannya memakai `jsonb` dan `numeric` di SQL, jadi `100` vs `100.0` atau urutan kunci yang berbeda bukan perubahan, dan tidak menulis event `outbox`. Membandingkan teks JSON di Go akan menaikkan versi dan memicu recompute batch tanpa alasan.
 2. **Varian nonaktif tetap ikut query agregasi** (`ComponentUses`, `RecipeModels`). Order yang masuk sebelum varian dimatikan tetap harus diproduksi; jangan menambah filter `is_active` di sana. Storefront yang menyaring.
 3. **`FitPreview` tidak gagal hanya karena tidak ada model yang cocok.** Alasan gagal ada per model (`FitResult.error`, berbahasa Indonesia); error RPC hanya untuk otorisasi. Kurva kosong pada model yang gagal.
-4. **Tautan peta diperiksa dua kali, dan aturannya harus sama.** Go menerima hanya teks yang diawali `https://` persis (huruf kecil), punya host, dan tanpa nama pengguna. Database memeriksa `like 'https://%'`. `url.Parse` menerima `HTTPS://` (skemanya dikecilkan), jadi kalau Go memakai `u.Scheme`, tautan huruf besar lolos service lalu ditolak database sebagai error internal.
+4. **Tautan peta diperiksa dua kali, dan aturannya harus sama.** Go menerima hanya teks yang diawali `https://` persis (huruf kecil), punya nama host (`u.Hostname()`, bukan `u.Host`, yang berisi `:443` untuk `https://:443`), dan tanpa nama pengguna. Database memeriksa `like 'https://%'`. `url.Parse` menerima `HTTPS://` (skemanya dikecilkan), jadi kalau Go memakai `u.Scheme`, tautan huruf besar lolos service lalu ditolak database sebagai error internal.
 
 ## Changelog
 

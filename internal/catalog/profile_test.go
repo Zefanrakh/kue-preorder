@@ -28,8 +28,8 @@ func TestShopProfileInput(t *testing.T) {
 		t.Errorf("normalize() = %+v, want NUL dropped", got)
 	}
 	// Limits count characters, as Postgres's char_length does, not bytes.
-	if err := (ShopProfileInput{Story: strings.Repeat("é", 1000)}).validate(); err != nil {
-		t.Errorf("a story of 1000 characters: validate() = %v", err)
+	if err := (ShopProfileInput{Story: strings.Repeat("é", 1000), Address: strings.Repeat("é", 300)}).validate(); err != nil {
+		t.Errorf("a story of 1000 and an address of 300 characters: validate() = %v", err)
 	}
 
 	for _, tc := range []struct {
@@ -38,7 +38,7 @@ func TestShopProfileInput(t *testing.T) {
 		field string
 	}{
 		{"story of 1001 characters", ShopProfileInput{Story: strings.Repeat("é", 1001)}, "story"},
-		{"address of 301 characters", ShopProfileInput{Address: strings.Repeat("a", 301)}, "address"},
+		{"address of 301 characters", ShopProfileInput{Address: strings.Repeat("é", 301)}, "address"},
 		{"map over http", ShopProfileInput{MapsURL: "http://maps.google.com/?q=bandung"}, "maps_url"},
 		{"map that runs a script", ShopProfileInput{MapsURL: "javascript:alert(1)"}, "maps_url"},
 		{"map passing for another site", ShopProfileInput{MapsURL: "https://maps.google.com@contoh.com/"}, "maps_url"},

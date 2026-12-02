@@ -401,10 +401,11 @@ Aturan skema (migrasi `00003_catalog.sql`):
 - Setiap tabel katalog punya `created_at` dan `updated_at`.
 - Storefront (`ShopCatalog`, `ShopProduct`) membaca produk dan variannya dengan satu `join`, jadi keduanya berasal dari snapshot yang sama. Tidak mungkin tampil produk yang variannya baru saja dimatikan di antara dua query.
 - Query baca untuk agregasi (`ComponentsOfVariants`, `IngredientsOfComponents`, `DefaultPacks`) selalu di-scope `tenant_id` dan berurutan deterministik. Varian yang dinonaktifkan tetap ikut, karena order yang masuk sebelumnya tetap harus diproduksi.
-- **Profil toko** (sejak M5.5, migrasi `00016`): `shop_profiles (tenant_id primary key, story, address, maps_url, whatsapp_phone, updated_at)`, satu baris per tenant.
+- **Profil toko** (sejak M5.5, migrasi `00016`): `shop_profiles (tenant_id primary key, story, address, maps_url, whatsapp_phone, created_at, updated_at)`, satu baris per tenant.
   - Diisi owner di CMS dan ditampilkan storefront (`GetShopProfile`): cerita di beranda; alamat, tautan peta, dan tombol "Hubungi toko" di halaman pesanan.
   - Toko yang belum mengisinya mendapat profil kosong, bukan `NotFound`. Simpan ulang menimpa semuanya.
-  - Batas: cerita 1000 karakter, alamat 300, tautan peta 500 dan wajib `https://` tanpa nama pengguna (supaya tidak menyamar sebagai situs lain), nomor WhatsApp E.164 (ditulis "0812-…", dinormalkan seperti nomor supplier).
+  - Normalisasi: setiap field di-trim, dan karakter NUL di cerita dan alamat dibuang (Postgres `text` tidak bisa menyimpannya; field lain: #64).
+  - Batas: cerita 1000 karakter, alamat 300, tautan peta 500 dan wajib `https://` dengan nama host dan tanpa nama pengguna (supaya tidak menyamar sebagai situs lain), nomor WhatsApp E.164 (ditulis "0812-…", dinormalkan seperti nomor supplier).
   - Database memeriksa batas yang sama sebagai pengaman terakhir. Storefront mendapat tautan `https://wa.me/62…` siap pakai, jadi browser tidak merakitnya sendiri.
   - Jam ambil tidak ada di sini; tempatnya `ShopScheduleService` (§15).
 

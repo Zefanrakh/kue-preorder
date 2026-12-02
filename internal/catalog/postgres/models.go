@@ -92,6 +92,7 @@ type ShopProfile struct {
 	Address       string
 	MapsUrl       string
 	WhatsappPhone string
+	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
 

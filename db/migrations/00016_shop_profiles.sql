@@ -13,6 +13,7 @@ create table shop_profiles (
                    check (maps_url = '' or (maps_url like 'https://%' and char_length(maps_url) <= 500)),
     whatsapp_phone text not null default ''
                    check (whatsapp_phone = '' or whatsapp_phone ~ '^\+[1-9][0-9]{6,14}$'), -- E.164
+    created_at     timestamptz not null,
     updated_at     timestamptz not null
 );
 

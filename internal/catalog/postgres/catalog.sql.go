@@ -472,7 +472,7 @@ func (q *Queries) GetRecipeLine(ctx context.Context, arg GetRecipeLineParams) (C
 }
 
 const getShopProfile = `-- name: GetShopProfile :one
-select tenant_id, story, address, maps_url, whatsapp_phone, updated_at from shop_profiles
+select tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at from shop_profiles
 where tenant_id = $1
 `
 
@@ -485,6 +485,7 @@ func (q *Queries) GetShopProfile(ctx context.Context, tenantID uuid.UUID) (ShopP
 		&i.Address,
 		&i.MapsUrl,
 		&i.WhatsappPhone,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -1532,15 +1533,15 @@ func (q *Queries) UpdateVariant(ctx context.Context, arg UpdateVariantParams) (P
 }
 
 const upsertShopProfile = `-- name: UpsertShopProfile :one
-insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, updated_at)
-values ($1, $2, $3, $4, $5, $6)
+insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at)
+values ($1, $2, $3, $4, $5, $6, $6)
 on conflict (tenant_id) do update
 set story          = excluded.story,
     address        = excluded.address,
     maps_url       = excluded.maps_url,
     whatsapp_phone = excluded.whatsapp_phone,
     updated_at     = excluded.updated_at
-returning tenant_id, story, address, maps_url, whatsapp_phone, updated_at
+returning tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at
 `
 
 type UpsertShopProfileParams struct {
@@ -1569,6 +1570,7 @@ func (q *Queries) UpsertShopProfile(ctx context.Context, arg UpsertShopProfilePa
 		&i.Address,
 		&i.MapsUrl,
 		&i.WhatsappPhone,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err

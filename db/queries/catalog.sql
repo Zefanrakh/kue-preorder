@@ -290,8 +290,8 @@ where tenant_id = sqlc.arg(tenant_id);
 
 -- name: UpsertShopProfile :one
 -- The owner saves the whole profile at once; the first save creates it.
-insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, updated_at)
-values (sqlc.arg(tenant_id), sqlc.arg(story), sqlc.arg(address), sqlc.arg(maps_url), sqlc.arg(whatsapp_phone), sqlc.arg(now))
+insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at)
+values (sqlc.arg(tenant_id), sqlc.arg(story), sqlc.arg(address), sqlc.arg(maps_url), sqlc.arg(whatsapp_phone), sqlc.arg(now), sqlc.arg(now))
 on conflict (tenant_id) do update
 set story          = excluded.story,
     address        = excluded.address,
