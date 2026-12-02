@@ -64,8 +64,19 @@ Peran: `owner` dan `kitchen`. Dipasang di HP sebagai PWA. Takaran gaya: sedikit 
 ### A1 · Masuk
 - **Tujuan**: masuk sekali, lalu tetap masuk di HP itu.
 - **Tampil**: logo, kolom email dan kata sandi, tombol "Masuk".
-- **RPC**: Supabase Auth (cara masuk staf: lihat **CELAH 4**), lalu `IdentityService.WhoAmI` untuk peran.
-- **Keadaan**: akun tanpa peran staf → "Akun ini bukan akun staf toko." Salah kata sandi → pesan dari Supabase.
+- **RPC**: Supabase Auth `signInWithPassword` (§8), lalu `IdentityService.WhoAmI` untuk peran.
+- **Keadaan**:
+  - Akun tanpa peran staf → "Akun ini bukan akun staf toko."
+  - Salah kata sandi → pesan dari Supabase.
+  - Lupa kata sandi → "Hubungi pemilik toko." Reset lewat email menunggu SMTP sendiri (§8).
+- **Tautan undangan** (`/staf/gabung#<token>`, dikirim owner dari C8):
+  - Tampil form daftar (email dan kata sandi) dengan pilihan "Sudah punya akun? Masuk".
+  - Setelah masuk, web memanggil `StaffService.AcceptStaffInvite`.
+  - Pesan per alasan penolakan:
+    - `invite_invalid` → "Undangan ini sudah tidak berlaku. Minta undangan baru ke pemilik toko."
+    - `invite_other_email` → "Undangan ini untuk email lain. Masuk dengan email yang diundang."
+    - `already_staff` → langsung ke Hari ini.
+    - `email_required` → minta masuk dengan email.
 
 ### A2 · Hari ini
 - **Tujuan**: dalam 3 detik ibu tahu apa yang harus dikerjakan sekarang.
@@ -355,9 +366,14 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
 - **RPC**: `PaymentSettingsService` (semua), `ScheduleAdminService` (semua), `CatalogAdminService.GetShopProfileSettings` / `UpdateShopProfileSettings`.
 
 ### C8 · Staf
-- **Tampil**: daftar staf: nama/email, peran (owner / kitchen), sejak kapan.
-- **Aksi** (owner): undang staf, ubah peran, cabut akses. Owner terakhir tidak bisa dicabut.
-- **RPC**: **CELAH 4**.
+- **Tampil**:
+  - Daftar staf: email, peran (owner / kitchen), sejak kapan. Owner pertama yang ditambahkan lewat SQL belum punya email dan tampil sebagai "Anda" bagi dirinya sendiri (cocokkan dengan `WhoAmI`).
+  - Undangan yang masih berlaku: email, peran, berlaku sampai.
+- **Aksi** (owner):
+  - **Undang staf**: isi email dan peran, lalu tampil tautan untuk disalin atau dibagikan ke WhatsApp. Tautan hanya tampil sekali; kalau hilang, undang lagi.
+  - Batalkan undangan, ubah peran, cabut akses.
+  - Owner terakhir tidak bisa dicabut atau diturunkan: "Toko harus punya minimal satu owner. Jadikan staf lain owner dulu." (`last_owner`).
+- **RPC**: `StaffService`: `ListStaff`, `InviteStaff`, `RevokeStaffInvite`, `SetStaffRole`, `RemoveStaff` (§8).
 
 ### C9 · Jadwal ulang massal (backend M6)
 - **Tampil**:
@@ -381,7 +397,7 @@ Setiap celah di bawah dipastikan dengan membaca `api/proto` (Oktober 2026). Penu
 | 1 | ~~**Jumlah per varian per tanggal produksi.**~~ **Selesai (M5.3, #57).** `BatchDetail` hanya berisi total komponen; `StaffOrderSummary` hanya berisi item pertama dan jumlah item. | A6 | `variant_totals` (nama produk, nama varian, jumlah) di `BatchDetail`, disimpan oleh hitungan batch bersama total komponen |
 | 2 | ~~**Jadwal publik.**~~ **Selesai (M5.4, #59).** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `ShopScheduleService.GetShopSchedule` (modul scheduling, bukan `StorefrontService` katalog): jam ambil, hari ini, dan hari yang tidak bisa dipesan (libur beserta labelnya, pesanan ditutup, terlalu jauh), dalam rentang tanggal. "Penuh" karena kapasitas menunggu model loyang dan oven (§27) |
 | 3 | ~~**Profil toko publik**~~ **Selesai (M5.5, #62)**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7: `CatalogAdminService.UpdateShopProfileSettings`) dan `StorefrontService.GetShopProfile` |
-| 4 | **Staf**: cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Usul: staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp). `IdentityService`: `ListStaff`, `InviteStaff`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |
+| 4 | ~~**Staf**~~ **Selesai (M5.6, #65).** Cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp) dan ditambah lewat tautan undangan (ADR 0001). `StaffService`: `ListStaff`, `InviteStaff`, `RevokeStaffInvite`, `AcceptStaffInvite`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |
 | 5 | **Foto.** `image_path` sudah ada di produk, tetapi bucket Storage dan aturan siapa boleh meng-upload belum ada. Foto bukti pembayaran manual belum punya tempat di `RecordManualPayment` (§14). | C2, C3 | Bucket `products` (publik baca, staf tulis) dan `payment-proofs` (privat); kolom `proof_path` di pembayaran manual |
 | 6 | ~~**Kirim ulang dari antrean offline.**~~ **Selesai (M5.1, #45).** `ReceiveStock` tidak punya kunci idempotensi, jadi belanja masuk yang terkirim dua kali menjadi dua lot. `CountStock` yang terkirim dua kali mencatat dua audit. | A4, A5 | `idempotency_key` di `ReceiveStockRequest` dan `CountStockRequest`, seperti `PlaceOrderRequest` |
 | 7 | ~~**Kurva grafik fit.**~~ **Selesai (M5.2, #50).** `FitPreview` mengembalikan parameter dan selisih per titik, tetapi tidak ada titik kurva. Frontend tidak boleh menghitung rumus sendiri. | C4 | `curve` (titik `units`, `amount`) di `FitResult`: rentang `recipe.Validate`, diteruskan sampai melewati titik ukur terjauh |

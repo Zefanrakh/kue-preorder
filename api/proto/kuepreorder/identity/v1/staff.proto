@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package kuepreorder.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "kuepreorder/identity/v1/identity.proto";
+
+// StaffService is how the owner manages the shop's staff in the CMS (C8), and
+// how an invited person joins (docs/architecture.md §8). Staff sign in with a
+// Supabase email and password. Roles live in the app, so a change applies
+// from the next request.
+//
+// Every RPC except AcceptStaffInvite is for owners: kitchen staff and
+// customers get PermissionDenied, and a request without a token gets
+// Unauthenticated.
+service StaffService {
+  // ListStaff returns the staff and the invites that can still be used.
+  rpc ListStaff(ListStaffRequest) returns (ListStaffResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // InviteStaff creates an invite for an email and a role. It can be used
+  // once, within 7 days. Inviting an email again replaces its open invite.
+  // An email that is already staff is AlreadyExists, with FieldErrors.
+  rpc InviteStaff(InviteStaffRequest) returns (InviteStaffResponse);
+  // RevokeStaffInvite cancels an open invite. An invite that was used or
+  // revoked already is NotFound.
+  rpc RevokeStaffInvite(RevokeStaffInviteRequest) returns (RevokeStaffInviteResponse);
+  // AcceptStaffInvite makes the caller staff with the invite's role. Any
+  // signed-in user may call it. FailedPrecondition reasons:
+  // `email_required` (signed in without an email, e.g. with WhatsApp),
+  // `invite_invalid` (unknown, used, revoked, or expired),
+  // `invite_other_email` (signed in with another email), and
+  // `already_staff`.
+  rpc AcceptStaffInvite(AcceptStaffInviteRequest) returns (AcceptStaffInviteResponse);
+  // SetStaffRole gives a staff member exactly one role. Taking the owner
+  // role from the last owner is FailedPrecondition `last_owner`.
+  rpc SetStaffRole(SetStaffRoleRequest) returns (SetStaffRoleResponse);
+  // RemoveStaff takes away every role of a staff member. Their Supabase
+  // account stays, but no longer opens the CMS or the kitchen app.
+  // Removing the last owner is FailedPrecondition `last_owner`.
+  rpc RemoveStaff(RemoveStaffRequest) returns (RemoveStaffResponse);
+}
+
+// StaffMember is someone with a staff role in the shop.
+message StaffMember {
+  // Supabase Auth user id (UUID).
+  string auth_user_id = 1;
+  // The email they joined with, in lowercase. Empty for staff added by SQL
+  // before invites existed (the first owner, see README).
+  string email = 2;
+  // Sorted. Staff added through the CMS have exactly one.
+  repeated StaffRole roles = 3;
+  // When they became staff.
+  google.protobuf.Timestamp since = 4;
+}
+
+// StaffInvite is an invite that can still be used.
+message StaffInvite {
+  // UUID.
+  string id = 1;
+  // Lowercase. Only a user signed in with this email can accept it.
+  string email = 2;
+  StaffRole role = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message ListStaffRequest {}
+
+message ListStaffResponse {
+  // Oldest first.
+  repeated StaffMember members = 1;
+  // Open and not expired, oldest first.
+  repeated StaffInvite invites = 2;
+}
+
+message InviteStaffRequest {
+  string email = 1;
+  // OWNER or KITCHEN; UNSPECIFIED is refused.
+  StaffRole role = 2;
+}
+
+message InviteStaffResponse {
+  StaffInvite invite = 1;
+  // The secret for the invite link, shown only here: the server keeps only
+  // its hash. Put it in the link's fragment (after #), so it stays out of
+  // server and proxy logs.
+  string token = 2;
+}
+
+message RevokeStaffInviteRequest {
+  string invite_id = 1;
+}
+
+message RevokeStaffInviteResponse {}
+
+message AcceptStaffInviteRequest {
+  string token = 1;
+}
+
+message AcceptStaffInviteResponse {
+  StaffMember member = 1;
+}
+
+message SetStaffRoleRequest {
+  string auth_user_id = 1;
+  // OWNER or KITCHEN; UNSPECIFIED is refused.
+  StaffRole role = 2;
+}
+
+message SetStaffRoleResponse {
+  StaffMember member = 1;
+}
+
+message RemoveStaffRequest {
+  string auth_user_id = 1;
+}
+
+message RemoveStaffResponse {}

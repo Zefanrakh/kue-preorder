@@ -30,6 +30,14 @@ func pgCode(err error) string {
 
 func ptr[T any](v T) *T { return &v }
 
+// member makes user a staff member of tenant, which every role needs.
+func member(t *testing.T, q *postgres.Queries, tenant, user uuid.UUID) {
+	t.Helper()
+	if err := q.AddStaffMember(t.Context(), postgres.AddStaffMemberParams{TenantID: tenant, AuthUserID: user, CreatedAt: createdAt}); err != nil {
+		t.Fatalf("AddStaffMember(%s, %s) error = %v", tenant, user, err)
+	}
+}
+
 func TestListTenants_ReturnsSeededDefaultTenant(t *testing.T) {
 	q := postgres.New(dbtest.New(t).Pool())
 
@@ -48,6 +56,8 @@ func TestListStaffRoles_ScopedByTenant(t *testing.T) {
 	tenantA := dbtest.DefaultTenantID
 	tenantB := dbtest.CreateTenant(t, d, "Toko Lain")
 	user := uuid.New()
+	member(t, q, tenantA, user)
+	member(t, q, tenantB, user)
 	for _, g := range []postgres.GrantStaffRoleParams{
 		{TenantID: tenantA, AuthUserID: user, Role: "owner", CreatedAt: createdAt},
 		{TenantID: tenantA, AuthUserID: user, Role: "kitchen", CreatedAt: createdAt},
@@ -84,6 +94,7 @@ func TestListStaffRoles_ScopedByTenant(t *testing.T) {
 func TestGrantStaffRole_IsIdempotent(t *testing.T) {
 	q := postgres.New(dbtest.New(t).Pool())
 	grant := postgres.GrantStaffRoleParams{TenantID: dbtest.DefaultTenantID, AuthUserID: uuid.New(), Role: "owner", CreatedAt: createdAt}
+	member(t, q, grant.TenantID, grant.AuthUserID)
 
 	for i := range 2 {
 		if err := q.GrantStaffRole(t.Context(), grant); err != nil {
@@ -102,9 +113,11 @@ func TestGrantStaffRole_IsIdempotent(t *testing.T) {
 
 func TestGrantStaffRole_RejectsUnknownRole(t *testing.T) {
 	q := postgres.New(dbtest.New(t).Pool())
+	user := uuid.New()
+	member(t, q, dbtest.DefaultTenantID, user)
 
 	err := q.GrantStaffRole(t.Context(), postgres.GrantStaffRoleParams{
-		TenantID: dbtest.DefaultTenantID, AuthUserID: uuid.New(), Role: "admin", CreatedAt: createdAt,
+		TenantID: dbtest.DefaultTenantID, AuthUserID: user, Role: "admin", CreatedAt: createdAt,
 	})
 
 	if code := pgCode(err); code != "23514" { // check_violation

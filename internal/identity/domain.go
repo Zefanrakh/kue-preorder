@@ -30,10 +30,14 @@ var (
 	// ErrUnauthenticated means the request carries no verified user. It is
 	// the shared apperr.ErrUnauthenticated, which every module maps alike.
 	ErrUnauthenticated = apperr.ErrUnauthenticated
+	// ErrForbidden means the caller's role may not do this. It is the shared
+	// apperr.ErrForbidden.
+	ErrForbidden = apperr.ErrForbidden
 	// ErrInvalidToken means an access token failed verification.
 	ErrInvalidToken = errors.New("invalid access token")
-	// ErrNotFound means the requested record does not exist.
-	ErrNotFound = errors.New("not found")
+	// ErrNotFound means the requested record does not exist. It is the
+	// shared apperr.ErrNotFound, so a missing staff member is NotFound.
+	ErrNotFound = apperr.ErrNotFound
 	// ErrTenantSetup means the tenants table does not fit single-tenant mode.
 	ErrTenantSetup = errors.New("tenant setup")
 )

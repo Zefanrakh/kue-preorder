@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db"
@@ -177,5 +179,62 @@ func TestWebhookEvents_RejectsDuplicateProviderEvent(t *testing.T) {
 	_, err := d.Pool().Exec(t.Context(), insert, "xendit", "evt_1", at.Add(time.Minute))
 	if code := pgCode(err); code != "23505" { // unique_violation
 		t.Errorf("duplicate delivery error = %v (code %q), want unique_violation", err, code)
+	}
+}
+
+// 00017 gives each user who already had a role (the first owner, added by
+// SQL) a staff member, so the new foreign key holds for existing rows.
+func TestMigration17_GivesExistingRolesAMember(t *testing.T) {
+	url := dbtest.NewEmptyURL(t)
+	migrator, err := db.NewMigrator(url)
+	if err != nil {
+		t.Fatalf("NewMigrator() error = %v", err)
+	}
+	defer migrator.Close()
+	ctx := t.Context()
+	if _, err := migrator.UpTo(ctx, 16); err != nil {
+		t.Fatalf("UpTo(16) error = %v", err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer conn.Close(ctx)
+	first := time.Date(2026, 9, 24, 3, 0, 0, 0, time.UTC)
+	both, kitchen := uuid.New(), uuid.New()
+	grants := []struct {
+		user uuid.UUID
+		role string
+		at   time.Time
+	}{
+		{both, "owner", first.Add(time.Hour)},
+		{both, "kitchen", first},
+		{kitchen, "kitchen", first.Add(2 * time.Hour)},
+	}
+	for _, g := range grants {
+		if _, err := conn.Exec(ctx, "insert into staff_roles (tenant_id, auth_user_id, role, created_at) values ($1, $2, $3, $4)",
+			dbtest.DefaultTenantID, g.user, g.role, g.at); err != nil {
+			t.Fatalf("grant %s: %v", g.role, err)
+		}
+	}
+
+	if _, err := migrator.UpTo(ctx, 17); err != nil {
+		t.Fatalf("UpTo(17) error = %v", err)
+	}
+
+	for user, since := range map[uuid.UUID]time.Time{both: first, kitchen: first.Add(2 * time.Hour)} {
+		var email string
+		var got time.Time
+		if err := conn.QueryRow(ctx, "select email, created_at from staff_members where tenant_id = $1 and auth_user_id = $2",
+			dbtest.DefaultTenantID, user).Scan(&email, &got); err != nil {
+			t.Fatalf("member %s: %v", user, err)
+		}
+		if email != "" || !got.Equal(since) {
+			t.Errorf("member %s = %q since %s, want no email, since their first role at %s", user, email, got, since)
+		}
+	}
+	var roles int
+	if err := conn.QueryRow(ctx, "select count(*) from staff_roles").Scan(&roles); err != nil || roles != len(grants) {
+		t.Errorf("roles after migrating = %d, %v; want all %d kept", roles, err, len(grants))
 	}
 }

@@ -150,6 +150,19 @@ func CreateTenant(t *testing.T, d *db.DB, name string) uuid.UUID {
 	return id
 }
 
+// AddStaff makes user staff of tenant with role, the way the README's SQL
+// adds the first owner: a staff member with no email, then the role.
+func AddStaff(t *testing.T, d *db.DB, tenant, user uuid.UUID, role string) {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := d.Pool().Exec(ctx, "insert into staff_members (tenant_id, auth_user_id, created_at) values ($1, $2, now()) on conflict do nothing", tenant, user); err != nil {
+		t.Fatalf("dbtest: add staff member %s: %v", user, err)
+	}
+	if _, err := d.Pool().Exec(ctx, "insert into staff_roles (tenant_id, auth_user_id, role, created_at) values ($1, $2, $3, now())", tenant, user, role); err != nil {
+		t.Fatalf("dbtest: grant %s to %s: %v", role, user, err)
+	}
+}
+
 func createDatabase(t *testing.T, template string) string {
 	t.Helper()
 	if serverURL == nil {

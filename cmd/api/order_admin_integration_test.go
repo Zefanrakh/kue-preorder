@@ -18,9 +18,7 @@ import (
 func (w *wired) staff(t *testing.T, role string) (ordersv1connect.OrderAdminServiceClient, uuid.UUID) {
 	t.Helper()
 	user := uuid.New()
-	_, err := w.d.Pool().Exec(t.Context(), "insert into staff_roles (tenant_id, auth_user_id, role, created_at) values ($1, $2, $3, now())",
-		dbtest.DefaultTenantID, user, role)
-	noErr(t, err)
+	dbtest.AddStaff(t, w.d, dbtest.DefaultTenantID, user, role)
 	return ordersv1connect.NewOrderAdminServiceClient(w.http, w.url, w.bearer(t, user, "")), user
 }
 
