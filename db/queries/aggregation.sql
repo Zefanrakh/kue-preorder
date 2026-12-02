@@ -13,8 +13,12 @@ where tenant_id = sqlc.arg(tenant_id) and batch_date = sqlc.arg(batch_date)
 for update;
 
 -- name: GetBatch :one
+-- Read in a transaction, the share lock keeps a computation of the batch
+-- (LockBatch) from committing until it ends, so the totals and lines read
+-- with it come from one computation.
 select * from production_batches
-where tenant_id = sqlc.arg(tenant_id) and batch_date = sqlc.arg(batch_date);
+where tenant_id = sqlc.arg(tenant_id) and batch_date = sqlc.arg(batch_date)
+for share;
 
 -- name: ListBatches :many
 select b.id, b.batch_date, b.status, b.computed_at, b.error,

@@ -648,7 +648,8 @@ export const BatchService: GenService<{
   /**
    * RecomputeBatch computes a date's batch again now, such as after fixing
    * a recipe or a pack price. FailedPrecondition "broken_recipe" when a
-   * recipe cannot be evaluated; the batch's error then names it.
+   * recipe cannot be evaluated; the batch's error then names it. A done
+   * batch comes back unchanged: it records what its day made.
    *
    * @generated from rpc kuepreorder.aggregation.v1.BatchService.RecomputeBatch
    */

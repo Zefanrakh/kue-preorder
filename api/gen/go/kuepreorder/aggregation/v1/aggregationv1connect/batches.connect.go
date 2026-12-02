@@ -55,7 +55,8 @@ type BatchServiceClient interface {
 	GetBatch(context.Context, *connect.Request[v1.GetBatchRequest]) (*connect.Response[v1.GetBatchResponse], error)
 	// RecomputeBatch computes a date's batch again now, such as after fixing
 	// a recipe or a pack price. FailedPrecondition "broken_recipe" when a
-	// recipe cannot be evaluated; the batch's error then names it.
+	// recipe cannot be evaluated; the batch's error then names it. A done
+	// batch comes back unchanged: it records what its day made.
 	RecomputeBatch(context.Context, *connect.Request[v1.RecomputeBatchRequest]) (*connect.Response[v1.RecomputeBatchResponse], error)
 	// CompleteBatch closes a day's production ("Produksi selesai"): what the
 	// recipes need comes out of the stock, oldest lot first, and the batch is
@@ -144,7 +145,8 @@ type BatchServiceHandler interface {
 	GetBatch(context.Context, *connect.Request[v1.GetBatchRequest]) (*connect.Response[v1.GetBatchResponse], error)
 	// RecomputeBatch computes a date's batch again now, such as after fixing
 	// a recipe or a pack price. FailedPrecondition "broken_recipe" when a
-	// recipe cannot be evaluated; the batch's error then names it.
+	// recipe cannot be evaluated; the batch's error then names it. A done
+	// batch comes back unchanged: it records what its day made.
 	RecomputeBatch(context.Context, *connect.Request[v1.RecomputeBatchRequest]) (*connect.Response[v1.RecomputeBatchResponse], error)
 	// CompleteBatch closes a day's production ("Produksi selesai"): what the
 	// recipes need comes out of the stock, oldest lot first, and the batch is

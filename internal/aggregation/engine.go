@@ -90,7 +90,9 @@ type Repository interface {
 	// EnsureBatch creates the batch of date unless it exists.
 	EnsureBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date, at time.Time) error
 	// LockBatch returns the batch of date and holds its row until the
-	// transaction ends; GetBatch reads it without a lock. Both return
+	// transaction ends. GetBatch reads it with a share lock: in a
+	// transaction, no computation of the batch commits until it ends, so
+	// what is read with it comes from one computation. Both return
 	// apperr.ErrNotFound.
 	LockBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date) (Batch, error)
 	GetBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date) (Batch, error)
@@ -158,7 +160,9 @@ func NewEngine(d EngineDeps) *Engine {
 // Recompute computes the batch of date again. When a recipe cannot be
 // evaluated, the batch keeps its last shopping list, is marked failed with a
 // reason naming the component and the ingredient, and the returned error
-// wraps a *RecipeError; nothing is guessed (§11).
+// wraps a *RecipeError; nothing is guessed (§11). A done batch is left as it
+// is: it records what its day made, and its stock was already taken out, so
+// an order cancelled or refunded after "Produksi selesai" changes nothing.
 func (e *Engine) Recompute(ctx context.Context, tenant uuid.UUID, date clock.Date) error {
 	now := e.clock.Now()
 	err := e.tx.Tx(ctx, func(ctx context.Context) error {
@@ -168,6 +172,9 @@ func (e *Engine) Recompute(ctx context.Context, tenant uuid.UUID, date clock.Dat
 		b, err := e.repo.LockBatch(ctx, tenant, date)
 		if err != nil {
 			return err
+		}
+		if b.Status == BatchDone {
+			return nil
 		}
 		variants, components, needs, err := e.totals(ctx, tenant, date)
 		if err != nil {

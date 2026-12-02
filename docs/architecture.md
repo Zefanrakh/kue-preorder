@@ -760,6 +760,7 @@ RecomputeBatch(ctx, tenantID, date):
   - Tidak dibaca langsung dari order. Kalau dibaca langsung, angkanya bisa berbeda dengan total komponen sebelum worker menghitung ulang, saat resep rusak (keduanya tetap hasil terakhir yang benar), dan setelah batch `done` (tetap tercatat apa yang dibuat hari itu).
   - Varian yang belum punya komponen tetap dihitung; ia hanya tidak menambah bahan.
   - Nama produk dan varian diambil dari katalog saat dibaca, seperti nama komponen.
+  - Tampilan membaca batch, jumlah per varian, total komponen, dan daftar belanja dalam satu transaksi, dengan baris batch dikunci `FOR SHARE`. Hitungan ulang tidak bisa commit di antaranya, jadi yang tampil selalu hasil satu hitungan.
 
 **Status batch dan produksi** (sejak M3.3):
 
@@ -777,6 +778,7 @@ RecomputeBatch(ctx, tenantID, date):
   2. Batch menjadi `done`, sehingga jatah stoknya dilepas dan batch berikutnya dihitung ulang dengan sisanya.
   3. Tercatat di audit (`aggregation.batch.completed`) dan event `batch.completed`.
 - **Tidak ada "batalkan selesai".** Kesalahan diperbaiki lewat stok opname, supaya ledger tetap jujur.
+- **Batch `done` tidak dihitung ulang** (sejak M5.3). Isinya catatan apa yang dibuat hari itu, dan stoknya sudah diambil. Order yang batal atau di-refund sesudah "Produksi selesai" tidak mengubahnya; tombol "Hitung ulang" mengembalikannya apa adanya.
 
 ---
 

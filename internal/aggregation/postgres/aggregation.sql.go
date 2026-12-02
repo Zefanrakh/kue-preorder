@@ -281,6 +281,7 @@ func (q *Queries) EnsureBatch(ctx context.Context, arg EnsureBatchParams) error 
 const getBatch = `-- name: GetBatch :one
 select id, tenant_id, batch_date, status, computed_at, error, created_at, updated_at from production_batches
 where tenant_id = $1 and batch_date = $2
+for share
 `
 
 type GetBatchParams struct {
@@ -288,6 +289,9 @@ type GetBatchParams struct {
 	BatchDate pgtype.Date
 }
 
+// Read in a transaction, the share lock keeps a computation of the batch
+// (LockBatch) from committing until it ends, so the totals and lines read
+// with it come from one computation.
 func (q *Queries) GetBatch(ctx context.Context, arg GetBatchParams) (ProductionBatch, error) {
 	row := q.db.QueryRow(ctx, getBatch, arg.TenantID, arg.BatchDate)
 	var i ProductionBatch

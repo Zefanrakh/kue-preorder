@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Zefanrakh/kue-preorder/internal/aggregation"
 	"github.com/Zefanrakh/kue-preorder/internal/aggregation/postgres"
@@ -192,6 +193,34 @@ func TestSaveResult_KeepsWhatProcurementSet(t *testing.T) {
 }
 
 func lessID(a, b uuid.UUID) bool { return string(a[:]) < string(b[:]) }
+
+// GetBatch in a transaction holds the batch's row: a computation cannot
+// lock it until the transaction ends, so a view reads one computation.
+func TestGetBatch_HoldsOffAComputation(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	tenant := dbtest.DefaultTenantID
+	compute(t, d, repo, tenant, day(7), nil, nil)
+
+	err := d.Tx(t.Context(), func(ctx context.Context) error {
+		if _, err := repo.GetBatch(ctx, tenant, day(7)); err != nil {
+			return err
+		}
+		// Another connection, as a computation would take it.
+		_, err := d.Pool().Exec(t.Context(), "select 1 from production_batches where tenant_id = $1 and batch_date = $2 for update nowait", tenant, db.Date(day(7)))
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
+			t.Errorf("locking the batch for a computation: error = %v, want lock_not_available (55P03)", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Pool().Exec(t.Context(), "select 1 from production_batches where tenant_id = $1 and batch_date = $2 for update nowait", tenant, db.Date(day(7))); err != nil {
+		t.Errorf("after the transaction: %v, want the batch free", err)
+	}
+}
 
 func TestMarkFailed(t *testing.T) {
 	d := dbtest.New(t)

@@ -4,7 +4,7 @@
 
 - **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58).
 - **Berikutnya:** layar A6 dan C5 di `web/` (M5, menunggu desain disetujui). Tidak ada issue terbuka untuk modul ini.
-- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order (Traps 1). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2).
+- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -22,13 +22,13 @@ Tabel di §9.7 (migrasi `00011_aggregation.sql`, `00015_batch_variant_totals.sql
 ## Alur
 
 1. **Pemicu** (worker, `aggregation/worker`): `order.confirmed`/`order.cancelled` → `Engine.RecomputeFrom` tanggal itu; `catalog.recipe_changed`/`inventory.stock_changed` → `Engine.RecomputeUpcoming`. Tombol "Hitung ulang" → `Service.Recompute`.
-2. **`Engine.Recompute`** dalam satu transaksi dengan baris batch dikunci:
+2. **`Engine.Recompute`** dalam satu transaksi dengan baris batch dikunci (batch `done` dilewati, tidak diubah):
    - `orders.CommittedItems` → `VariantTotals` (jumlah per varian);
    - `catalog.ComponentUses` + `RecipeModels` → `Totals` (tingkat 1 dan 2);
    - stok `inventory.Usable` dikurangi `ClaimedBefore` + `DefaultPacks` → `Shop` (tingkat 3);
    - `SaveResult` menulis semuanya (`Result`).
 3. **Resep rusak**: transaksi batal, `MarkFailed` menulis alasan berbahasa Indonesia; hasil terakhir yang benar tetap.
-4. **CMS/PWA** membaca lewat `Service.Get`/`List`: nama dari katalog saat dibaca (`Labels`, `Variants`).
+4. **CMS/PWA** membaca lewat `Service.Get`/`List`. Batch, jumlah per varian, total komponen, dan daftar belanja dibaca dalam satu transaksi dengan `GetBatch` (`FOR SHARE`); nama dari katalog sesudahnya (`Labels`, `Variants`).
 5. **Produksi selesai** (`Service.Complete`): kebutuhan dikurangkan dari stok (`inventory`), batch `done`, audit + event `batch.completed`.
 6. **Procurement** memakai `Purchasing` (`LockShoppingList`, `Record`), yang langsung menghitung ulang batch dalam transaksi yang sama.
 
@@ -61,9 +61,9 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 ```
 
 - `compute_test.go`: contoh §11 (rumus pada total unit), pembulatan per komponen, urutan input tidak mengubah hasil (rapid), `VariantTotals`.
-- `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, alokasi stok per tanggal, `View` (urutan dan nama).
+- `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, batch `done` tidak berubah, alokasi stok per tanggal, `View` (urutan, nama, dibaca dalam satu transaksi).
 - `production_test.go`: lock per cutoff, `in_production`, "Produksi selesai".
-- `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant.
+- `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant, `GetBatch` menahan hitungan sampai transaksinya selesai.
 - `cmd/api/batches_integration_test.go`: API ujung ke ujung dari order sungguhan.
 
 ## Celah
@@ -73,12 +73,13 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Traps
 
-1. **Jumlah per varian disimpan, bukan dibaca langsung dari order.** Kalau dibaca langsung, angkanya bisa tidak cocok dengan total komponen: sebelum worker menghitung ulang, saat resep rusak (komponen tetap hasil terakhir), dan setelah batch `done`. Karena itu `VariantTotals` ikut `SaveResult`, dan varian tanpa komponen tetap disimpan.
+1. **Jumlah per varian disimpan, bukan dibaca langsung dari order.** Kalau dibaca langsung, angkanya bisa tidak cocok dengan total komponen: sebelum worker menghitung ulang, saat resep rusak (komponen tetap hasil terakhir), dan setelah batch `done`. Karena itu `VariantTotals` ikut `SaveResult`, dan varian tanpa komponen tetap disimpan. Membacanya pun harus dalam satu transaksi bersama batch-nya (`Service.view`, `GetBatch` `FOR SHARE`). Kalau dibaca dengan query lepas, hitungan yang commit di antara dua query membuat "12 + 8" tampil di samping "24 porsi".
 2. **Stok dialokasikan urut tanggal.** Batch D hanya mendapat stok dikurangi jatah batch sebelum D yang belum `done`. Hitungan ulang D harus diikuti batch sesudahnya (`RecomputeFrom`), bukan hanya D.
+3. **Batch `done` tidak dihitung ulang** (sejak #58). `RecomputeFrom` tetap memanggil tanggal yang diminta walaupun `UpcomingDates` melewatinya. Sebelum #58, order yang dibatalkan (misalnya DP hangus) sesudah "Produksi selesai" atau tombol "Hitung ulang" menulis ulang batch yang sudah selesai: jumlah yang dibuat dan daftar belanjanya berubah, padahal stoknya sudah diambil. `Engine.Recompute` sekarang melewati batch `done`, dan `RecomputeBatch` mengembalikannya apa adanya.
 
 ## Changelog
 
-- 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1). Dokumen modul ini dibuat.
+- 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1); tampilan dibaca dalam satu transaksi; batch `done` tidak dihitung ulang. Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · `Purchasing` untuk procurement: `qty_ordered`/`qty_received` (M4.1).
 - 2026-09-29 · #25 · Status batch, lock per cutoff, "Produksi selesai" (M3.3).
 - 2026-09-29 · #24 · Stok yang boleh dihitung, dialokasikan urut tanggal (M3.2).
