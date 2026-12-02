@@ -194,7 +194,7 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
 ### B3 · Keranjang dan waktu ambil (Bab 1 · "Kapan diambil?")
 - **Tampil**:
   - Isi keranjang dengan tombol − / +.
-  - Pilihan tanggal dan jam ambil. Hari libur dan jam di luar jam ambil seharusnya diredupkan sejak awal (**CELAH 2**). Sampai celah ditutup, pemeriksaan dilakukan lewat `QuoteOrder`.
+  - Pilihan tanggal dan jam ambil. Hari yang tidak bisa dipesan diredupkan sejak awal dengan labelnya ("Libur Lebaran", "Pesanan untuk tanggal ini sudah ditutup"), dan pilihan jam dibatasi ke jam ambil (`ShopScheduleService.GetShopSchedule`). Hari yang tidak diredupkan tetap diperiksa `QuoteOrder`, karena isi keranjang (minimal pemberitahuan, waktu produksi) bisa membuatnya ditolak.
   - **Ringkasan dari `QuoteOrder`**:
     - per item, subtotal, total
     - DP yang dibayar sekarang (`dp_required_idr`)
@@ -203,7 +203,7 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
   - Setiap perubahan isi keranjang atau waktu → `QuoteOrder` lagi.
   - Kalau waktu ditolak (`rejection`): tampilkan pesannya, ditambah tombol **"Pakai Sabtu, 10 Okt · 10.00"** (`suggested_pickup_at`).
   - **Lanjut** → B4, atau langsung B5 kalau sudah masuk.
-- **RPC**: `CheckoutService.QuoteOrder` (tanpa login; dibatasi per alamat, `ResourceExhausted` → "Terlalu banyak percobaan, coba lagi sebentar").
+- **RPC**: `ShopScheduleService.GetShopSchedule` (tanpa login; di-cache CDN 60 detik), `CheckoutService.QuoteOrder` (tanpa login; dibatasi per alamat, `ResourceExhausted` → "Terlalu banyak percobaan, coba lagi sebentar").
 - **Keadaan**: `FieldErrors` pada `items` atau `pickup_at` ditampilkan di tempatnya. Keranjang kosong → tautan ke katalog.
 
 ### B4 · Masuk dengan WhatsApp (Bab 2 · "Kenalan dulu")
@@ -378,7 +378,7 @@ Setiap celah di bawah dipastikan dengan membaca `api/proto` (Oktober 2026). Penu
 | No | Celah | Dipakai di | Usulan penutup |
 |---|---|---|---|
 | 1 | ~~**Jumlah per varian per tanggal produksi.**~~ **Selesai (M5.3, #57).** `BatchDetail` hanya berisi total komponen; `StaffOrderSummary` hanya berisi item pertama dan jumlah item. | A6 | `variant_totals` (nama produk, nama varian, jumlah) di `BatchDetail`, disimpan oleh hitungan batch bersama total komponen |
-| 2 | **Jadwal publik.** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `StorefrontService.GetShopSchedule`: jam ambil, tanggal libur beserta labelnya, dan hari yang sudah penuh, dalam rentang tanggal |
+| 2 | ~~**Jadwal publik.**~~ **Selesai (M5.4, #59).** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `ShopScheduleService.GetShopSchedule` (modul scheduling, bukan `StorefrontService` katalog): jam ambil, hari ini, dan hari yang tidak bisa dipesan (libur beserta labelnya, pesanan ditutup, terlalu jauh), dalam rentang tanggal. "Penuh" karena kapasitas menunggu model loyang dan oven (§27) |
 | 3 | **Profil toko publik**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7) dan `StorefrontService.GetShopProfile` |
 | 4 | **Staf**: cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Usul: staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp). `IdentityService`: `ListStaff`, `InviteStaff`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |
 | 5 | **Foto.** `image_path` sudah ada di produk, tetapi bucket Storage dan aturan siapa boleh meng-upload belum ada. Foto bukti pembayaran manual belum punya tempat di `RecordManualPayment` (§14). | C2, C3 | Bucket `products` (publik baca, staf tulis) dan `payment-proofs` (privat); kolom `proof_path` di pembayaran manual |

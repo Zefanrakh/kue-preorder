@@ -1,6 +1,7 @@
-// Package connect serves scheduling over ConnectRPC as
-// kuepreorder.scheduling.v1.ScheduleAdminService. Handlers only translate
-// between protobuf and the domain; every rule lives in scheduling.Service.
+// Package connect serves scheduling over ConnectRPC: the CMS's
+// kuepreorder.scheduling.v1.ScheduleAdminService and the storefront's public
+// ShopScheduleService. Handlers only translate between protobuf and the
+// domain; every rule lives in package scheduling.
 package connect
 
 import (

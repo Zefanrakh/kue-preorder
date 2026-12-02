@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -39,11 +40,27 @@ func (noOrders) ActiveOrders(context.Context, uuid.UUID, clock.Date, clock.Date)
 	return nil, nil
 }
 
+// batches stands in for the orders module's batch cutoffs.
+type batches map[clock.Date]time.Time
+
+func (b batches) BatchCutoffs(_ context.Context, _ uuid.UUID, from, to clock.Date) (map[clock.Date]time.Time, error) {
+	out := map[clock.Date]time.Time{}
+	for d, c := range b {
+		if !d.Before(from) && !d.After(to) {
+			out[d] = c
+		}
+	}
+	return out, nil
+}
+
 type server struct {
-	url    string
-	http   *http.Client
-	issuer *identitytest.TokenIssuer
-	roles  *identitytest.Repository
+	url     string
+	http    *http.Client
+	issuer  *identitytest.TokenIssuer
+	roles   *identitytest.Repository
+	batches batches
+	// shop is the storefront's calendar, called without signing in.
+	shop schedulingv1connect.ShopScheduleServiceClient
 }
 
 // newServer serves scheduling as cmd/api does, with the real auth
@@ -62,14 +79,21 @@ func newServer(t *testing.T) *server {
 		t.Fatalf("ResolveSingleTenant() error = %v", err)
 	}
 	verifier := identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now))
-	svc := scheduling.NewService(postgres.NewRepository(dbtest.New(t)), identity.NewService(roles, tenants), noOrders{}, clock.NewFake(now))
+	repo := postgres.NewRepository(dbtest.New(t))
+	svc := scheduling.NewService(repo, identity.NewService(roles, tenants), noOrders{}, clock.NewFake(now))
+	cutoffs := batches{}
+	shop := scheduling.NewShop(repo, cutoffs, tenants, clock.NewFake(now))
 
+	auth := connect.WithInterceptors(identityrpc.NewAuthInterceptor(verifier, logger))
 	mux := http.NewServeMux()
-	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(svc, logger),
-		connect.WithInterceptors(identityrpc.NewAuthInterceptor(verifier, logger))))
+	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(svc, logger), auth))
+	mux.Handle(schedulingv1connect.NewShopScheduleServiceHandler(schedulingrpc.NewShopHandler(shop, logger), auth))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &server{url: srv.URL, http: srv.Client(), issuer: issuer, roles: roles}
+	return &server{
+		url: srv.URL, http: srv.Client(), issuer: issuer, roles: roles, batches: cutoffs,
+		shop: schedulingv1connect.NewShopScheduleServiceClient(srv.Client(), srv.URL),
+	}
 }
 
 // as returns a client signed in as a new user holding roles.
@@ -190,5 +214,50 @@ func TestScheduleAPI_ClosedDates(t *testing.T) {
 	_, err = s.as(t).ListClosedDates(t.Context(), connect.NewRequest(&schedulingv1.ListClosedDatesRequest{FromDate: "2026-10-01", ToDate: "2026-10-31"}))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("customer ListClosedDates() code = %v, want PermissionDenied", connect.CodeOf(err))
+	}
+}
+
+// The storefront's calendar: public, with the shop's pickup hours, today,
+// and the days that take no order, each with a label for the customer.
+func TestShopScheduleAPI(t *testing.T) {
+	s := newServer(t)
+	boss := s.as(t, identity.RoleOwner)
+	call(t, boss.UpdateScheduleSettings, &schedulingv1.UpdateScheduleSettingsRequest{
+		ShoppingBufferHours: 12, PickupWindowStart: "08:00", PickupWindowEnd: "16:00",
+	})
+	call(t, boss.AddClosedDate, &schedulingv1.AddClosedDateRequest{Date: "2026-10-07", Reason: "Libur keluarga"})
+	s.batches[clock.Date{Year: 2026, Month: time.October, Day: 8}] = now.Add(10 * time.Minute) // its shopping is closing
+
+	got := call(t, s.shop.GetShopSchedule, &schedulingv1.GetShopScheduleRequest{FromDate: "2026-10-04", ToDate: "2026-10-09"})
+
+	if got.GetPickupWindowStart() != "08:00" || got.GetPickupWindowEnd() != "16:00" || got.GetToday() != "2026-10-05" {
+		t.Errorf("schedule = %v, want the shop's hours and Monday the 5th", got)
+	}
+	var days []string
+	for _, d := range got.GetUnavailableDays() {
+		days = append(days, d.GetDate()+" "+d.GetReason().String()+" "+d.GetLabel())
+	}
+	want := []string{
+		"2026-10-04 UNAVAILABLE_REASON_ORDERS_CLOSED Tanggal sudah lewat",
+		// A 16.00 pickup today would have to shop by 03.59.
+		"2026-10-05 UNAVAILABLE_REASON_ORDERS_CLOSED Pesanan untuk tanggal ini sudah ditutup",
+		"2026-10-07 UNAVAILABLE_REASON_CLOSED Libur keluarga",
+		"2026-10-08 UNAVAILABLE_REASON_ORDERS_CLOSED Pesanan untuk tanggal ini sudah ditutup",
+	}
+	if !slices.Equal(days, want) {
+		t.Errorf("unavailable days = %q\nwant %q", days, want)
+	}
+
+	for _, tc := range []struct {
+		from, to, field string
+	}{
+		{"2026-10-09", "2026-10-04", "to_date"},
+		{"2026-10-01", "2027-01-02", "to_date"}, // 93 days apart
+		{"5 Oktober", "2026-10-09", "from_date"},
+	} {
+		_, err := s.shop.GetShopSchedule(t.Context(), connect.NewRequest(&schedulingv1.GetShopScheduleRequest{FromDate: tc.from, ToDate: tc.to}))
+		if fields := fieldErrors(t, err, connect.CodeInvalidArgument); fields[tc.field] == "" {
+			t.Errorf("%s..%s: FieldErrors = %v, want one on %s", tc.from, tc.to, fields, tc.field)
+		}
 	}
 }
