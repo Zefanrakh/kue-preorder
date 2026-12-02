@@ -573,6 +573,55 @@ func (q *Queries) RevokeStaffInvite(ctx context.Context, arg RevokeStaffInvitePa
 	return i, err
 }
 
+const revokeStaffInvitesBy = `-- name: RevokeStaffInvitesBy :many
+update staff_invites
+set revoked_at = $1
+where tenant_id = $2
+  and invited_by = $3
+  and accepted_at is null
+  and revoked_at is null
+returning id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+`
+
+type RevokeStaffInvitesByParams struct {
+	RevokedAt *time.Time
+	TenantID  uuid.UUID
+	InvitedBy uuid.UUID
+}
+
+// Closes the open invites a staff member made, when they stop being owner.
+func (q *Queries) RevokeStaffInvitesBy(ctx context.Context, arg RevokeStaffInvitesByParams) ([]StaffInvite, error) {
+	rows, err := q.db.Query(ctx, revokeStaffInvitesBy, arg.RevokedAt, arg.TenantID, arg.InvitedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StaffInvite{}
+	for rows.Next() {
+		var i StaffInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.InvitedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedBy,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const staffEmailTaken = `-- name: StaffEmailTaken :one
 select exists (
     select 1 from staff_members

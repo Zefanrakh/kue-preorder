@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -105,6 +106,7 @@ const (
 	reasonJoined        = "Staf menerima undangan"
 	reasonRoleChanged   = "Owner mengubah peran staf"
 	reasonRemoved       = "Owner mencabut akses staf"
+	reasonInviterLeft   = "Pengundang bukan owner lagi"
 )
 
 // Transactor runs a unit of work in one transaction; *db.DB implements it.
@@ -175,7 +177,7 @@ func (s *StaffService) Invite(ctx context.Context, in StaffInviteInput) (IssuedI
 	email := normalizeEmail(in.Email)
 	f := apperr.Fields{}
 	f.Check(email != "", "email", "Email wajib diisi.")
-	f.Check(email == "" || validEmail(email), "email", "Email tidak valid, misalnya nama@contoh.com.")
+	f.Check(email == "" || (validEmail(email) && ascii(email)), "email", "Email tidak valid, misalnya nama@contoh.com.")
 	f.Check(in.Role.valid(), "role", "Pilih peran: owner atau kitchen.")
 	if err := f.Err(); err != nil {
 		return IssuedInvite{}, err
@@ -277,14 +279,25 @@ func (s *StaffService) Accept(ctx context.Context, token string) (StaffMember, e
 		return StaffMember{}, ErrInviteInvalid
 	}
 	tenantID := s.identity.tenants.TenantID(ctx)
+	hash := HashInviteToken(token)
 	now := s.clock.Now()
+
+	// Any signed-in user may call this, so a token that matches nothing is
+	// refused before taking the staff lock: guesses cannot hold up the
+	// owner's changes. A match is read again under the lock.
+	switch _, err := s.repo.FindStaffInviteByToken(ctx, tenantID, hash); {
+	case errors.Is(err, ErrNotFound):
+		return StaffMember{}, ErrInviteInvalid
+	case err != nil:
+		return StaffMember{}, fmt.Errorf("accept staff invite: %w", err)
+	}
 
 	var out StaffMember
 	err := s.tx.Tx(ctx, func(ctx context.Context) error {
 		if err := s.repo.LockStaff(ctx, tenantID); err != nil {
 			return err
 		}
-		inv, err := s.repo.FindStaffInviteByToken(ctx, tenantID, HashInviteToken(token))
+		inv, err := s.repo.FindStaffInviteByToken(ctx, tenantID, hash)
 		if errors.Is(err, ErrNotFound) {
 			return ErrInviteInvalid
 		}
@@ -357,6 +370,9 @@ func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role)
 			if err := s.keepAnOwner(ctx, p.TenantID, userID); err != nil {
 				return err
 			}
+			if err := s.revokeInvitesBy(ctx, p, userID, now); err != nil {
+				return err
+			}
 		}
 		if err := s.repo.ReplaceStaffRoles(ctx, p.TenantID, userID, role, now); err != nil {
 			return err
@@ -403,6 +419,9 @@ func (s *StaffService) Remove(ctx context.Context, userID uuid.UUID) error {
 				return err
 			}
 		}
+		if err := s.revokeInvitesBy(ctx, p, userID, now); err != nil {
+			return err
+		}
 		if err := s.repo.RemoveStaffMember(ctx, p.TenantID, userID); err != nil {
 			return err
 		}
@@ -438,6 +457,28 @@ func (s *StaffService) lockAsOwner(ctx context.Context, p Principal) error {
 	return nil
 }
 
+// revokeInvitesBy revokes the open invites userID made, because they no
+// longer hold the owner role that made them: an owner removed or demoted
+// must not get back in through a link they sent themselves. Each revoked
+// invite is audited with the actor who took the role.
+func (s *StaffService) revokeInvitesBy(ctx context.Context, p Principal, userID uuid.UUID, now time.Time) error {
+	revoked, err := s.repo.RevokeStaffInvitesBy(ctx, p.TenantID, userID, now)
+	if err != nil {
+		return err
+	}
+	for _, inv := range revoked {
+		if err := s.repo.Audit(ctx, audit.Entry{
+			TenantID: p.TenantID, ActorID: p.AuthUserID, Action: "identity.staff.invite_revoked",
+			Entity: "staff_invite", EntityID: inv.ID,
+			Before: map[string]any{"email": inv.Email, "role": inv.Role, "invited_by": inv.InvitedBy},
+			Reason: reasonInviterLeft, At: now,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // keepAnOwner refuses a change that takes the owner role from userID when
 // no other owner would be left. It runs under the staff lock.
 func (s *StaffService) keepAnOwner(ctx context.Context, tenantID, userID uuid.UUID) error {
@@ -460,6 +501,18 @@ func HashInviteToken(token string) []byte {
 // normalizeEmail trims and lowercases an email, as Supabase stores it.
 func normalizeEmail(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// ascii reports whether s has only ASCII characters. Staff emails are
+// limited to ASCII so that Go's strings.ToLower and Postgres lower(), which
+// guards the column, agree whatever the database's collation.
+func ascii(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // valid reports whether r is a role staff can hold.

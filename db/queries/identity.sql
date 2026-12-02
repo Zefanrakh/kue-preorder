@@ -148,3 +148,13 @@ where tenant_id = sqlc.arg(tenant_id)
   and id = sqlc.arg(id)
   and accepted_at is null
   and revoked_at is null;
+
+-- name: RevokeStaffInvitesBy :many
+-- Closes the open invites a staff member made, when they stop being owner.
+update staff_invites
+set revoked_at = sqlc.arg(revoked_at)
+where tenant_id = sqlc.arg(tenant_id)
+  and invited_by = sqlc.arg(invited_by)
+  and accepted_at is null
+  and revoked_at is null
+returning *;

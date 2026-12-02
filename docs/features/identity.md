@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #65, ADR 0001).
+- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
 - **Berikutnya:** layar A1 dan C8 di `web/` (M5, menunggu desain disetujui). Sebelum go-live: SMTP sendiri (Resend) untuk lupa kata sandi, lalu nyalakan Confirm email (§8).
 - **Jebakan:**
   - Setiap baris `staff_roles` wajib punya `staff_members` (Traps 1).
@@ -36,7 +36,8 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 3. **Terima** (`StaffService.Accept`, siapa pun yang masuk):
    - email di token wajib ada;
    - lalu dalam satu transaksi: kunci staf, cari undangan dari hash token, cek masih berlaku, cek email sama, cek belum staf, lalu tambah member dan peran, tandai undangan terpakai, audit.
-4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang owner, baca member, cek owner terakhir (`CountOtherOwners`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
+4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang owner, baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan owner yang dicabut atau diturunkan (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
+5. **Token yang tidak cocok** dengan undangan mana pun ditolak di `Accept` sebelum kunci staf diambil.
 
 ## Akses
 
@@ -74,7 +75,9 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
   - batalkan undangan;
   - ubah peran dan cabut, dengan owner terakhir;
   - hanya owner yang bisa mengelola staf;
-  - tenant terpisah.
+  - tenant terpisah, dan perubahan di satu toko tidak menyentuh peran, undangan, atau hitungan owner toko lain (`TestStaff_ChangesStayInTheirShop`);
+  - undangan owner yang dicabut atau diturunkan ikut batal;
+  - token yang tidak dikenal tidak menunggu kunci.
 - Test konkurensi:
   - kunci ditahan test, lalu owner kedua mundur → `last_owner`;
   - owner yang dicabut atau diturunkan saat menunggu kunci → `ErrForbidden`;
@@ -97,4 +100,4 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Changelog
 
-- 2026-12-02 · #65 · `StaffService`: staf masuk dengan email dan kata sandi dan ditambah lewat tautan undangan; ubah peran, cabut akses, owner terakhir dijaga, semua diaudit (`staff_members`, `staff_invites`, migrasi `00017`).
+- 2026-12-02 · #66 · `StaffService`: staf masuk dengan email dan kata sandi dan ditambah lewat tautan undangan; ubah peran, cabut akses, owner terakhir dijaga, semua diaudit (`staff_members`, `staff_invites`, migrasi `00017`).

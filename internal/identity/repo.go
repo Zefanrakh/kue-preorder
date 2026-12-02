@@ -24,7 +24,9 @@ type Repository interface {
 }
 
 // StaffRepository is the persistence port of staff management. Its methods
-// join the transaction in ctx (platform/db.Tx).
+// join the transaction in ctx (platform/db.Tx). AddStaffMember and
+// ReplaceStaffRoles run two statements each, so call them inside a Tx: alone,
+// a failure between the two leaves a member without the role.
 type StaffRepository interface {
 	// LockStaff serializes staff changes in the tenant until the
 	// transaction ends.
@@ -51,6 +53,9 @@ type StaffRepository interface {
 	CreateStaffInvite(ctx context.Context, tenantID uuid.UUID, inv StaffInvite, tokenHash []byte) (StaffInvite, error)
 	// RevokeOpenStaffInvites revokes the email's open invites and returns them.
 	RevokeOpenStaffInvites(ctx context.Context, tenantID uuid.UUID, email string, at time.Time) ([]StaffInvite, error)
+	// RevokeStaffInvitesBy revokes the open invites made by invitedBy and
+	// returns them.
+	RevokeStaffInvitesBy(ctx context.Context, tenantID, invitedBy uuid.UUID, at time.Time) ([]StaffInvite, error)
 	// RevokeStaffInvite revokes an open invite; ErrNotFound when there is
 	// no open invite with that id.
 	RevokeStaffInvite(ctx context.Context, tenantID, id uuid.UUID, at time.Time) (StaffInvite, error)

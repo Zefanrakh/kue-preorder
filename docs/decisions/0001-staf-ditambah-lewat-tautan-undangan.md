@@ -28,7 +28,8 @@
 5. **Data staf:**
    - Peran tetap dibaca hanya dari `staff_roles`.
    - `staff_members` menyimpan email dan sejak kapan, dan setiap peran wajib punya member (foreign key, on delete cascade).
-6. **Owner terakhir tetap ada.** Owner terakhir tidak bisa dicabut atau diturunkan. Semua perubahan staf memakai advisory lock per tenant, dan peran owner pemanggil diperiksa ulang setelah kunci diambil.
+6. **Owner yang dicabut atau diturunkan kehilangan undangannya.** Undangan terbuka yang dibuatnya ikut dibatalkan, supaya ia tidak bisa kembali lewat tautan yang ia kirim sendiri.
+7. **Owner terakhir tetap ada.** Owner terakhir tidak bisa dicabut atau diturunkan. Semua perubahan staf memakai advisory lock per tenant, dan peran owner pemanggil diperiksa ulang setelah kunci diambil.
 
 ## Alternatif yang ditolak
 

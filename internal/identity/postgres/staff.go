@@ -140,6 +140,15 @@ func (r *StaffRepository) RevokeOpenStaffInvites(ctx context.Context, tenantID u
 	return staffInvites(rows), nil
 }
 
+// RevokeStaffInvitesBy implements identity.StaffRepository.
+func (r *StaffRepository) RevokeStaffInvitesBy(ctx context.Context, tenantID, invitedBy uuid.UUID, at time.Time) ([]identity.StaffInvite, error) {
+	rows, err := r.q(ctx).RevokeStaffInvitesBy(ctx, RevokeStaffInvitesByParams{TenantID: tenantID, InvitedBy: invitedBy, RevokedAt: &at})
+	if err != nil {
+		return nil, err
+	}
+	return staffInvites(rows), nil
+}
+
 // RevokeStaffInvite implements identity.StaffRepository.
 func (r *StaffRepository) RevokeStaffInvite(ctx context.Context, tenantID, id uuid.UUID, at time.Time) (identity.StaffInvite, error) {
 	row, err := r.q(ctx).RevokeStaffInvite(ctx, RevokeStaffInviteParams{TenantID: tenantID, ID: id, RevokedAt: &at})

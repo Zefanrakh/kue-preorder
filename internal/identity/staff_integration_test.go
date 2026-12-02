@@ -154,6 +154,12 @@ func TestStaff_InviteAndAccept(t *testing.T) {
 	if got := e.roles(ibu); !slices.Equal(got, []identity.Role{identity.RoleKitchen}) {
 		t.Errorf("ibu's roles = %v, want [kitchen]", got)
 	}
+	var acceptedBy uuid.UUID
+	var acceptedAt time.Time
+	noErr(t, e.d.Pool().QueryRow(t.Context(), "select accepted_by, accepted_at from staff_invites where id = $1", inv.ID).Scan(&acceptedBy, &acceptedAt))
+	if acceptedBy != ibu || !acceptedAt.Equal(joined) {
+		t.Errorf("invite accepted by %s at %s, want ibu at %s", acceptedBy, acceptedAt, joined)
+	}
 	staff, err = e.svc.List(ctx)
 	noErr(t, err)
 	if len(staff.Members) != 2 || staff.Members[1].AuthUserID != ibu || staff.Members[1].Email != "ibu@contoh.com" ||
@@ -279,6 +285,7 @@ func TestStaff_InviteValidates(t *testing.T) {
 		{"no email", identity.StaffInviteInput{Email: " ", Role: identity.RoleKitchen}, "email", false},
 		{"not an email", identity.StaffInviteInput{Email: "ibu.contoh.com", Role: identity.RoleKitchen}, "email", false},
 		{"a name and an address", identity.StaffInviteInput{Email: "Ibu <ibu2@contoh.com>", Role: identity.RoleKitchen}, "email", false},
+		{"not ASCII", identity.StaffInviteInput{Email: "ibü@contoh.com", Role: identity.RoleKitchen}, "email", false},
 		{"no role", identity.StaffInviteInput{Email: "baru@contoh.com"}, "role", false},
 		{"unknown role", identity.StaffInviteInput{Email: "baru@contoh.com", Role: "admin"}, "role", false},
 		{"already staff, any case", identity.StaffInviteInput{Email: "IBU@contoh.com", Role: identity.RoleOwner}, "email", true},
@@ -468,6 +475,49 @@ func TestStaff_TenantsAreSeparate(t *testing.T) {
 	}
 }
 
+// Changes in one shop leave someone who is staff in both shops, their
+// invites, and the other shop's owners as they were.
+func TestStaff_ChangesStayInTheirShop(t *testing.T) {
+	d := dbtest.New(t)
+	shop := newStaffEnv(t, d, dbtest.DefaultTenantID)
+	other := newStaffEnv(t, d, dbtest.CreateTenant(t, d, "Toko Lain"))
+	boss := shop.addStaff("", identity.RoleOwner)
+	stranger := other.addStaff("", identity.RoleOwner)
+	asStranger := as(t.Context(), stranger, "")
+	both := uuid.New()
+	dbtest.AddStaff(t, d, shop.tenant, both, "owner")
+	dbtest.AddStaff(t, d, other.tenant, both, "owner")
+	byBoth := shop.invite(as(t.Context(), both, ""), "x@contoh.com", identity.RoleKitchen)
+	byBoss := shop.invite(as(t.Context(), boss, ""), "baru@contoh.com", identity.RoleKitchen)
+
+	// The other shop demotes, then removes them; and invites the same email
+	// twice, replacing its own invite.
+	_, err := other.svc.SetRole(asStranger, both, identity.RoleKitchen)
+	noErr(t, err)
+	noErr(t, other.svc.Remove(asStranger, both))
+	other.invite(asStranger, "baru@contoh.com", identity.RoleOwner)
+	other.invite(asStranger, "baru@contoh.com", identity.RoleOwner)
+
+	if got := shop.roles(both); !slices.Equal(got, []identity.Role{identity.RoleOwner}) {
+		t.Errorf("roles in this shop = %v, want still [owner]", got)
+	}
+	staff, err := shop.svc.List(as(t.Context(), boss, ""))
+	noErr(t, err)
+	if len(staff.Members) != 2 || len(staff.Invites) != 2 {
+		t.Errorf("this shop's List() = %+v, want both owners and both invites", staff)
+	}
+	for _, issued := range []identity.IssuedInvite{byBoth, byBoss} {
+		if _, err := shop.svc.Accept(as(t.Context(), uuid.New(), issued.Invite.Email), issued.Token); err != nil {
+			t.Errorf("accepting this shop's invite for %s: error = %v", issued.Invite.Email, err)
+		}
+	}
+
+	// The owners of this shop do not count for the other one.
+	if _, err := other.svc.SetRole(asStranger, stranger, identity.RoleKitchen); reason(err) != "last_owner" {
+		t.Errorf("the other shop's only owner stepping down: error = %v, want last_owner", err)
+	}
+}
+
 // holdStaffLock takes the tenant's staff lock in a transaction of its own
 // and returns it, so a test can change staff while a service call waits.
 func holdStaffLock(t *testing.T, d *db.DB, tenant uuid.UUID) (exec func(sql string, args ...any), release func()) {
@@ -491,7 +541,9 @@ func waitForLockWaiters(t *testing.T, d *db.DB, n int) {
 	for range 1000 { // 10 seconds
 		var waiting int
 		noErr(t, d.Pool().QueryRow(t.Context(),
-			"select count(*) from pg_locks where locktype = 'advisory' and not granted").Scan(&waiting))
+			`select count(*) from pg_locks
+			 where locktype = 'advisory' and not granted
+			   and database = (select oid from pg_database where datname = current_database())`).Scan(&waiting))
 		if waiting >= n {
 			return
 		}
@@ -611,5 +663,66 @@ func TestStaff_ConcurrentAcceptsUseTheInviteOnce(t *testing.T) {
 	}
 	if ok != 1 {
 		t.Errorf("%d accepts succeeded, want exactly 1 (errors %v)", ok, errs)
+	}
+}
+
+// An owner who is removed or demoted takes their open invites with them, so
+// they cannot get back in through a link they sent themselves.
+func TestStaff_InvitesGoWithTheirOwner(t *testing.T) {
+	for name, leave := range map[string]func(e *staffEnv, ctx context.Context, owner uuid.UUID) error{
+		"removed": func(e *staffEnv, ctx context.Context, owner uuid.UUID) error { return e.svc.Remove(ctx, owner) },
+		"demoted": func(e *staffEnv, ctx context.Context, owner uuid.UUID) error {
+			_, err := e.svc.SetRole(ctx, owner, identity.RoleKitchen)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newStaffEnv(t, dbtest.New(t), dbtest.DefaultTenantID)
+			a := e.addStaff("", identity.RoleOwner)
+			b := e.addStaff("", identity.RoleOwner)
+			asA, asB := as(t.Context(), a, ""), as(t.Context(), b, "")
+			byB := e.invite(asB, "b2@contoh.com", identity.RoleOwner)
+			byA := e.invite(asA, "ibu@contoh.com", identity.RoleKitchen)
+
+			noErr(t, leave(e, asA, b))
+
+			if _, err := e.svc.Accept(as(t.Context(), uuid.New(), "b2@contoh.com"), byB.Token); reason(err) != "invite_invalid" {
+				t.Errorf("accepting b's invite after b %s: error = %v, want invite_invalid", name, err)
+			}
+			staff, err := e.svc.List(asA)
+			noErr(t, err)
+			if len(staff.Invites) != 1 || staff.Invites[0].ID != byA.Invite.ID {
+				t.Errorf("open invites = %+v, want only a's", staff.Invites)
+			}
+			var revokedBy uuid.UUID
+			noErr(t, e.d.Pool().QueryRow(t.Context(),
+				"select actor_id from audit_log where action = 'identity.staff.invite_revoked' and entity_id = $1", byB.Invite.ID).Scan(&revokedBy))
+			if revokedBy != a {
+				t.Errorf("b's invite revoked by %s in the audit, want a", revokedBy)
+			}
+		})
+	}
+}
+
+// A token that matches nothing is refused at once, without waiting for the
+// staff lock: anyone signed in can send guesses.
+func TestStaff_UnknownTokenSkipsTheLock(t *testing.T) {
+	d := dbtest.New(t)
+	e := newStaffEnv(t, d, dbtest.DefaultTenantID)
+	_, release := holdStaffLock(t, d, e.tenant)
+	defer release()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.svc.Accept(as(t.Context(), uuid.New(), "tebak@contoh.com"), "TEBAKANACAKYANGTIDAKADA234")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if reason(err) != "invite_invalid" {
+			t.Errorf("Accept(unknown token) error = %v, want invite_invalid", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Accept(unknown token) waited for the staff lock")
 	}
 }
