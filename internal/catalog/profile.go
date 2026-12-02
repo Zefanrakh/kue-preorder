@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -47,11 +48,17 @@ const (
 )
 
 func (in ShopProfileInput) normalize() ShopProfileInput {
-	in.Story = strings.TrimSpace(in.Story)
-	in.Address = strings.TrimSpace(in.Address)
+	in.Story = plainText(in.Story)
+	in.Address = plainText(in.Address)
 	in.MapsURL = strings.TrimSpace(in.MapsURL)
 	in.WhatsAppPhone = normalizePhone(in.WhatsAppPhone)
 	return in
+}
+
+// plainText trims s and drops NUL characters, which Postgres text cannot
+// hold: a pasted one would otherwise fail the save as an internal error.
+func plainText(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(s, "\x00", ""))
 }
 
 func (in ShopProfileInput) validate() error {
@@ -65,14 +72,14 @@ func (in ShopProfileInput) validate() error {
 }
 
 // linkable reports whether s is an https link customers may be sent to: a
-// host and no user name, so it cannot pass for another site
-// (https://maps.google.com@example.com).
+// host name (not only a port, as in https://:443) and no user name, so it
+// cannot pass for another site (https://maps.google.com@example.com).
 func linkable(s string) bool {
 	if !strings.HasPrefix(s, "https://") {
 		return false
 	}
 	u, err := url.Parse(s)
-	return err == nil && u.Host != "" && u.User == nil
+	return err == nil && u.Hostname() != "" && u.User == nil
 }
 
 // ShopProfile returns the shop's profile, empty until the owner first saves
@@ -95,7 +102,11 @@ func (s *Service) UpdateShopProfile(ctx context.Context, in ShopProfileInput) (S
 	if err := in.validate(); err != nil {
 		return ShopProfile{}, err
 	}
-	return s.repo.SaveShopProfile(ctx, p.TenantID, in, s.clock.Now())
+	saved, err := s.repo.SaveShopProfile(ctx, p.TenantID, in, s.clock.Now())
+	if err != nil {
+		return ShopProfile{}, fmt.Errorf("save shop profile: %w", err)
+	}
+	return saved, nil
 }
 
 // Profile returns the shop's profile, empty until the owner first saves it.
@@ -105,8 +116,11 @@ func (s *Storefront) Profile(ctx context.Context) (ShopProfile, error) {
 
 func shopProfile(ctx context.Context, repo Repository, tenant uuid.UUID) (ShopProfile, error) {
 	p, err := repo.ShopProfile(ctx, tenant)
-	if errors.Is(err, ErrNotFound) {
+	switch {
+	case errors.Is(err, ErrNotFound):
 		return ShopProfile{}, nil
+	case err != nil:
+		return ShopProfile{}, fmt.Errorf("read shop profile: %w", err)
 	}
-	return p, err
+	return p, nil
 }

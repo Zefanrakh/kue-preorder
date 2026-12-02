@@ -23,6 +23,10 @@ func TestShopProfileInput(t *testing.T) {
 	if err := (ShopProfileInput{}).normalize().validate(); err != nil {
 		t.Errorf("an empty profile: validate() = %v, want it allowed", err)
 	}
+	// Postgres text cannot hold NUL; a pasted one is dropped, not an error.
+	if got := (ShopProfileInput{Story: "Kue\x00 rumahan", Address: "\x00Jl. Melati"}).normalize(); got.Story != "Kue rumahan" || got.Address != "Jl. Melati" {
+		t.Errorf("normalize() = %+v, want NUL dropped", got)
+	}
 	// Limits count characters, as Postgres's char_length does, not bytes.
 	if err := (ShopProfileInput{Story: strings.Repeat("é", 1000)}).validate(); err != nil {
 		t.Errorf("a story of 1000 characters: validate() = %v", err)
@@ -39,6 +43,7 @@ func TestShopProfileInput(t *testing.T) {
 		{"map that runs a script", ShopProfileInput{MapsURL: "javascript:alert(1)"}, "maps_url"},
 		{"map passing for another site", ShopProfileInput{MapsURL: "https://maps.google.com@contoh.com/"}, "maps_url"},
 		{"map without a host", ShopProfileInput{MapsURL: "https://"}, "maps_url"},
+		{"map with only a port", ShopProfileInput{MapsURL: "https://:443/peta"}, "maps_url"},
 		{"map in capitals the database would refuse", ShopProfileInput{MapsURL: "HTTPS://maps.google.com"}, "maps_url"},
 		{"map of 501 characters", ShopProfileInput{MapsURL: "https://a.id/" + strings.Repeat("a", 488)}, "maps_url"},
 		{"phone with letters", ShopProfileInput{WhatsAppPhone: "0812-abc-789"}, "whatsapp_phone"},
