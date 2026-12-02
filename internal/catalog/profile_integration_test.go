@@ -65,6 +65,11 @@ func TestShopProfile(t *testing.T) {
 	if p, _ := shop.Profile(ctx); p.Story != "Cerita baru." || p.Address != "" || p.WhatsAppPhone != "" || !p.UpdatedAt.Equal(later) {
 		t.Errorf("after the second save: %+v, want only the new story, updated at %s", p, later)
 	}
+	var created time.Time
+	noErr(t, d.Pool().QueryRow(ctx, "select created_at from shop_profiles where tenant_id = $1", tenant).Scan(&created))
+	if !created.Equal(now) {
+		t.Errorf("created_at = %s after the second save, want the first save's %s", created, now)
+	}
 
 	// Another tenant has its own, still empty.
 	other := dbtest.CreateTenant(t, d, "Toko Lain")
