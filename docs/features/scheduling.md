@@ -4,7 +4,7 @@
 
 - **Posisi:** aturan jam ambil, cutoff belanja, dan jadwal satu order (`Settings.Plan`, M2.2), tawaran tanggal lain (`Suggest`, M2.3), setelan dan tanggal libur di CMS. Kalender publik storefront (`ShopScheduleService.GetShopSchedule`, M5.4, #60) memakai `Plan` yang sama.
 - **Berikutnya:** kalender di `web/` (M5, menunggu desain disetujui). Model kapasitas loyang dan oven menggantikan `daily_capacity_minutes` (§27), belum ada issue.
-- **Jebakan:** kalender memutuskan lewat `Plan`, bukan aturan sendiri (Traps 1). Jam ambil sebelum 04.00 melemahkan jaminan kalender (Traps 2).
+- **Jebakan:** kalender memutuskan lewat `Plan`, bukan aturan sendiri (Traps 1), dan harus mencoba akhir menit jam tutup karena `Plan` membaca jam per menit (Traps 2). Jam ambil sebelum 04.00 melemahkan jaminan kalender (Traps 3).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -23,12 +23,12 @@ Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat menguba
 
 1. **Checkout** (`orders.Checkout.Quote`/`Place`) membaca `Reader.Settings` dan `Reader.ClosedDates`, cutoff batch dari repo orders, lalu memanggil `Settings.Plan`. Kalau ditolak, `Settings.Suggest` menawarkan waktu lain.
 2. **CMS** (`Service`): owner mengubah setelan; owner dan kitchen meliburkan dan membuka tanggal; staf membaca. `ClosedDates` menghitung order aktif per tanggal (on hold) lewat `OrderCounter`.
-3. **Kalender storefront** (`Shop.Schedule`): setelan, tanggal libur, dan cutoff batch untuk `from-1..to`, lalu `Settings.Calendar`. Setiap hari diuji dengan `Plan` untuk keranjang yang paling mudah diterima (satu item, produksi 1 menit, tanpa pemberitahuan) pada jam ambil paling akhir yang mungkin. Hari yang ditolak didaftar dengan alasan dan label.
+3. **Kalender storefront** (`Shop.Schedule`): setelan, tanggal libur, dan cutoff batch untuk `from-1..to`, lalu `Settings.Calendar`. Setiap hari diuji dengan `Plan` untuk keranjang yang paling mudah diterima (satu item, produksi 1 menit, tanpa pemberitahuan) pada jam ambil paling akhir yang mungkin, yaitu akhir menit jam tutup (17.00.59,999…), karena `Plan` membaca jam per menit. Hari yang ditolak didaftar dengan alasan dan label.
 
 ## Akses
 
 - `kuepreorder.scheduling.v1.ScheduleAdminService` (staf, §8): owner mengubah setelan; owner dan kitchen meliburkan tanggal; semua staf membaca.
-- `kuepreorder.scheduling.v1.ShopScheduleService` (publik): `GetShopSchedule`, tanpa login, tenant dari request, boleh di-cache CDN 1 menit (`cacheable` di `cmd/api/main.go`). Tidak ada rate limit, sama seperti katalog storefront.
+- `kuepreorder.scheduling.v1.ShopScheduleService` (publik): `GetShopSchedule`, tanpa login, tenant dari request, boleh di-cache CDN 1 menit (`cacheable` di `cmd/api/main.go`). Tidak ada rate limit, sama seperti katalog storefront. Sengaja tidak ditaruh di `StorefrontService` katalog (usulan awal celah 2), supaya katalog tidak bergantung pada scheduling dan orders.
 - `Reader` untuk checkout, tanpa peran.
 
 ## Peta kode
@@ -57,9 +57,9 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 - `plan_test.go`: batas setiap aturan dengan jam palsu, pesan untuk pelanggan, property "tenggat selalu berurutan".
 - `suggest_test.go`: tawaran waktu lain.
-- `calendar_test.go`: contoh seminggu, batas 30 menit dan 365 hari, property "kalender sepakat dengan `Plan`" (hari yang didaftar ditolak untuk keranjang dan jam mana pun; hari yang tidak didaftar menerima keranjang tercepat), termasuk `now` di sekitar cutoff.
+- `calendar_test.go`: contoh seminggu, batas 30 menit, 365 hari (tepat sampai menitnya), dan detik di menit jam tutup; property "kalender sepakat dengan `Plan`" (hari yang didaftar ditolak untuk keranjang dan jam mana pun; hari yang tidak didaftar menerima keranjang tercepat), dengan `now` dan jam ambil berdetik dan `now` di sekitar cutoff.
 - `service_integration_test.go`, `connect/handler_integration_test.go`: peran, setelan, tanggal libur, kalender publik (`TestShopScheduleAPI`).
-- `cmd/api/shop_schedule_integration_test.go`: kalender lewat wiring sungguhan; batch order yang terkonfirmasi menutup harinya, dan header cache.
+- `cmd/api/shop_schedule_integration_test.go`: kalender lewat wiring sungguhan dengan jam ambil default; batch order yang terkonfirmasi menutup harinya, dan header cache.
 
 ## Celah
 
@@ -69,7 +69,8 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 ## Traps
 
 1. **Kalender memutuskan lewat `Plan`, bukan aturan sendiri.** Kalau kalender punya rumus sendiri (cutoff, 30 menit, 365 hari), dua aturan itu akan berbeda begitu salah satunya berubah, dan pelanggan memilih hari yang lalu ditolak checkout. `Calendar` memanggil `Plan` dengan keranjang yang paling mudah diterima; property test membandingkannya dengan `Plan` untuk keranjang acak. Generator rapid jarang mengenai batas cutoff, jadi test itu punya mode `now` di sekitar cutoff. Tanpa mode itu, mutasi "produksi 60 menit" lolos.
-2. **Jam ambil sebelum 04.00.** Produksi paling lama 240 menit, jadi dengan jam ambil mulai 04.00 produksi selalu di hari ambil. Dengan jam lebih awal, produksi panjang bisa jatuh di hari sebelumnya, di bawah batch hari itu. Hari yang diredupkan karena cutoff-nya sendiri mungkin masih bisa menerima keranjang seperti itu. Tidak realistis untuk toko kue rumahan, jadi dibiarkan dan ditulis di komentar `Calendar`.
+2. **`Plan` membaca jam ambil per menit.** Pukul 17.00.30 dihitung 17.00, jadi masih di dalam jam ambil, dan cutoff-nya 30 detik lebih lambat daripada 17.00.00. Kalau kalender hanya mencoba 17.00.00, ada satu menit setiap hari ketika hari yang diredupkan masih diterima checkout (temuan review #60). Karena itu `Calendar` mencoba saat terakhir menit itu, dan property test memakai `now` dan jam ambil dengan detik.
+3. **Jam ambil sebelum 04.00.** Produksi paling lama 240 menit, jadi dengan jam ambil mulai 04.00 produksi selalu di hari ambil. Dengan jam lebih awal, produksi panjang bisa jatuh di hari sebelumnya, di bawah batch hari itu. Hari yang diredupkan karena cutoff-nya sendiri mungkin masih bisa menerima keranjang seperti itu. Tidak realistis untuk toko kue rumahan, jadi dibiarkan dan ditulis di komentar `Calendar`.
 
 ## Changelog
 

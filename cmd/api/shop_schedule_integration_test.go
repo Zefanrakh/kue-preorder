@@ -44,8 +44,12 @@ func TestShopSchedule_FollowsConfirmedOrders(t *testing.T) {
 		return res.Msg
 	}
 
-	if days := schedule().GetUnavailableDays(); len(days) != 0 {
+	monday := schedule()
+	if days := monday.GetUnavailableDays(); len(days) != 0 {
 		t.Errorf("Monday: unavailable %v, want Thursday and Friday open", days)
+	}
+	if monday.GetPickupWindowStart() != "09:00" || monday.GetPickupWindowEnd() != "17:00" || monday.GetToday() != "2026-10-05" {
+		t.Errorf("Monday: %v, want the default pickup hours and today the 5th", monday)
 	}
 	if got := header.Get("Cache-Control"); got != "public, max-age=60" {
 		t.Errorf("Cache-Control = %q, want public for a minute", got)

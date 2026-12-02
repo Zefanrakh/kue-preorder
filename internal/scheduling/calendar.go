@@ -61,8 +61,10 @@ func (s Settings) unavailable(now time.Time, today, d clock.Date, closed map[clo
 		return Unavailable{Date: d, Reason: UnavailableClosed, Label: reason}, true
 	}
 	// The later the pickup, the later its shopping cutoff and the more
-	// notice it leaves; past 365 days ahead Plan refuses it.
-	latest := d.At(int(s.PickupEnd))
+	// notice it leaves; past 365 days ahead Plan refuses it. Plan reads a
+	// pickup's time to the minute, so the last moment it takes is the end of
+	// the PickupEnd minute, such as 17.00.59.999999999.
+	latest := d.At(int(s.PickupEnd) + 1).Add(-time.Nanosecond)
 	if limit := now.Add(maxAdvance); limit.Before(latest) {
 		latest = limit
 	}

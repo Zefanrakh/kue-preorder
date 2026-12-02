@@ -55,6 +55,11 @@ func TestCalendar_Boundaries(t *testing.T) {
 		{"today, half an hour too late for that", sixHours, wib(5, 10, 30), date(5), nil, scheduling.UnavailableOrdersClosed},
 		{"today after the pickup hours", noBuffer, wib(5, 17, 1), date(5), nil, scheduling.UnavailableOrdersClosed},
 		{"365 days ahead, before 10.00 is still in reach", scheduling.DefaultSettings(), time.Time{}, clock.Date{Year: 2027, Month: time.October, Day: 5}, nil, ""},
+		{"365 days ahead to the minute: a 09.00 pickup is in reach", scheduling.DefaultSettings(), wib(5, 9, 0), clock.Date{Year: 2027, Month: time.October, Day: 5}, nil, ""},
+		// Plan reads 17.00.30 as 17.00, whose cutoff 04.59.30 is 30 minutes
+		// after now; 17.00.00 alone would close the day a minute early.
+		{"seconds into the last pickup minute still count", scheduling.DefaultSettings(), wib(6, 4, 29).Add(30 * time.Second), date(6), nil, ""},
+		{"past even the end of the last pickup minute", scheduling.DefaultSettings(), wib(6, 4, 30), date(6), nil, scheduling.UnavailableOrdersClosed},
 		{"366 days ahead", scheduling.DefaultSettings(), time.Time{}, clock.Date{Year: 2027, Month: time.October, Day: 6}, nil, scheduling.UnavailableTooFar},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,13 +93,13 @@ func TestProperty_CalendarAgreesWithPlan(t *testing.T) {
 			PickupStart:         scheduling.TimeOfDay(start),
 			PickupEnd:           scheduling.TimeOfDay(rapid.IntRange(start+1, 24*60-1).Draw(t, "end")),
 		}
-		now := monday10.Add(time.Duration(rapid.Int64Range(0, 30*24*60).Draw(t, "now")) * time.Minute)
+		now := monday10.Add(time.Duration(rapid.Int64Range(0, 30*24*3600).Draw(t, "now")) * time.Second)
 		base := clock.DateOf(now)
 		switch rapid.IntRange(0, 2).Draw(t, "around") {
 		case 1: // the end of the 365 days ahead
 			base = clock.DateOf(now.Add(365 * 24 * time.Hour))
 		case 2: // up to 2 hours before shopping closes for the last pickup of a day
-			now = base.At(int(s.PickupEnd)).Add(-time.Duration(s.ShoppingBufferHours)*time.Hour - time.Duration(rapid.IntRange(0, 120).Draw(t, "before"))*time.Minute)
+			now = base.At(int(s.PickupEnd)).Add(-time.Duration(s.ShoppingBufferHours)*time.Hour - time.Duration(rapid.IntRange(0, 2*3600).Draw(t, "before"))*time.Second)
 		}
 		from := base.AddDays(-rapid.IntRange(0, 3).Draw(t, "from"))
 		to := base.AddDays(rapid.IntRange(0, 5).Draw(t, "to"))
@@ -135,7 +140,8 @@ func TestProperty_CalendarAgreesWithPlan(t *testing.T) {
 							MinNoticeHours:    rapid.Int32Range(0, 48).Draw(t, "notice"),
 						})
 					}
-					at := d.At(start).Add(time.Duration(rapid.Int64Range(0, int64(s.PickupEnd-s.PickupStart)*60).Draw(t, "at")) * time.Second)
+					// Up to the last millisecond of the last pickup minute, which Plan still reads as that minute.
+					at := d.At(start).Add(time.Duration(rapid.Int64Range(0, int64(s.PickupEnd-s.PickupStart+1)*60_000-1).Draw(t, "at")) * time.Millisecond)
 					if _, err := s.Plan(planRequest(now, at, items, closed, cutoffs)); err == nil {
 						t.Fatalf("%s is listed as %+v, but Plan takes %+v at %s", d, listed[d], items, at)
 					}
@@ -155,11 +161,20 @@ func planRequest(now, at time.Time, items []scheduling.Item, closed map[clock.Da
 
 // takesAnOrder searches the day minute by minute, from the end of the
 // pickup hours, for a time Plan takes one item of a minute's production
-// with no notice.
+// with no notice. Plan reads a time to the minute, so each minute is tried
+// at its last moment, where the cutoff is latest; so is the 365-day limit,
+// which can fall inside a minute.
 func takesAnOrder(s scheduling.Settings, now time.Time, d clock.Date, closed map[clock.Date]string, cutoffs map[clock.Date]time.Time) bool {
 	quick := []scheduling.Item{{ProductionMinutes: 1}}
+	times := []time.Time{now.Add(365 * 24 * time.Hour)}
 	for m := int(s.PickupEnd); m >= int(s.PickupStart); m-- {
-		_, err := s.Plan(planRequest(now, d.At(m), quick, closed, cutoffs))
+		times = append(times, d.At(m+1).Add(-time.Nanosecond))
+	}
+	for _, at := range times {
+		if at.Before(d.At(int(s.PickupStart))) || !at.Before(d.At(int(s.PickupEnd)+1)) {
+			continue
+		}
+		_, err := s.Plan(planRequest(now, at, quick, closed, cutoffs))
 		var r *scheduling.Rejection
 		switch {
 		case err == nil:

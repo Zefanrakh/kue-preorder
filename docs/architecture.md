@@ -1024,7 +1024,7 @@ stateDiagram-v2
   - **libur** (`closed_dates`, label = alasannya);
   - **pesanan ditutup** (tanggal sudah lewat, atau cutoff belanjanya sudah lewat atau kurang dari 30 menit lagi);
   - **terlalu jauh** (lebih dari 365 hari).
-  - Keputusannya diambil oleh `Settings.Plan` sendiri (`Settings.Calendar`): setiap hari diuji dengan keranjang yang paling mudah diterima, yaitu satu item dengan produksi 1 menit dan tanpa pemberitahuan, pada jam ambil paling akhir yang mungkin. Kalau keranjang itu ditolak, semua keranjang ditolak. Jadi kalender tidak pernah meredupkan hari yang diterima checkout. Hari yang tidak diredupkan tetap bisa ditolak `QuoteOrder` karena isi keranjang, dan `QuoteOrder` menawarkan waktu lain.
+  - Keputusannya diambil oleh `Settings.Plan` sendiri (`Settings.Calendar`): setiap hari diuji dengan keranjang yang paling mudah diterima, yaitu satu item dengan produksi 1 menit dan tanpa pemberitahuan, pada jam ambil paling akhir yang mungkin (akhir menit jam tutup, karena `Plan` membaca jam per menit). Kalau keranjang itu ditolak, semua keranjang ditolak. Jadi kalender tidak pernah meredupkan hari yang diterima checkout. Hari yang tidak diredupkan tetap bisa ditolak `QuoteOrder` karena isi keranjang, dan `QuoteOrder` menawarkan waktu lain.
   - Jaminan itu berlaku selama jam ambil mulai pukul 04.00 atau lebih siang, karena produksi paling lama 240 menit sehingga selalu dimulai di hari ambil.
   - Boleh di-cache CDN 1 menit. Kalender hanya petunjuk; checkout tetap memeriksa ulang.
 
