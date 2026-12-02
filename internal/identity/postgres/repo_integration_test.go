@@ -42,6 +42,7 @@ func TestRepository_ListStaffRoles(t *testing.T) {
 	d := dbtest.New(t)
 	q := postgres.New(d.Pool())
 	user := uuid.New()
+	member(t, q, dbtest.DefaultTenantID, user)
 	for _, role := range []string{"owner", "kitchen"} {
 		if err := q.GrantStaffRole(t.Context(), postgres.GrantStaffRoleParams{
 			TenantID: dbtest.DefaultTenantID, AuthUserID: user, Role: role, CreatedAt: createdAt,

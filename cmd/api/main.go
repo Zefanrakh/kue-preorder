@@ -174,8 +174,11 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		Stock: inventory.NewReader(inventoryRepo, catalogReader, clk), Tx: database, Clock: clk, Logger: logger,
 	})
 	return handlerDeps{
-		logger:       logger,
-		identity:     identitySvc,
+		logger:   logger,
+		identity: identitySvc,
+		staff: identity.NewStaffService(identity.StaffDeps{
+			Repo: identitypg.NewStaffRepository(database), Identity: identitySvc, Tx: database, Clock: clk,
+		}),
 		catalog:      catalog.NewService(catalogRepo, identitySvc, clk),
 		storefront:   catalog.NewStorefront(catalogRepo, tenants),
 		scheduling:   scheduling.NewService(schedulingRepo, identitySvc, orders.NewReader(ordersRepo), clk),
@@ -239,6 +242,7 @@ type handlerDeps struct {
 	tracerProvider  trace.TracerProvider
 	verifier        identityrpc.Verifier
 	identity        *identity.Service
+	staff           *identity.StaffService
 	catalog         *catalog.Service
 	storefront      *catalog.Storefront
 	scheduling      *scheduling.Service
@@ -305,6 +309,7 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 		mux.Handle("POST /hooks/supabase/send-sms", d.sendSMSHook)
 	}
 	mux.Handle(identityv1connect.NewIdentityServiceHandler(identityrpc.NewHandler(d.identity, d.logger), connectOpts...))
+	mux.Handle(identityv1connect.NewStaffServiceHandler(identityrpc.NewStaffHandler(d.staff, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewCatalogAdminServiceHandler(catalogrpc.NewHandler(d.catalog, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewStorefrontServiceHandler(catalogrpc.NewStorefrontHandler(d.storefront, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(d.scheduling, d.logger), connectOpts...))

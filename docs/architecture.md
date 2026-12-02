@@ -197,7 +197,7 @@ Tata letak:
 - `buf.gen.yaml` memakai managed mode untuk `go_package`. Plugin Go (`protoc-gen-go`, `protoc-gen-connect-go`) dijalankan lewat `go tool`, jadi versinya ikut `go.mod` dan selalu cocok dengan library runtime. Plugin TS (`buf.build/bufbuild/es`, protobuf-es v2) dikunci versinya di BSR; client memakai `@connectrpc/connect` v2.
 - Hasil generate (`api/gen/go`, `api/gen/ts`) di-commit.
 
-Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), dan `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB.
+Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), dan `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB.
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
@@ -225,7 +225,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 ## 8. Auth (Supabase)
 
-1. Pelanggan atau admin login di Next.js memakai `supabase-js`. Supabase Auth memberi JWT.
+1. Pelanggan atau staf login di Next.js memakai `supabase-js`. Supabase Auth memberi JWT. Pelanggan masuk dengan OTP WhatsApp (poin 5). Staf masuk dengan email dan kata sandi (lihat "Staf" di bawah).
 2. Next.js mengirim JWT di header setiap panggilan ke Go.
 3. Go memverifikasi JWT memakai JWKS Supabase (di-cache, dirotasi otomatis), lalu memetakan `sub` ke `customers.auth_user_id`.
 4. Peran (pelanggan / admin / ibu) disimpan di tabel `staff_roles` milik aplikasi, bukan di klaim JWT, supaya bisa dicabut seketika.
@@ -270,6 +270,42 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
    - Coba satu nomor sungguhan dan satu nomor test.
    - Pastikan `DefaultBaseURL` di `platform/whatsapp` (versi Graph API) belum dipensiunkan Meta.
 
+**Staf** (`identity.StaffService`, sejak M5.6; ADR 0001):
+- **Masuk** dengan email dan kata sandi Supabase (`signInWithPassword`), lalu `WhoAmI` untuk peran. Akun tanpa peran staf melihat "Akun ini bukan akun staf toko." Cara ini tidak bergantung pada template WhatsApp.
+- **Menambah staf** lewat tautan undangan buatan aplikasi. Server tidak memegang kunci admin Supabase, dan sistem tidak mengirim email.
+  1. Owner mengisi email dan peran (`InviteStaff`). Server membuat token acak 128 bit yang hanya tampil sekali, dan hanya menyimpan SHA-256-nya.
+  2. Web membuat tautan dengan token di fragment (`…/staf/gabung#<token>`), supaya token tidak masuk log server atau proxy.
+  3. Owner mengirim tautan itu sendiri, misalnya lewat WhatsApp.
+  4. Penerima membuka tautan, mendaftar (`signUp`) atau masuk dengan email yang diundang, lalu web memanggil `AcceptStaffInvite`.
+- **Aturan undangan:**
+  - Berlaku 7 hari dan hanya bisa dipakai sekali.
+  - Mengundang lagi email yang masih punya undangan menggantikan undangan lama; tautan lama berhenti berlaku.
+  - Email yang sudah menjadi staf ditolak (`AlreadyExists`). Email hanya ASCII, supaya huruf kecil di Go dan `lower()` Postgres selalu sama.
+  - Undangan hanya bisa diterima oleh pengguna yang masuk dengan email itu (huruf besar-kecil tidak dibedakan). Penolakannya `FailedPrecondition`:
+    - `email_required`: masuk tanpa email, misalnya dengan WhatsApp;
+    - `invite_invalid`: token tidak dikenal, sudah dipakai, dicabut, atau kedaluwarsa;
+    - `invite_other_email`: masuk dengan email lain;
+    - `already_staff`: akun itu sudah staf.
+- **Kelola staf** (owner, layar C8):
+  - `ListStaff`: staf dan undangan yang masih berlaku.
+  - `RevokeStaffInvite`: membatalkan undangan.
+  - `SetStaffRole`: tepat satu peran per staf.
+  - `RemoveStaff`: mencabut semua peran. Akun Supabase-nya tetap ada, tetapi tidak lagi membuka CMS atau PWA. Orang itu bisa diundang lagi.
+  - Mencabut atau menurunkan owner juga membatalkan undangan terbuka yang dibuatnya, supaya ia tidak bisa masuk lagi lewat tautan yang ia kirim sendiri.
+  - `AcceptStaffInvite` dengan token yang tidak cocok dengan undangan mana pun ditolak sebelum kunci staf diambil, jadi tebakan tidak menahan perubahan owner.
+- **Owner terakhir** tidak bisa dicabut atau diturunkan menjadi kitchen (`last_owner`).
+  - Setiap perubahan staf berjalan dalam satu transaksi di bawah advisory lock per tenant, jadi dua owner yang saling mencabut atau mundur bersamaan tetap menyisakan satu owner.
+  - Peran owner pemanggil diperiksa ulang setelah kunci diambil, jadi owner yang baru dicabut tidak bisa menyelesaikan perubahan yang sedang menunggu.
+- **Setiap perubahan diaudit** (§22). Peran berlaku sejak request berikutnya, karena `Principal` membaca `staff_roles` setiap request.
+
+**Mengaktifkan login staf** (pekerjaan pemilik di Supabase):
+1. Di Authentication → Sign In / Providers, pastikan **Email** menyala dan pendaftaran baru diizinkan.
+2. Matikan **Confirm email** sampai SMTP sendiri (Resend) terpasang. SMTP bawaan Supabase hanya mengirim ke anggota tim project, jadi tanpa ini staf tidak bisa menyelesaikan pendaftaran.
+   - Selama itu, akun bisa dibuat dengan email apa pun. Akun seperti itu tidak punya peran, dan pengaman undangan adalah rahasia tautannya.
+   - Setelah SMTP terpasang, nyalakan lagi.
+3. Atur panjang minimal kata sandi (Authentication → Policies), misalnya 8.
+4. Lupa kata sandi lewat email baru bisa setelah SMTP terpasang. Sebelum itu, owner mencabut akses staf itu lalu mengundangnya lagi dengan email lain.
+
 **Verifikasi token** (`internal/identity`):
 - Kunci publik diambil dari `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, di-refresh tiap jam. Token dengan `kid` baru (rotasi key) memicu refresh paling sering sekali per menit; refresh itu diberi waktu hingga 5 detik, dan `kid` tak dikenal berikutnya di menit yang sama langsung ditolak alih-alih menunggu slot berikutnya. Gagal mengambil JWKS saat start tidak menghentikan `api`; token ditolak sampai key berhasil dimuat, dan kegagalannya di-log.
 - Hanya algoritma **ES256/RS256** yang diterima. HS256 (secret lama) dan `none` ditolak, sehingga token tidak bisa memilih algoritma yang lebih lemah.
@@ -286,6 +322,8 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 |---|---|---|---|
 | Produk, varian, **harga**, supplier, kemasan | ✅ | ❌ (hanya lihat) | ❌ |
 | Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
+| Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | ✅ | ❌ | ❌ |
+| Menerima undangan staf (`AcceptStaffInvite`) | — | — | ✅ siapa pun yang masuk dengan email yang diundang |
 | Komponen, bahan, dan resep (termasuk titik ukur) | ✅ | ✅ | ❌ |
 | Melihat seluruh katalog di CMS | ✅ | ✅ | ❌ |
 | Melihat yang dijual di storefront | ✅ | ✅ | ✅ |
@@ -302,7 +340,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | ✅ | ❌ | ❌ |
 
 Tanpa login hasilnya `Unauthenticated`; login tanpa peran yang cocok hasilnya `PermissionDenied`. Storefront publik tidak memeriksa peran dan hanya menampilkan yang dijual: produk aktif yang punya minimal satu varian aktif, beserta varian aktifnya saja (termurah dulu). Tenant diambil dari `TenantResolver`, bukan dari orangnya. Slug dicocokkan tanpa membedakan huruf besar-kecil. Token yang ada tapi rusak tetap `Unauthenticated`.
-- Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (M5).
+- Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (`StaffService`, sejak M5.6).
 
 **Setelan project Supabase:** Data API dimatikan (lihat §9), signing key aktif ECC P-256 (ES256). Menjelang go-live: pindah ke API key baru (`sb_publishable_…` untuk browser, `sb_secret_…` untuk server), lalu revoke secret HS256 lama. Kunci anon/service_role lama ikut mati saat itu.
 
@@ -323,7 +361,12 @@ outbox ( id, seq bigint identity unique,      -- seq: urutan tulis (M2.7a)
          created_at timestamptz, published_at timestamptz null )
 river.*  -- tabel antrean River di schema sendiri (migrasi 00009), bukan milik tenant
 tenants ( id, name, created_at )
-staff_roles ( id, tenant_id, auth_user_id uuid, role text )   -- 'owner' | 'kitchen'
+staff_roles ( id, tenant_id, auth_user_id uuid, role text )   -- 'owner' | 'kitchen'; satu-satunya yang dibaca otorisasi
+staff_members ( tenant_id, auth_user_id, email text, created_at,   -- M5.6: yang dilihat owner tentang staf
+                primary key (tenant_id, auth_user_id) )          -- setiap peran wajib punya member (FK, on delete cascade)
+staff_invites ( id, tenant_id, email text, role text, token_hash bytea unique,   -- M5.6: hanya SHA-256 token
+                invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at )
+                -- satu undangan terbuka per email (unique parsial)
 audit_log ( id, tenant_id, actor_id uuid, action text, entity text, entity_id uuid,
             before jsonb, after jsonb, reason text not null, created_at timestamptz )
             -- append-only: trigger menolak UPDATE dan DELETE
@@ -1261,6 +1304,14 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
       Cek "masih bagus" tidak diaudit karena tidak mengubah stok; siapa yang mengecek tercatat di `stock_checks`.
     - **Pesanan pembelian** (sejak M4.1): dibuat (`procurement.order.created`, supplier, jumlah item, biaya), diterima (`procurement.order.received`, per item: dipesan dan datang), dibatalkan (`procurement.order.cancelled`, alasan wajib). Barang yang datang juga tercatat sebagai `inventory.stock.received`.
     - **Produksi selesai** (`aggregation.batch.completed`, sejak M3.3): status sebelum dan sesudah, jumlah bahan, total yang dipakai, dan total yang tidak tercatat. Setiap pergerakan `consume` membawa ID batch dan pelakunya.
+    - **Staf** (sejak M5.6):
+      - `identity.staff.invited`, dengan undangan yang digantikan;
+      - `identity.staff.invite_revoked`;
+      - `identity.staff.joined`, dengan pelaku orang yang bergabung;
+      - `identity.staff.role_changed`, dengan peran sebelum dan sesudah;
+      - `identity.staff.removed`.
+
+      CMS tidak meminta alasan, jadi alasannya kalimat tetap ("Owner mencabut akses staf"). Token undangan tidak pernah masuk audit.
     - **Setelan pembayaran** (sejak M2.8b): aturan DP (`payments.policy.changed`), tarif metode (`payments.method_fee.changed`), dan reset ke tarif Midtrans (`payments.method_fee.reset`), dengan nilai sebelum dan sesudah serta penanda apakah nilainya bawaan.
   - Jadwal (M6) menyusul memakai helper yang sama. Langkah produksi tidak diaudit karena tidak mengubah uang, stok, atau jadwal; pelakunya tetap tercatat di event `order.status_changed`.
 
@@ -1381,6 +1432,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Minimum order | Belum dipakai, tapi setelannya disiapkan (`min_order_idr`) |
 | Pembulatan bahan | Per komponen: `g`/`ml` ke terdekat, `pcs` ke atas (§10) |
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
+| Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
 
 ### Default yang dipakai (bisa diubah di CMS)
 

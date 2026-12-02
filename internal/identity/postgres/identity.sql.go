@@ -12,6 +12,64 @@ import (
 	"github.com/google/uuid"
 )
 
+const addStaffMember = `-- name: AddStaffMember :exec
+insert into staff_members (tenant_id, auth_user_id, email, created_at)
+values ($1, $2, $3, $4)
+`
+
+type AddStaffMemberParams struct {
+	TenantID   uuid.UUID
+	AuthUserID uuid.UUID
+	Email      string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) AddStaffMember(ctx context.Context, arg AddStaffMemberParams) error {
+	_, err := q.db.Exec(ctx, addStaffMember,
+		arg.TenantID,
+		arg.AuthUserID,
+		arg.Email,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const clearStaffRoles = `-- name: ClearStaffRoles :exec
+delete from staff_roles
+where tenant_id = $1
+  and auth_user_id = $2
+`
+
+type ClearStaffRolesParams struct {
+	TenantID   uuid.UUID
+	AuthUserID uuid.UUID
+}
+
+func (q *Queries) ClearStaffRoles(ctx context.Context, arg ClearStaffRolesParams) error {
+	_, err := q.db.Exec(ctx, clearStaffRoles, arg.TenantID, arg.AuthUserID)
+	return err
+}
+
+const countOtherOwners = `-- name: CountOtherOwners :one
+select count(*)
+from staff_roles
+where tenant_id = $1
+  and role = 'owner'
+  and auth_user_id <> $2
+`
+
+type CountOtherOwnersParams struct {
+	TenantID   uuid.UUID
+	AuthUserID uuid.UUID
+}
+
+func (q *Queries) CountOtherOwners(ctx context.Context, arg CountOtherOwnersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOtherOwners, arg.TenantID, arg.AuthUserID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createCustomer = `-- name: CreateCustomer :one
 insert into customers (tenant_id, auth_user_id, name, email, phone, created_at)
 values (
@@ -56,6 +114,52 @@ func (q *Queries) CreateCustomer(ctx context.Context, arg CreateCustomerParams) 
 	return i, err
 }
 
+const createStaffInvite = `-- name: CreateStaffInvite :one
+insert into staff_invites (tenant_id, email, role, token_hash, invited_by, created_at, expires_at)
+values (
+    $1, $2, $3, $4,
+    $5, $6, $7
+)
+returning id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+`
+
+type CreateStaffInviteParams struct {
+	TenantID  uuid.UUID
+	Email     string
+	Role      string
+	TokenHash []byte
+	InvitedBy uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreateStaffInvite(ctx context.Context, arg CreateStaffInviteParams) (StaffInvite, error) {
+	row := q.db.QueryRow(ctx, createStaffInvite,
+		arg.TenantID,
+		arg.Email,
+		arg.Role,
+		arg.TokenHash,
+		arg.InvitedBy,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	var i StaffInvite
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.InvitedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.AcceptedBy,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getCustomerByAuthUser = `-- name: GetCustomerByAuthUser :one
 select id, tenant_id, auth_user_id, name, email, phone, created_at
 from customers
@@ -83,6 +187,71 @@ func (q *Queries) GetCustomerByAuthUser(ctx context.Context, arg GetCustomerByAu
 	return i, err
 }
 
+const getStaffInviteByToken = `-- name: GetStaffInviteByToken :one
+select id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+from staff_invites
+where tenant_id = $1
+  and token_hash = $2
+`
+
+type GetStaffInviteByTokenParams struct {
+	TenantID  uuid.UUID
+	TokenHash []byte
+}
+
+func (q *Queries) GetStaffInviteByToken(ctx context.Context, arg GetStaffInviteByTokenParams) (StaffInvite, error) {
+	row := q.db.QueryRow(ctx, getStaffInviteByToken, arg.TenantID, arg.TokenHash)
+	var i StaffInvite
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.InvitedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.AcceptedBy,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const getStaffMember = `-- name: GetStaffMember :one
+select m.auth_user_id, m.email, m.created_at,
+       coalesce(array_agg(r.role order by r.role) filter (where r.role is not null), '{}')::text[] as roles
+from staff_members m
+left join staff_roles r on r.tenant_id = m.tenant_id and r.auth_user_id = m.auth_user_id
+where m.tenant_id = $1
+  and m.auth_user_id = $2
+group by m.auth_user_id, m.email, m.created_at
+`
+
+type GetStaffMemberParams struct {
+	TenantID   uuid.UUID
+	AuthUserID uuid.UUID
+}
+
+type GetStaffMemberRow struct {
+	AuthUserID uuid.UUID
+	Email      string
+	CreatedAt  time.Time
+	Roles      []string
+}
+
+func (q *Queries) GetStaffMember(ctx context.Context, arg GetStaffMemberParams) (GetStaffMemberRow, error) {
+	row := q.db.QueryRow(ctx, getStaffMember, arg.TenantID, arg.AuthUserID)
+	var i GetStaffMemberRow
+	err := row.Scan(
+		&i.AuthUserID,
+		&i.Email,
+		&i.CreatedAt,
+		&i.Roles,
+	)
+	return i, err
+}
+
 const grantStaffRole = `-- name: GrantStaffRole :exec
 insert into staff_roles (tenant_id, auth_user_id, role, created_at)
 values ($1, $2, $3, $4)
@@ -104,6 +273,95 @@ func (q *Queries) GrantStaffRole(ctx context.Context, arg GrantStaffRoleParams) 
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const listOpenStaffInvites = `-- name: ListOpenStaffInvites :many
+select id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+from staff_invites
+where tenant_id = $1
+  and accepted_at is null
+  and revoked_at is null
+  and expires_at > $2
+order by created_at, id
+`
+
+type ListOpenStaffInvitesParams struct {
+	TenantID uuid.UUID
+	Now      time.Time
+}
+
+func (q *Queries) ListOpenStaffInvites(ctx context.Context, arg ListOpenStaffInvitesParams) ([]StaffInvite, error) {
+	rows, err := q.db.Query(ctx, listOpenStaffInvites, arg.TenantID, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StaffInvite{}
+	for rows.Next() {
+		var i StaffInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.InvitedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedBy,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaffMembers = `-- name: ListStaffMembers :many
+select m.auth_user_id, m.email, m.created_at,
+       coalesce(array_agg(r.role order by r.role) filter (where r.role is not null), '{}')::text[] as roles
+from staff_members m
+left join staff_roles r on r.tenant_id = m.tenant_id and r.auth_user_id = m.auth_user_id
+where m.tenant_id = $1
+group by m.auth_user_id, m.email, m.created_at
+order by m.created_at, m.auth_user_id
+`
+
+type ListStaffMembersRow struct {
+	AuthUserID uuid.UUID
+	Email      string
+	CreatedAt  time.Time
+	Roles      []string
+}
+
+func (q *Queries) ListStaffMembers(ctx context.Context, tenantID uuid.UUID) ([]ListStaffMembersRow, error) {
+	rows, err := q.db.Query(ctx, listStaffMembers, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStaffMembersRow{}
+	for rows.Next() {
+		var i ListStaffMembersRow
+		if err := rows.Scan(
+			&i.AuthUserID,
+			&i.Email,
+			&i.CreatedAt,
+			&i.Roles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listStaffRoles = `-- name: ListStaffRoles :many
@@ -166,6 +424,221 @@ func (q *Queries) ListTenants(ctx context.Context, maxRows int32) ([]Tenant, err
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockStaff = `-- name: LockStaff :exec
+
+select pg_advisory_xact_lock(hashtextextended('staff:' || $1::text, 0))
+`
+
+// Staff management (M5.6, docs/architecture.md §8). Every change runs in one
+// transaction under LockStaff.
+// Serializes staff changes in a tenant, so the last-owner check sees every
+// other change: two owners cannot remove each other at once.
+func (q *Queries) LockStaff(ctx context.Context, tenantID string) error {
+	_, err := q.db.Exec(ctx, lockStaff, tenantID)
+	return err
+}
+
+const markStaffInviteAccepted = `-- name: MarkStaffInviteAccepted :execrows
+update staff_invites
+set accepted_by = $1, accepted_at = $2
+where tenant_id = $3
+  and id = $4
+  and accepted_at is null
+  and revoked_at is null
+`
+
+type MarkStaffInviteAcceptedParams struct {
+	AcceptedBy *uuid.UUID
+	AcceptedAt *time.Time
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+}
+
+func (q *Queries) MarkStaffInviteAccepted(ctx context.Context, arg MarkStaffInviteAcceptedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markStaffInviteAccepted,
+		arg.AcceptedBy,
+		arg.AcceptedAt,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeStaffMember = `-- name: RemoveStaffMember :execrows
+delete from staff_members
+where tenant_id = $1
+  and auth_user_id = $2
+`
+
+type RemoveStaffMemberParams struct {
+	TenantID   uuid.UUID
+	AuthUserID uuid.UUID
+}
+
+// Its roles go with it (on delete cascade).
+func (q *Queries) RemoveStaffMember(ctx context.Context, arg RemoveStaffMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeStaffMember, arg.TenantID, arg.AuthUserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeOpenStaffInvites = `-- name: RevokeOpenStaffInvites :many
+update staff_invites
+set revoked_at = $1
+where tenant_id = $2
+  and email = $3
+  and accepted_at is null
+  and revoked_at is null
+returning id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+`
+
+type RevokeOpenStaffInvitesParams struct {
+	RevokedAt *time.Time
+	TenantID  uuid.UUID
+	Email     string
+}
+
+// Closes the email's open invites, expired ones too, before a new one.
+func (q *Queries) RevokeOpenStaffInvites(ctx context.Context, arg RevokeOpenStaffInvitesParams) ([]StaffInvite, error) {
+	rows, err := q.db.Query(ctx, revokeOpenStaffInvites, arg.RevokedAt, arg.TenantID, arg.Email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StaffInvite{}
+	for rows.Next() {
+		var i StaffInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.InvitedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedBy,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeStaffInvite = `-- name: RevokeStaffInvite :one
+update staff_invites
+set revoked_at = $1
+where tenant_id = $2
+  and id = $3
+  and accepted_at is null
+  and revoked_at is null
+returning id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+`
+
+type RevokeStaffInviteParams struct {
+	RevokedAt *time.Time
+	TenantID  uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) RevokeStaffInvite(ctx context.Context, arg RevokeStaffInviteParams) (StaffInvite, error) {
+	row := q.db.QueryRow(ctx, revokeStaffInvite, arg.RevokedAt, arg.TenantID, arg.ID)
+	var i StaffInvite
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.InvitedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.AcceptedBy,
+		&i.AcceptedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const revokeStaffInvitesBy = `-- name: RevokeStaffInvitesBy :many
+update staff_invites
+set revoked_at = $1
+where tenant_id = $2
+  and invited_by = $3
+  and accepted_at is null
+  and revoked_at is null
+returning id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_by, accepted_at, revoked_at
+`
+
+type RevokeStaffInvitesByParams struct {
+	RevokedAt *time.Time
+	TenantID  uuid.UUID
+	InvitedBy uuid.UUID
+}
+
+// Closes the open invites a staff member made, when they stop being owner.
+func (q *Queries) RevokeStaffInvitesBy(ctx context.Context, arg RevokeStaffInvitesByParams) ([]StaffInvite, error) {
+	rows, err := q.db.Query(ctx, revokeStaffInvitesBy, arg.RevokedAt, arg.TenantID, arg.InvitedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StaffInvite{}
+	for rows.Next() {
+		var i StaffInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.InvitedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedBy,
+			&i.AcceptedAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const staffEmailTaken = `-- name: StaffEmailTaken :one
+select exists (
+    select 1 from staff_members
+    where tenant_id = $1 and email = $2
+)
+`
+
+type StaffEmailTakenParams struct {
+	TenantID uuid.UUID
+	Email    string
+}
+
+func (q *Queries) StaffEmailTaken(ctx context.Context, arg StaffEmailTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, staffEmailTaken, arg.TenantID, arg.Email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const upsertCustomer = `-- name: UpsertCustomer :one

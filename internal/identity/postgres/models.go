@@ -20,6 +20,20 @@ type Customer struct {
 	CreatedAt  time.Time
 }
 
+type StaffInvite struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Email      string
+	Role       string
+	TokenHash  []byte
+	InvitedBy  uuid.UUID
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	AcceptedBy *uuid.UUID
+	AcceptedAt *time.Time
+	RevokedAt  *time.Time
+}
+
 type Tenant struct {
 	ID        uuid.UUID
 	Name      string

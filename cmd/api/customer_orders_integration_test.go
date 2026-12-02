@@ -137,8 +137,7 @@ func TestClosedDayWithOrdersIsOnHold(t *testing.T) {
 	_, err := w.customer(t, "6281234567890").PlaceOrder(ctx, connect.NewRequest(w.placeRequest(8, uuid.NewString())))
 	noErr(t, err)
 	owner := uuid.New()
-	_, err = w.d.Pool().Exec(ctx, "insert into staff_roles (tenant_id, auth_user_id, role, created_at) values ($1, $2, 'owner', now())", dbtest.DefaultTenantID, owner)
-	noErr(t, err)
+	dbtest.AddStaff(t, w.d, dbtest.DefaultTenantID, owner, "owner")
 	cms := schedulingv1connect.NewScheduleAdminServiceClient(w.http, w.url, w.bearer(t, owner, ""))
 
 	_, err = cms.AddClosedDate(ctx, connect.NewRequest(&schedulingv1.AddClosedDateRequest{Date: "2026-10-08", Reason: "Ibu sakit"}))

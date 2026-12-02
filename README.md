@@ -81,13 +81,29 @@ curl -s http://localhost:8080/kuepreorder.identity.v1.IdentityService/WhoAmI \
 
 ## Staf pertama
 
-Peran `owner` pertama diberikan lewat Supabase SQL editor, setelah user itu mendaftar di Supabase Auth:
+Staf masuk dengan email dan kata sandi Supabase (§8 `docs/architecture.md`, juga langkah setelan Supabase-nya). Owner pertama dibuat lewat Supabase SQL editor, setelah orangnya mendaftar di Supabase Auth. Setiap peran butuh baris `staff_members` lebih dulu:
 
 ```sql
+insert into staff_members (tenant_id, auth_user_id, email, created_at)
+select '00000000-0000-0000-0000-000000000001', id, lower(email), now()
+from auth.users
+where email = 'email-owner@example.com';
+
 insert into staff_roles (tenant_id, auth_user_id, role)
 select '00000000-0000-0000-0000-000000000001', id, 'owner'
 from auth.users
-where email = 'email-ibu@example.com';
+where email = 'email-owner@example.com';
+```
+
+Staf berikutnya diundang owner dari CMS (Setelan → Staf) dengan tautan undangan.
+
+Owner yang dibuat sebelum migrasi `00017` mendapat baris `staff_members` tanpa email. Isi emailnya supaya tampil di daftar staf:
+
+```sql
+update staff_members m
+set email = lower(u.email)
+from auth.users u
+where u.id = m.auth_user_id and m.email = '';
 ```
 
 ## Database
