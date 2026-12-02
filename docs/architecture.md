@@ -510,6 +510,8 @@ production_batches ( id, tenant_id, batch_date date,
                      computed_at timestamptz null, -- hitungan terakhir yang berhasil
                      error text null,              -- alasan hitungan terakhir gagal; null setelah berhasil
                      unique (tenant_id, batch_date) )
+batch_variant_totals ( tenant_id, batch_id, variant_id, quantity bigint,
+                       primary key (batch_id, variant_id) )  -- jumlah per varian yang dibuat (M5.3); dari hitungan yang sama dengan U_c
 batch_component_totals ( tenant_id, batch_id, component_id, units numeric,
                          primary key (batch_id, component_id) )  -- jejak audit: U_c per batch
 batch_requirements ( tenant_id, batch_id, ingredient_id,     -- jumlah dalam satuan dasar (g, ml, pcs)
@@ -693,6 +695,7 @@ RecomputeBatch(ctx, tenantID, date):
   lock baris production_batches (SELECT ... FOR UPDATE)
   items := orders.CommittedItems(tx, tenant, date)
            // status 'confirmed' ke atas, payment_status 'dp_paid' atau 'paid_in_full'
+  simpan jumlah per varian ke batch_variant_totals   // untuk dapur: "12 donut coklat, 8 donut keju"
 
   // Tingkat 1: varian → unit komponen (linear)
   U := map[componentID]float64{}
@@ -752,6 +755,12 @@ RecomputeBatch(ctx, tenantID, date):
   - tombol "Hitung ulang" di CMS, misalnya setelah harga kemasan diubah (perubahan kemasan belum memicu event).
 - **Job hitungan ulang sengaja tidak dibuat unik.** River akan menolak job baru selama job yang sama masih berjalan, dan job yang sedang berjalan itu bisa belum melihat order terbaru. Hitungan tambahan hanya makan waktu, tidak mengubah hasil.
 - **Tampilan CMS** (`BatchService`): nama bahan dan komponen, kemasan dan supplier-nya, dan perkiraan biaya (jumlah kemasan × harga kemasan). Baris diurutkan per supplier lalu nama bahan, supaya ibu bisa belanja per toko. Bahan tanpa harga kemasan dihitung terpisah (`unpriced`).
+- **Jumlah per varian** (`variant_totals`, sejak M5.3) untuk layar produksi dapur, urut nama produk lalu nama varian:
+  - Disimpan oleh hitungan yang sama dengan `batch_component_totals`, dalam transaksi yang sama, dan diganti utuh setiap hitungan. Dengan begitu "12 coklat + 8 keju" selalu cocok dengan "20 porsi adonan".
+  - Tidak dibaca langsung dari order. Kalau dibaca langsung, angkanya bisa berbeda dengan total komponen sebelum worker menghitung ulang, saat resep rusak (keduanya tetap hasil terakhir yang benar), dan setelah batch `done` (tetap tercatat apa yang dibuat hari itu).
+  - Varian yang belum punya komponen tetap dihitung; ia hanya tidak menambah bahan.
+  - Nama produk dan varian diambil dari katalog saat dibaca, seperti nama komponen.
+  - Tampilan membaca batch, jumlah per varian, total komponen, dan daftar belanja dalam satu transaksi, dengan baris batch dikunci `FOR SHARE`. Hitungan ulang tidak bisa commit di antaranya, jadi yang tampil selalu hasil satu hitungan.
 
 **Status batch dan produksi** (sejak M3.3):
 
@@ -769,6 +778,7 @@ RecomputeBatch(ctx, tenantID, date):
   2. Batch menjadi `done`, sehingga jatah stoknya dilepas dan batch berikutnya dihitung ulang dengan sisanya.
   3. Tercatat di audit (`aggregation.batch.completed`) dan event `batch.completed`.
 - **Tidak ada "batalkan selesai".** Kesalahan diperbaiki lewat stok opname, supaya ledger tetap jujur.
+- **Batch `done` tidak dihitung ulang** (sejak M5.3). Isinya catatan apa yang dibuat hari itu, dan stoknya sudah diambil. Order yang batal atau di-refund sesudah "Produksi selesai" tidak mengubahnya; tombol "Hitung ulang" mengembalikannya apa adanya.
 
 ---
 

@@ -102,6 +102,9 @@ func TestService_Complete(t *testing.T) {
 	if c.Status != aggregation.BatchDone || b.repo.batches[day(7)].Status != aggregation.BatchDone {
 		t.Errorf("status = %s, want done", c.Status)
 	}
+	if v := c.Variants; len(v) != 2 || v[0].Name != "Keju" || v[0].Quantity != 6 || v[1].Name != "Meses" || v[1].Quantity != 6 {
+		t.Errorf("variants = %+v, want what the day made: 6 Keju and 6 Meses", v)
+	}
 	if len(b.pantry.uses) != 4 {
 		t.Fatalf("consumed %+v, want the 4 ingredients", b.pantry.uses)
 	}

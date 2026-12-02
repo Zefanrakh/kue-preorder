@@ -36,6 +36,13 @@ type BatchRequirement struct {
 	QtyReceived    int64
 }
 
+type BatchVariantTotal struct {
+	TenantID  uuid.UUID
+	BatchID   uuid.UUID
+	VariantID uuid.UUID
+	Quantity  int64
+}
+
 type ProductionBatch struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID

@@ -132,6 +132,42 @@ func (q *Queries) BatchRequirements(ctx context.Context, arg BatchRequirementsPa
 	return items, nil
 }
 
+const batchVariantTotals = `-- name: BatchVariantTotals :many
+select tenant_id, batch_id, variant_id, quantity from batch_variant_totals
+where tenant_id = $1 and batch_id = $2
+order by variant_id
+`
+
+type BatchVariantTotalsParams struct {
+	TenantID uuid.UUID
+	BatchID  uuid.UUID
+}
+
+func (q *Queries) BatchVariantTotals(ctx context.Context, arg BatchVariantTotalsParams) ([]BatchVariantTotal, error) {
+	rows, err := q.db.Query(ctx, batchVariantTotals, arg.TenantID, arg.BatchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BatchVariantTotal{}
+	for rows.Next() {
+		var i BatchVariantTotal
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.BatchID,
+			&i.VariantID,
+			&i.Quantity,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimedBefore = `-- name: ClaimedBefore :many
 select r.ingredient_id, sum(r.qty_usable_stock)::bigint as claimed
 from batch_requirements r
@@ -208,6 +244,21 @@ func (q *Queries) DeleteStaleRequirements(ctx context.Context, arg DeleteStaleRe
 	return err
 }
 
+const deleteVariantTotals = `-- name: DeleteVariantTotals :exec
+delete from batch_variant_totals
+where tenant_id = $1 and batch_id = $2
+`
+
+type DeleteVariantTotalsParams struct {
+	TenantID uuid.UUID
+	BatchID  uuid.UUID
+}
+
+func (q *Queries) DeleteVariantTotals(ctx context.Context, arg DeleteVariantTotalsParams) error {
+	_, err := q.db.Exec(ctx, deleteVariantTotals, arg.TenantID, arg.BatchID)
+	return err
+}
+
 const ensureBatch = `-- name: EnsureBatch :exec
 
 insert into production_batches (tenant_id, batch_date, created_at, updated_at)
@@ -230,6 +281,7 @@ func (q *Queries) EnsureBatch(ctx context.Context, arg EnsureBatchParams) error 
 const getBatch = `-- name: GetBatch :one
 select id, tenant_id, batch_date, status, computed_at, error, created_at, updated_at from production_batches
 where tenant_id = $1 and batch_date = $2
+for share
 `
 
 type GetBatchParams struct {
@@ -237,6 +289,9 @@ type GetBatchParams struct {
 	BatchDate pgtype.Date
 }
 
+// Read in a transaction, the share lock keeps a computation of the batch
+// (LockBatch) from committing until it ends, so the totals and lines read
+// with it come from one computation.
 func (q *Queries) GetBatch(ctx context.Context, arg GetBatchParams) (ProductionBatch, error) {
 	row := q.db.QueryRow(ctx, getBatch, arg.TenantID, arg.BatchDate)
 	var i ProductionBatch
@@ -271,6 +326,28 @@ func (q *Queries) InsertComponentTotal(ctx context.Context, arg InsertComponentT
 		arg.BatchID,
 		arg.ComponentID,
 		arg.Units,
+	)
+	return err
+}
+
+const insertVariantTotal = `-- name: InsertVariantTotal :exec
+insert into batch_variant_totals (tenant_id, batch_id, variant_id, quantity)
+values ($1, $2, $3, $4)
+`
+
+type InsertVariantTotalParams struct {
+	TenantID  uuid.UUID
+	BatchID   uuid.UUID
+	VariantID uuid.UUID
+	Quantity  int64
+}
+
+func (q *Queries) InsertVariantTotal(ctx context.Context, arg InsertVariantTotalParams) error {
+	_, err := q.db.Exec(ctx, insertVariantTotal,
+		arg.TenantID,
+		arg.BatchID,
+		arg.VariantID,
+		arg.Quantity,
 	)
 	return err
 }

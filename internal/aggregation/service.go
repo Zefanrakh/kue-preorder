@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
@@ -29,6 +30,8 @@ const maxListRange = 92
 // names.
 type View struct {
 	Batch
+	// Variants come by product name, then variant name.
+	Variants   []VariantView
 	Components []ComponentView
 	// Lines come by supplier, then ingredient name; lines without a
 	// supplier come last.
@@ -37,6 +40,14 @@ type View struct {
 	// lines to buy whose cost is unknown.
 	CostIDR  int64
 	Unpriced int32
+}
+
+// VariantView is a variant total with its names, such as "Donut" and
+// "Coklat".
+type VariantView struct {
+	VariantTotal
+	ProductName string
+	Name        string
 }
 
 // ComponentView is a component total with its name.
@@ -120,7 +131,8 @@ func (s *Service) Get(ctx context.Context, date clock.Date) (View, error) {
 
 // Recompute computes the batch of date again now, such as after fixing a
 // recipe or a pack price, and returns it. A broken recipe is refused with
-// ErrBrokenRecipe; the batch then shows which recipe. Staff only.
+// ErrBrokenRecipe; the batch then shows which recipe. A done batch comes
+// back as it is. Staff only.
 func (s *Service) Recompute(ctx context.Context, date clock.Date) (View, error) {
 	p, err := s.authorize(ctx)
 	if err != nil {
@@ -137,15 +149,36 @@ func (s *Service) Recompute(ctx context.Context, date clock.Date) (View, error) 
 }
 
 func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (View, error) {
-	b, err := s.repo.GetBatch(ctx, tenant, date)
+	var (
+		b          Batch
+		totals     []VariantTotal
+		components []ComponentTotal
+		lines      []Line
+	)
+	// A computation writes all of these in one transaction. Reading them in
+	// one, with GetBatch's share lock on the batch's row, keeps a computation
+	// from committing in between: the variants always add up to the
+	// components shown beside them.
+	err := s.tx.Tx(ctx, func(ctx context.Context) error {
+		var err error
+		if b, err = s.repo.GetBatch(ctx, tenant, date); err != nil {
+			return err
+		}
+		if totals, err = s.repo.Variants(ctx, tenant, b.ID); err != nil {
+			return fmt.Errorf("read variant totals of batch %s: %w", date, err)
+		}
+		if components, err = s.repo.Components(ctx, tenant, b.ID); err != nil {
+			return fmt.Errorf("read component totals of batch %s: %w", date, err)
+		}
+		if lines, err = s.repo.Lines(ctx, tenant, b.ID); err != nil {
+			return fmt.Errorf("read shopping list of batch %s: %w", date, err)
+		}
+		return nil
+	})
 	if err != nil {
 		return View{}, err
 	}
-	components, err := s.repo.Components(ctx, tenant, b.ID)
-	if err != nil {
-		return View{}, err
-	}
-	lines, err := s.repo.Lines(ctx, tenant, b.ID)
+	variants, err := s.variants(ctx, tenant, totals)
 	if err != nil {
 		return View{}, err
 	}
@@ -153,7 +186,7 @@ func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Batch: b}
+	v := View{Batch: b, Variants: variants}
 	for _, c := range components {
 		comp := labels.Components[c.ComponentID]
 		v.Components = append(v.Components, ComponentView{ComponentTotal: c, Name: comp.Name, UnitLabel: comp.UnitLabel})
@@ -180,6 +213,34 @@ func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (
 		)
 	})
 	return v, nil
+}
+
+// variants gives the variant totals the names the catalog gives them now,
+// by product name then variant name.
+func (s *Service) variants(ctx context.Context, tenant uuid.UUID, totals []VariantTotal) ([]VariantView, error) {
+	if len(totals) == 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, len(totals))
+	for i, t := range totals {
+		ids[i] = t.VariantID
+	}
+	summaries, err := s.catalog.Variants(ctx, tenant, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read names of %d variants: %w", len(ids), err)
+	}
+	names := make(map[uuid.UUID]catalog.VariantSummary, len(summaries))
+	for _, vs := range summaries {
+		names[vs.ID] = vs
+	}
+	out := make([]VariantView, len(totals))
+	for i, t := range totals {
+		out[i] = VariantView{VariantTotal: t, ProductName: names[t.VariantID].ProductName, Name: names[t.VariantID].Name}
+	}
+	slices.SortFunc(out, func(a, b VariantView) int {
+		return cmp.Or(cmp.Compare(a.ProductName, b.ProductName), cmp.Compare(a.Name, b.Name), compareIDs(a.VariantID, b.VariantID))
+	})
+	return out, nil
 }
 
 func noSupplier(l LineView) int {

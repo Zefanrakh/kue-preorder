@@ -267,6 +267,78 @@ func (x *BatchSummary) GetCostIdr() int64 {
 	return 0
 }
 
+// VariantTotal is how many of a variant the batch makes, such as 12
+// chocolate donuts: the orders counted for production (confirmed onwards,
+// with the DP or more paid), summed per variant.
+type VariantTotal struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	VariantId string                 `protobuf:"bytes,1,opt,name=variant_id,json=variantId,proto3" json:"variant_id,omitempty"`
+	// The catalog's names now, such as "Donut" and "Coklat".
+	ProductName   string `protobuf:"bytes,2,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	VariantName   string `protobuf:"bytes,3,opt,name=variant_name,json=variantName,proto3" json:"variant_name,omitempty"`
+	Quantity      int64  `protobuf:"varint,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VariantTotal) Reset() {
+	*x = VariantTotal{}
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VariantTotal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VariantTotal) ProtoMessage() {}
+
+func (x *VariantTotal) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VariantTotal.ProtoReflect.Descriptor instead.
+func (*VariantTotal) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *VariantTotal) GetVariantId() string {
+	if x != nil {
+		return x.VariantId
+	}
+	return ""
+}
+
+func (x *VariantTotal) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *VariantTotal) GetVariantName() string {
+	if x != nil {
+		return x.VariantName
+	}
+	return ""
+}
+
+func (x *VariantTotal) GetQuantity() int64 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
 // ComponentTotal is how many units of a component the batch makes, such as
 // 12 portions of donut dough.
 type ComponentTotal struct {
@@ -282,7 +354,7 @@ type ComponentTotal struct {
 
 func (x *ComponentTotal) Reset() {
 	*x = ComponentTotal{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[2]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -294,7 +366,7 @@ func (x *ComponentTotal) String() string {
 func (*ComponentTotal) ProtoMessage() {}
 
 func (x *ComponentTotal) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[2]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -307,7 +379,7 @@ func (x *ComponentTotal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentTotal.ProtoReflect.Descriptor instead.
 func (*ComponentTotal) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{2}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ComponentTotal) GetComponentId() string {
@@ -355,7 +427,7 @@ type Pack struct {
 
 func (x *Pack) Reset() {
 	*x = Pack{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[3]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +439,7 @@ func (x *Pack) String() string {
 func (*Pack) ProtoMessage() {}
 
 func (x *Pack) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[3]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +452,7 @@ func (x *Pack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pack.ProtoReflect.Descriptor instead.
 func (*Pack) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{3}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Pack) GetSupplierId() string {
@@ -448,7 +520,7 @@ type ShoppingLine struct {
 
 func (x *ShoppingLine) Reset() {
 	*x = ShoppingLine{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[4]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +532,7 @@ func (x *ShoppingLine) String() string {
 func (*ShoppingLine) ProtoMessage() {}
 
 func (x *ShoppingLine) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[4]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +545,7 @@ func (x *ShoppingLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShoppingLine.ProtoReflect.Descriptor instead.
 func (*ShoppingLine) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{4}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ShoppingLine) GetIngredientId() string {
@@ -571,7 +643,7 @@ type ListBatchesRequest struct {
 
 func (x *ListBatchesRequest) Reset() {
 	*x = ListBatchesRequest{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[5]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -583,7 +655,7 @@ func (x *ListBatchesRequest) String() string {
 func (*ListBatchesRequest) ProtoMessage() {}
 
 func (x *ListBatchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[5]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -596,7 +668,7 @@ func (x *ListBatchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBatchesRequest.ProtoReflect.Descriptor instead.
 func (*ListBatchesRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{5}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListBatchesRequest) GetFromDate() string {
@@ -622,7 +694,7 @@ type ListBatchesResponse struct {
 
 func (x *ListBatchesResponse) Reset() {
 	*x = ListBatchesResponse{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[6]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +706,7 @@ func (x *ListBatchesResponse) String() string {
 func (*ListBatchesResponse) ProtoMessage() {}
 
 func (x *ListBatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[6]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +719,7 @@ func (x *ListBatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBatchesResponse.ProtoReflect.Descriptor instead.
 func (*ListBatchesResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{6}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListBatchesResponse) GetBatches() []*BatchSummary {
@@ -666,7 +738,7 @@ type GetBatchRequest struct {
 
 func (x *GetBatchRequest) Reset() {
 	*x = GetBatchRequest{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[7]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +750,7 @@ func (x *GetBatchRequest) String() string {
 func (*GetBatchRequest) ProtoMessage() {}
 
 func (x *GetBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[7]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +763,7 @@ func (x *GetBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBatchRequest.ProtoReflect.Descriptor instead.
 func (*GetBatchRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{7}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetBatchRequest) GetDate() string {
@@ -711,14 +783,18 @@ type BatchDetail struct {
 	// What the lines with a pack price cost.
 	CostIdr int64 `protobuf:"varint,4,opt,name=cost_idr,json=costIdr,proto3" json:"cost_idr,omitempty"`
 	// Lines to buy whose cost is unknown.
-	Unpriced      int32 `protobuf:"varint,5,opt,name=unpriced,proto3" json:"unpriced,omitempty"`
+	Unpriced int32 `protobuf:"varint,5,opt,name=unpriced,proto3" json:"unpriced,omitempty"`
+	// By product name, then variant name. Saved by the same computation as
+	// components, so the two always agree: both stay the last good result
+	// while error is set.
+	VariantTotals []*VariantTotal `protobuf:"bytes,6,rep,name=variant_totals,json=variantTotals,proto3" json:"variant_totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BatchDetail) Reset() {
 	*x = BatchDetail{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[8]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +806,7 @@ func (x *BatchDetail) String() string {
 func (*BatchDetail) ProtoMessage() {}
 
 func (x *BatchDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[8]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +819,7 @@ func (x *BatchDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchDetail.ProtoReflect.Descriptor instead.
 func (*BatchDetail) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{8}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *BatchDetail) GetBatch() *Batch {
@@ -781,6 +857,13 @@ func (x *BatchDetail) GetUnpriced() int32 {
 	return 0
 }
 
+func (x *BatchDetail) GetVariantTotals() []*VariantTotal {
+	if x != nil {
+		return x.VariantTotals
+	}
+	return nil
+}
+
 type GetBatchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Batch         *BatchDetail           `protobuf:"bytes,1,opt,name=batch,proto3" json:"batch,omitempty"`
@@ -790,7 +873,7 @@ type GetBatchResponse struct {
 
 func (x *GetBatchResponse) Reset() {
 	*x = GetBatchResponse{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[9]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -802,7 +885,7 @@ func (x *GetBatchResponse) String() string {
 func (*GetBatchResponse) ProtoMessage() {}
 
 func (x *GetBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[9]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -815,7 +898,7 @@ func (x *GetBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBatchResponse.ProtoReflect.Descriptor instead.
 func (*GetBatchResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{9}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetBatchResponse) GetBatch() *BatchDetail {
@@ -834,7 +917,7 @@ type RecomputeBatchRequest struct {
 
 func (x *RecomputeBatchRequest) Reset() {
 	*x = RecomputeBatchRequest{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[10]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -846,7 +929,7 @@ func (x *RecomputeBatchRequest) String() string {
 func (*RecomputeBatchRequest) ProtoMessage() {}
 
 func (x *RecomputeBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[10]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -859,7 +942,7 @@ func (x *RecomputeBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecomputeBatchRequest.ProtoReflect.Descriptor instead.
 func (*RecomputeBatchRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{10}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RecomputeBatchRequest) GetDate() string {
@@ -878,7 +961,7 @@ type RecomputeBatchResponse struct {
 
 func (x *RecomputeBatchResponse) Reset() {
 	*x = RecomputeBatchResponse{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[11]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +973,7 @@ func (x *RecomputeBatchResponse) String() string {
 func (*RecomputeBatchResponse) ProtoMessage() {}
 
 func (x *RecomputeBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[11]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +986,7 @@ func (x *RecomputeBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecomputeBatchResponse.ProtoReflect.Descriptor instead.
 func (*RecomputeBatchResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{11}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RecomputeBatchResponse) GetBatch() *BatchDetail {
@@ -922,7 +1005,7 @@ type CompleteBatchRequest struct {
 
 func (x *CompleteBatchRequest) Reset() {
 	*x = CompleteBatchRequest{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[12]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +1017,7 @@ func (x *CompleteBatchRequest) String() string {
 func (*CompleteBatchRequest) ProtoMessage() {}
 
 func (x *CompleteBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[12]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +1030,7 @@ func (x *CompleteBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteBatchRequest.ProtoReflect.Descriptor instead.
 func (*CompleteBatchRequest) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{12}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CompleteBatchRequest) GetDate() string {
@@ -972,7 +1055,7 @@ type IngredientUse struct {
 
 func (x *IngredientUse) Reset() {
 	*x = IngredientUse{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[13]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1067,7 @@ func (x *IngredientUse) String() string {
 func (*IngredientUse) ProtoMessage() {}
 
 func (x *IngredientUse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[13]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -997,7 +1080,7 @@ func (x *IngredientUse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngredientUse.ProtoReflect.Descriptor instead.
 func (*IngredientUse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{13}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *IngredientUse) GetIngredientId() string {
@@ -1039,7 +1122,7 @@ type CompleteBatchResponse struct {
 
 func (x *CompleteBatchResponse) Reset() {
 	*x = CompleteBatchResponse{}
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[14]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1051,7 +1134,7 @@ func (x *CompleteBatchResponse) String() string {
 func (*CompleteBatchResponse) ProtoMessage() {}
 
 func (x *CompleteBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[14]
+	mi := &file_kuepreorder_aggregation_v1_batches_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1064,7 +1147,7 @@ func (x *CompleteBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteBatchResponse.ProtoReflect.Descriptor instead.
 func (*CompleteBatchResponse) Descriptor() ([]byte, []int) {
-	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{14}
+	return file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CompleteBatchResponse) GetBatch() *BatchDetail {
@@ -1096,7 +1179,13 @@ const file_kuepreorder_aggregation_v1_batches_proto_rawDesc = "" +
 	"\x05batch\x18\x01 \x01(\v2!.kuepreorder.aggregation.v1.BatchR\x05batch\x12 \n" +
 	"\flines_to_buy\x18\x02 \x01(\x05R\n" +
 	"linesToBuy\x12\x19\n" +
-	"\bcost_idr\x18\x03 \x01(\x03R\acostIdr\"|\n" +
+	"\bcost_idr\x18\x03 \x01(\x03R\acostIdr\"\x8f\x01\n" +
+	"\fVariantTotal\x12\x1d\n" +
+	"\n" +
+	"variant_id\x18\x01 \x01(\tR\tvariantId\x12!\n" +
+	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12!\n" +
+	"\fvariant_name\x18\x03 \x01(\tR\vvariantName\x12\x1a\n" +
+	"\bquantity\x18\x04 \x01(\x03R\bquantity\"|\n" +
 	"\x0eComponentTotal\x12!\n" +
 	"\fcomponent_id\x18\x01 \x01(\tR\vcomponentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -1133,7 +1222,7 @@ const file_kuepreorder_aggregation_v1_batches_proto_rawDesc = "" +
 	"\x13ListBatchesResponse\x12B\n" +
 	"\abatches\x18\x01 \x03(\v2(.kuepreorder.aggregation.v1.BatchSummaryR\abatches\"%\n" +
 	"\x0fGetBatchRequest\x12\x12\n" +
-	"\x04date\x18\x01 \x01(\tR\x04date\"\x89\x02\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\"\xda\x02\n" +
 	"\vBatchDetail\x127\n" +
 	"\x05batch\x18\x01 \x01(\v2!.kuepreorder.aggregation.v1.BatchR\x05batch\x12J\n" +
 	"\n" +
@@ -1141,7 +1230,8 @@ const file_kuepreorder_aggregation_v1_batches_proto_rawDesc = "" +
 	"components\x12>\n" +
 	"\x05lines\x18\x03 \x03(\v2(.kuepreorder.aggregation.v1.ShoppingLineR\x05lines\x12\x19\n" +
 	"\bcost_idr\x18\x04 \x01(\x03R\acostIdr\x12\x1a\n" +
-	"\bunpriced\x18\x05 \x01(\x05R\bunpriced\"Q\n" +
+	"\bunpriced\x18\x05 \x01(\x05R\bunpriced\x12O\n" +
+	"\x0evariant_totals\x18\x06 \x03(\v2(.kuepreorder.aggregation.v1.VariantTotalR\rvariantTotals\"Q\n" +
 	"\x10GetBatchResponse\x12=\n" +
 	"\x05batch\x18\x01 \x01(\v2'.kuepreorder.aggregation.v1.BatchDetailR\x05batch\"+\n" +
 	"\x15RecomputeBatchRequest\x12\x12\n" +
@@ -1190,56 +1280,58 @@ func file_kuepreorder_aggregation_v1_batches_proto_rawDescGZIP() []byte {
 }
 
 var file_kuepreorder_aggregation_v1_batches_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_kuepreorder_aggregation_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_kuepreorder_aggregation_v1_batches_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_kuepreorder_aggregation_v1_batches_proto_goTypes = []any{
 	(BatchStatus)(0),               // 0: kuepreorder.aggregation.v1.BatchStatus
 	(LineStatus)(0),                // 1: kuepreorder.aggregation.v1.LineStatus
 	(*Batch)(nil),                  // 2: kuepreorder.aggregation.v1.Batch
 	(*BatchSummary)(nil),           // 3: kuepreorder.aggregation.v1.BatchSummary
-	(*ComponentTotal)(nil),         // 4: kuepreorder.aggregation.v1.ComponentTotal
-	(*Pack)(nil),                   // 5: kuepreorder.aggregation.v1.Pack
-	(*ShoppingLine)(nil),           // 6: kuepreorder.aggregation.v1.ShoppingLine
-	(*ListBatchesRequest)(nil),     // 7: kuepreorder.aggregation.v1.ListBatchesRequest
-	(*ListBatchesResponse)(nil),    // 8: kuepreorder.aggregation.v1.ListBatchesResponse
-	(*GetBatchRequest)(nil),        // 9: kuepreorder.aggregation.v1.GetBatchRequest
-	(*BatchDetail)(nil),            // 10: kuepreorder.aggregation.v1.BatchDetail
-	(*GetBatchResponse)(nil),       // 11: kuepreorder.aggregation.v1.GetBatchResponse
-	(*RecomputeBatchRequest)(nil),  // 12: kuepreorder.aggregation.v1.RecomputeBatchRequest
-	(*RecomputeBatchResponse)(nil), // 13: kuepreorder.aggregation.v1.RecomputeBatchResponse
-	(*CompleteBatchRequest)(nil),   // 14: kuepreorder.aggregation.v1.CompleteBatchRequest
-	(*IngredientUse)(nil),          // 15: kuepreorder.aggregation.v1.IngredientUse
-	(*CompleteBatchResponse)(nil),  // 16: kuepreorder.aggregation.v1.CompleteBatchResponse
-	(*timestamppb.Timestamp)(nil),  // 17: google.protobuf.Timestamp
-	(v1.BaseUnit)(0),               // 18: kuepreorder.catalog.v1.BaseUnit
+	(*VariantTotal)(nil),           // 4: kuepreorder.aggregation.v1.VariantTotal
+	(*ComponentTotal)(nil),         // 5: kuepreorder.aggregation.v1.ComponentTotal
+	(*Pack)(nil),                   // 6: kuepreorder.aggregation.v1.Pack
+	(*ShoppingLine)(nil),           // 7: kuepreorder.aggregation.v1.ShoppingLine
+	(*ListBatchesRequest)(nil),     // 8: kuepreorder.aggregation.v1.ListBatchesRequest
+	(*ListBatchesResponse)(nil),    // 9: kuepreorder.aggregation.v1.ListBatchesResponse
+	(*GetBatchRequest)(nil),        // 10: kuepreorder.aggregation.v1.GetBatchRequest
+	(*BatchDetail)(nil),            // 11: kuepreorder.aggregation.v1.BatchDetail
+	(*GetBatchResponse)(nil),       // 12: kuepreorder.aggregation.v1.GetBatchResponse
+	(*RecomputeBatchRequest)(nil),  // 13: kuepreorder.aggregation.v1.RecomputeBatchRequest
+	(*RecomputeBatchResponse)(nil), // 14: kuepreorder.aggregation.v1.RecomputeBatchResponse
+	(*CompleteBatchRequest)(nil),   // 15: kuepreorder.aggregation.v1.CompleteBatchRequest
+	(*IngredientUse)(nil),          // 16: kuepreorder.aggregation.v1.IngredientUse
+	(*CompleteBatchResponse)(nil),  // 17: kuepreorder.aggregation.v1.CompleteBatchResponse
+	(*timestamppb.Timestamp)(nil),  // 18: google.protobuf.Timestamp
+	(v1.BaseUnit)(0),               // 19: kuepreorder.catalog.v1.BaseUnit
 }
 var file_kuepreorder_aggregation_v1_batches_proto_depIdxs = []int32{
 	0,  // 0: kuepreorder.aggregation.v1.Batch.status:type_name -> kuepreorder.aggregation.v1.BatchStatus
-	17, // 1: kuepreorder.aggregation.v1.Batch.computed_at:type_name -> google.protobuf.Timestamp
+	18, // 1: kuepreorder.aggregation.v1.Batch.computed_at:type_name -> google.protobuf.Timestamp
 	2,  // 2: kuepreorder.aggregation.v1.BatchSummary.batch:type_name -> kuepreorder.aggregation.v1.Batch
-	18, // 3: kuepreorder.aggregation.v1.ShoppingLine.base_unit:type_name -> kuepreorder.catalog.v1.BaseUnit
-	5,  // 4: kuepreorder.aggregation.v1.ShoppingLine.pack:type_name -> kuepreorder.aggregation.v1.Pack
+	19, // 3: kuepreorder.aggregation.v1.ShoppingLine.base_unit:type_name -> kuepreorder.catalog.v1.BaseUnit
+	6,  // 4: kuepreorder.aggregation.v1.ShoppingLine.pack:type_name -> kuepreorder.aggregation.v1.Pack
 	1,  // 5: kuepreorder.aggregation.v1.ShoppingLine.status:type_name -> kuepreorder.aggregation.v1.LineStatus
 	3,  // 6: kuepreorder.aggregation.v1.ListBatchesResponse.batches:type_name -> kuepreorder.aggregation.v1.BatchSummary
 	2,  // 7: kuepreorder.aggregation.v1.BatchDetail.batch:type_name -> kuepreorder.aggregation.v1.Batch
-	4,  // 8: kuepreorder.aggregation.v1.BatchDetail.components:type_name -> kuepreorder.aggregation.v1.ComponentTotal
-	6,  // 9: kuepreorder.aggregation.v1.BatchDetail.lines:type_name -> kuepreorder.aggregation.v1.ShoppingLine
-	10, // 10: kuepreorder.aggregation.v1.GetBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
-	10, // 11: kuepreorder.aggregation.v1.RecomputeBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
-	10, // 12: kuepreorder.aggregation.v1.CompleteBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
-	15, // 13: kuepreorder.aggregation.v1.CompleteBatchResponse.uses:type_name -> kuepreorder.aggregation.v1.IngredientUse
-	7,  // 14: kuepreorder.aggregation.v1.BatchService.ListBatches:input_type -> kuepreorder.aggregation.v1.ListBatchesRequest
-	9,  // 15: kuepreorder.aggregation.v1.BatchService.GetBatch:input_type -> kuepreorder.aggregation.v1.GetBatchRequest
-	12, // 16: kuepreorder.aggregation.v1.BatchService.RecomputeBatch:input_type -> kuepreorder.aggregation.v1.RecomputeBatchRequest
-	14, // 17: kuepreorder.aggregation.v1.BatchService.CompleteBatch:input_type -> kuepreorder.aggregation.v1.CompleteBatchRequest
-	8,  // 18: kuepreorder.aggregation.v1.BatchService.ListBatches:output_type -> kuepreorder.aggregation.v1.ListBatchesResponse
-	11, // 19: kuepreorder.aggregation.v1.BatchService.GetBatch:output_type -> kuepreorder.aggregation.v1.GetBatchResponse
-	13, // 20: kuepreorder.aggregation.v1.BatchService.RecomputeBatch:output_type -> kuepreorder.aggregation.v1.RecomputeBatchResponse
-	16, // 21: kuepreorder.aggregation.v1.BatchService.CompleteBatch:output_type -> kuepreorder.aggregation.v1.CompleteBatchResponse
-	18, // [18:22] is the sub-list for method output_type
-	14, // [14:18] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	5,  // 8: kuepreorder.aggregation.v1.BatchDetail.components:type_name -> kuepreorder.aggregation.v1.ComponentTotal
+	7,  // 9: kuepreorder.aggregation.v1.BatchDetail.lines:type_name -> kuepreorder.aggregation.v1.ShoppingLine
+	4,  // 10: kuepreorder.aggregation.v1.BatchDetail.variant_totals:type_name -> kuepreorder.aggregation.v1.VariantTotal
+	11, // 11: kuepreorder.aggregation.v1.GetBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
+	11, // 12: kuepreorder.aggregation.v1.RecomputeBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
+	11, // 13: kuepreorder.aggregation.v1.CompleteBatchResponse.batch:type_name -> kuepreorder.aggregation.v1.BatchDetail
+	16, // 14: kuepreorder.aggregation.v1.CompleteBatchResponse.uses:type_name -> kuepreorder.aggregation.v1.IngredientUse
+	8,  // 15: kuepreorder.aggregation.v1.BatchService.ListBatches:input_type -> kuepreorder.aggregation.v1.ListBatchesRequest
+	10, // 16: kuepreorder.aggregation.v1.BatchService.GetBatch:input_type -> kuepreorder.aggregation.v1.GetBatchRequest
+	13, // 17: kuepreorder.aggregation.v1.BatchService.RecomputeBatch:input_type -> kuepreorder.aggregation.v1.RecomputeBatchRequest
+	15, // 18: kuepreorder.aggregation.v1.BatchService.CompleteBatch:input_type -> kuepreorder.aggregation.v1.CompleteBatchRequest
+	9,  // 19: kuepreorder.aggregation.v1.BatchService.ListBatches:output_type -> kuepreorder.aggregation.v1.ListBatchesResponse
+	12, // 20: kuepreorder.aggregation.v1.BatchService.GetBatch:output_type -> kuepreorder.aggregation.v1.GetBatchResponse
+	14, // 21: kuepreorder.aggregation.v1.BatchService.RecomputeBatch:output_type -> kuepreorder.aggregation.v1.RecomputeBatchResponse
+	17, // 22: kuepreorder.aggregation.v1.BatchService.CompleteBatch:output_type -> kuepreorder.aggregation.v1.CompleteBatchResponse
+	19, // [19:23] is the sub-list for method output_type
+	15, // [15:19] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_aggregation_v1_batches_proto_init() }
@@ -1247,15 +1339,15 @@ func file_kuepreorder_aggregation_v1_batches_proto_init() {
 	if File_kuepreorder_aggregation_v1_batches_proto != nil {
 		return
 	}
-	file_kuepreorder_aggregation_v1_batches_proto_msgTypes[3].OneofWrappers = []any{}
 	file_kuepreorder_aggregation_v1_batches_proto_msgTypes[4].OneofWrappers = []any{}
+	file_kuepreorder_aggregation_v1_batches_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kuepreorder_aggregation_v1_batches_proto_rawDesc), len(file_kuepreorder_aggregation_v1_batches_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

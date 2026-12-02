@@ -26,6 +26,32 @@ type ComponentTotal struct {
 	Units       float64
 }
 
+// VariantTotal is how many of a variant a batch makes, such as 12 chocolate
+// donuts: the input of level 1, kept with its result so the kitchen sees
+// what to make next to the components it adds up to.
+type VariantTotal struct {
+	VariantID uuid.UUID
+	Quantity  int64
+}
+
+// VariantTotals sums the items per variant, leaving out a variant that sums
+// to nothing. The result is sorted by variant id whatever the order of the
+// items.
+func VariantTotals(items []orders.CommittedItem) []VariantTotal {
+	quantity := map[uuid.UUID]int64{}
+	for _, it := range items {
+		quantity[it.VariantID] += it.Quantity
+	}
+	var out []VariantTotal
+	for id, q := range quantity {
+		if q > 0 {
+			out = append(out, VariantTotal{VariantID: id, Quantity: q})
+		}
+	}
+	slices.SortFunc(out, func(a, b VariantTotal) int { return compareIDs(a.VariantID, b.VariantID) })
+	return out
+}
+
 // Need is how much of an ingredient a batch uses, in whole units of its
 // base unit (g, ml, pcs), before stock and packs.
 type Need struct {

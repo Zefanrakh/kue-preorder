@@ -113,6 +113,11 @@ func batchToProto(b aggregation.Batch) *aggregationv1.Batch {
 
 func viewToProto(v aggregation.View) *aggregationv1.BatchDetail {
 	out := &aggregationv1.BatchDetail{Batch: batchToProto(v.Batch), CostIdr: v.CostIDR, Unpriced: v.Unpriced}
+	for _, vt := range v.Variants {
+		out.VariantTotals = append(out.VariantTotals, &aggregationv1.VariantTotal{
+			VariantId: vt.VariantID.String(), ProductName: vt.ProductName, VariantName: vt.Name, Quantity: vt.Quantity,
+		})
+	}
 	for _, c := range v.Components {
 		out.Components = append(out.Components, &aggregationv1.ComponentTotal{
 			ComponentId: c.ComponentID.String(), Name: c.Name, UnitLabel: c.UnitLabel, Units: c.Units,

@@ -48,7 +48,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 | `internal/catalog/connect/` | `Handler`, `StorefrontHandler`, `convert.go` (proto ↔ domain), `errors.go` (`params` → `params_json` di `FieldErrors`) |
 
 **Dipakai oleh:**
-- `aggregation`: `Reader` (`ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`), `BrokenRecipeError`, `BaseUnit`.
+- `aggregation`: `Reader` (`ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`, `Variants` untuk nama di jumlah per varian), `BrokenRecipeError`, `BaseUnit`.
 - `orders` (checkout, DP): `Reader.Variants`, `Reader.IngredientCosts` (§14).
 - `inventory`: `Reader.Labels`, `Ingredient`, `LeftoverPolicy`, `BaseUnit`.
 - `procurement`: `Reader.Labels`, `DefaultPack`, `Supplier`.

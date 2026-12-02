@@ -46,7 +46,9 @@ func (p *Purchasing) LockShoppingList(ctx context.Context, tenant uuid.UUID, dat
 // Record applies procurement's changes to the batch of date and computes it
 // again, so what to buy follows at once: an order lowers it, a delivery
 // short of the order raises it again. The later batches follow the stock
-// change inventory publishes.
+// change inventory publishes. On a done batch only the line's ordered,
+// received, and status change: a done batch is not computed again, and is
+// not shopped for any more.
 func (p *Purchasing) Record(ctx context.Context, tenant uuid.UUID, date clock.Date, changes []Procured) error {
 	b, err := p.engine.repo.LockBatch(ctx, tenant, date)
 	if err != nil {

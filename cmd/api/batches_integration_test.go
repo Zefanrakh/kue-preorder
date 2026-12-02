@@ -80,6 +80,10 @@ func TestBatches_ShoppingList(t *testing.T) {
 	if cs := b.GetComponents(); len(cs) != 1 || cs[0].GetName() != "Adonan donut" || cs[0].GetUnits() != 20 || cs[0].GetUnitLabel() != "porsi" {
 		t.Errorf("components = %v, want 20 portions of dough", cs)
 	}
+	if vs := b.GetVariantTotals(); len(vs) != 1 || vs[0].GetVariantId() != w.donut.ID.String() || vs[0].GetProductName() != "Donut" ||
+		vs[0].GetVariantName() != "Coklat" || vs[0].GetQuantity() != 20 {
+		t.Errorf("variant totals = %v, want 20 Donut Coklat", vs)
+	}
 	if ls := b.GetLines(); len(ls) != 1 || ls[0].GetIngredientName() != "Tepung" || ls[0].GetBaseUnit() != catalogv1.BaseUnit_BASE_UNIT_GRAM ||
 		ls[0].GetNeeded() != 1000 || ls[0].GetToBuy() != 1000 || ls[0].GetPacks() != 1 || ls[0].GetPack().GetSupplierName() != "Toko Sinar" ||
 		ls[0].GetCostIdr() != 14000 || ls[0].GetStatus() != aggregationv1.LineStatus_LINE_STATUS_NEEDED {
@@ -121,8 +125,16 @@ func TestBatches_BrokenRecipe(t *testing.T) {
 	kitchen := w.batches(t, "kitchen")
 	_, err = kitchen.RecomputeBatch(ctx, connect.NewRequest(&aggregationv1.RecomputeBatchRequest{Date: "2026-10-08"}))
 	noErr(t, err)
+	// Another 20 donuts, placed while the recipe still prices (checkout
+	// needs it for the DP) and confirmed once it is broken.
+	second, _ := w.placed(t, 8)
 	// Break the stored line behind the engine's back, as a bad migration might.
 	_, err = w.d.Pool().Exec(ctx, `update component_ingredients set params = '{"a": -1, "b": 50}' where component_id = $1 and ingredient_id = $2`, dough, flour)
+	noErr(t, err)
+	// Read live from the orders, the totals would now say 40.
+	_, err = owner.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{
+		Code: second.GetCode(), AmountIdr: 80000, Reference: "BCA 2", Note: "DP",
+	}))
 	noErr(t, err)
 
 	_, err = kitchen.RecomputeBatch(ctx, connect.NewRequest(&aggregationv1.RecomputeBatchRequest{Date: "2026-10-08"}))
@@ -138,5 +150,8 @@ func TestBatches_BrokenRecipe(t *testing.T) {
 	}
 	if ls := b.GetLines(); len(ls) != 1 || ls[0].GetNeeded() != 1000 {
 		t.Errorf("lines = %v, want the last good list kept", ls)
+	}
+	if vs := b.GetVariantTotals(); len(vs) != 1 || vs[0].GetQuantity() != 20 {
+		t.Errorf("variant totals = %v, want the last good 20 donuts kept, not the 40 now confirmed", vs)
 	}
 }
