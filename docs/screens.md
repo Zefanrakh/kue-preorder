@@ -372,6 +372,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
 - **Aksi** (owner):
   - **Undang staf**: isi email dan peran, lalu tampil tautan untuk disalin atau dibagikan ke WhatsApp. Tautan hanya tampil sekali; kalau hilang, undang lagi.
   - Batalkan undangan, ubah peran, cabut akses.
+  - Konfirmasi cabut akses atau turunkan owner menyebut bahwa undangan terbuka yang ia kirim ikut batal, termasuk undangan untuk orang lain, misalnya "2 undangan darinya ikut dibatalkan". Undangan itu harus dikirim ulang oleh owner yang tersisa.
   - Owner terakhir tidak bisa dicabut atau diturunkan: "Toko harus punya minimal satu owner. Jadikan staf lain owner dulu." (`last_owner`).
 - **RPC**: `StaffService`: `ListStaff`, `InviteStaff`, `RevokeStaffInvite`, `SetStaffRole`, `RemoveStaff` (§8).
 
