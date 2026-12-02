@@ -149,8 +149,12 @@ func TestSaveAndRead(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].LinesToBuy != 2 || list[0].CostIDR != 28000 {
 		t.Errorf("ListBatches() = %+v, %v; want 2 lines to buy costing 28,000", list, err)
 	}
-	if _, err := repo.GetBatch(ctx, dbtest.CreateTenant(t, d, "Toko Lain"), day(7)); !errors.Is(err, apperr.ErrNotFound) {
+	other := dbtest.CreateTenant(t, d, "Toko Lain")
+	if _, err := repo.GetBatch(ctx, other, day(7)); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("another tenant's GetBatch() error = %v, want ErrNotFound", err)
+	}
+	if vs, err := repo.Variants(ctx, other, b.ID); err != nil || len(vs) != 0 {
+		t.Errorf("another tenant's Variants() = %+v, %v; want none", vs, err)
 	}
 }
 

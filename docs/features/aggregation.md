@@ -35,7 +35,7 @@ Tabel di §9.7 (migrasi `00011_aggregation.sql`, `00015_batch_variant_totals.sql
 ## Akses
 
 - `kuepreorder.aggregation.v1.BatchService`: owner dan kitchen (§8) untuk `ListBatches`, `GetBatch`, `RecomputeBatch`, `CompleteBatch`; selain itu `PermissionDenied`.
-- Job River `recompute-batch` dan `lock-batches` (worker), tanpa peran.
+- Job River di worker, tanpa peran: `recompute-batch`, `recompute-upcoming-batches`, `lock-batches`, `mark-batch-in-production`.
 
 ## Peta kode
 
@@ -63,7 +63,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 - `compute_test.go`: contoh §11 (rumus pada total unit), pembulatan per komponen, urutan input tidak mengubah hasil (rapid), `VariantTotals`.
 - `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, batch `done` tidak berubah, alokasi stok per tanggal, `View` (urutan, nama, dibaca dalam satu transaksi).
 - `production_test.go`: lock per cutoff, `in_production`, "Produksi selesai".
-- `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant, `GetBatch` menahan hitungan sampai transaksinya selesai.
+- `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant (`GetBatch`, `Variants`), `GetBatch` menahan hitungan sampai transaksinya selesai.
 - `cmd/api/batches_integration_test.go`: API ujung ke ujung dari order sungguhan.
 
 ## Celah
