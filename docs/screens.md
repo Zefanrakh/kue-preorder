@@ -136,7 +136,7 @@ Peran: `owner` dan `kitchen`. Dipasang di HP sebagai PWA. Takaran gaya: sedikit 
 - **Tujuan**: tahu apa yang harus dibuat, menandai pesanan, dan menutup hari.
 - **Tampil**:
   - **Total adonan** dari batch: "Adonan donut · 3 porsi" (`components`).
-  - **Jumlah per varian**, misalnya "12 donut coklat, 8 donut keju" → **CELAH 1**. Sampai celah ini ditutup, bagian ini tidak ditampilkan.
+  - **Jumlah per varian**, misalnya "12 donut coklat, 8 donut keju" (`variant_totals`, urut nama produk lalu varian). Angkanya dari hitungan yang sama dengan total adonan, jadi selalu cocok.
   - **Daftar pesanan** menurut jam ambil: kode, nama pelanggan, isi singkat ("Donut coklat +2 lainnya"), jam ambil, status, dan status bayar.
   - Ketuk pesanan → detail (`GetOrder`):
     - isi lengkap dengan jumlahnya
@@ -377,7 +377,7 @@ Setiap celah di bawah dipastikan dengan membaca `api/proto` (Oktober 2026). Penu
 
 | No | Celah | Dipakai di | Usulan penutup |
 |---|---|---|---|
-| 1 | **Jumlah per varian per tanggal produksi.** `BatchDetail` hanya berisi total komponen; `StaffOrderSummary` hanya berisi item pertama dan jumlah item. | A6 | Tambah `variant_totals` (nama produk, nama varian, jumlah) ke `BatchDetail`, dihitung dari order yang masuk batch |
+| 1 | ~~**Jumlah per varian per tanggal produksi.**~~ **Selesai (M5.3, #57).** `BatchDetail` hanya berisi total komponen; `StaffOrderSummary` hanya berisi item pertama dan jumlah item. | A6 | `variant_totals` (nama produk, nama varian, jumlah) di `BatchDetail`, disimpan oleh hitungan batch bersama total komponen |
 | 2 | **Jadwal publik.** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `StorefrontService.GetShopSchedule`: jam ambil, tanggal libur beserta labelnya, dan hari yang sudah penuh, dalam rentang tanggal |
 | 3 | **Profil toko publik**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7) dan `StorefrontService.GetShopProfile` |
 | 4 | **Staf**: cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Usul: staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp). `IdentityService`: `ListStaff`, `InviteStaff`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |

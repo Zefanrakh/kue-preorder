@@ -22,6 +22,8 @@ var (
 	chocolate, cheese         = uuid.MustParse("10000000-0000-0000-0000-000000000001"), uuid.MustParse("10000000-0000-0000-0000-000000000002")
 	dough, chocTop, cheeseTop = uuid.MustParse("20000000-0000-0000-0000-000000000001"), uuid.MustParse("20000000-0000-0000-0000-000000000002"), uuid.MustParse("20000000-0000-0000-0000-000000000003")
 	flour, egg, cocoa, grated = uuid.MustParse("30000000-0000-0000-0000-000000000001"), uuid.MustParse("30000000-0000-0000-0000-000000000002"), uuid.MustParse("30000000-0000-0000-0000-000000000003"), uuid.MustParse("30000000-0000-0000-0000-000000000004")
+	// plain has no components yet: it is made, but its recipe needs nothing.
+	plain = uuid.MustParse("10000000-0000-0000-0000-000000000003")
 )
 
 func power(a, b float64) recipe.Model {
@@ -68,6 +70,24 @@ func needOf(needs []aggregation.Need, id uuid.UUID) int64 {
 		}
 	}
 	return 0
+}
+
+// Items sum per variant, whatever their order, by variant id; a variant
+// that sums to nothing is left out.
+func TestVariantTotals(t *testing.T) {
+	items := []orders.CommittedItem{
+		{VariantID: cheese, Quantity: 5}, {VariantID: chocolate, Quantity: 4}, {VariantID: cheese, Quantity: 3}, {VariantID: plain, Quantity: 0},
+	}
+	want := []aggregation.VariantTotal{{VariantID: chocolate, Quantity: 4}, {VariantID: cheese, Quantity: 8}}
+	rapid.Check(t, func(rt *rapid.T) {
+		its := rapid.Permutation(items).Draw(rt, "items")
+		if got := aggregation.VariantTotals(its); !reflect.DeepEqual(got, want) {
+			rt.Fatalf("VariantTotals(%+v) = %+v, want %+v", its, got, want)
+		}
+	})
+	if got := aggregation.VariantTotals(nil); got != nil {
+		t.Errorf("VariantTotals(nil) = %+v, want nil", got)
+	}
 }
 
 // §11's example: 6 chocolate and 6 cheese donuts make 12 portions of dough,

@@ -41,6 +41,19 @@ insert into production_batches (tenant_id, batch_date, error, created_at, update
 values (sqlc.arg(tenant_id), sqlc.arg(batch_date), sqlc.arg(error), sqlc.arg(now), sqlc.arg(now))
 on conflict (tenant_id, batch_date) do update set error = excluded.error, updated_at = excluded.updated_at;
 
+-- name: DeleteVariantTotals :exec
+delete from batch_variant_totals
+where tenant_id = sqlc.arg(tenant_id) and batch_id = sqlc.arg(batch_id);
+
+-- name: InsertVariantTotal :exec
+insert into batch_variant_totals (tenant_id, batch_id, variant_id, quantity)
+values (sqlc.arg(tenant_id), sqlc.arg(batch_id), sqlc.arg(variant_id), sqlc.arg(quantity));
+
+-- name: BatchVariantTotals :many
+select * from batch_variant_totals
+where tenant_id = sqlc.arg(tenant_id) and batch_id = sqlc.arg(batch_id)
+order by variant_id;
+
 -- name: DeleteComponentTotals :exec
 delete from batch_component_totals
 where tenant_id = sqlc.arg(tenant_id) and batch_id = sqlc.arg(batch_id);

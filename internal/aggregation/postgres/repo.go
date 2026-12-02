@@ -124,6 +124,19 @@ func (r *Repository) Components(ctx context.Context, tenantID, batchID uuid.UUID
 	return out, nil
 }
 
+// Variants implements aggregation.Repository.
+func (r *Repository) Variants(ctx context.Context, tenantID, batchID uuid.UUID) ([]aggregation.VariantTotal, error) {
+	rows, err := r.q(ctx).BatchVariantTotals(ctx, BatchVariantTotalsParams{TenantID: tenantID, BatchID: batchID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]aggregation.VariantTotal, len(rows))
+	for i, row := range rows {
+		out[i] = aggregation.VariantTotal{VariantID: row.VariantID, Quantity: row.Quantity}
+	}
+	return out, nil
+}
+
 // Lines implements aggregation.Repository.
 func (r *Repository) Lines(ctx context.Context, tenantID, batchID uuid.UUID) ([]aggregation.Line, error) {
 	rows, err := r.q(ctx).BatchRequirements(ctx, BatchRequirementsParams{TenantID: tenantID, BatchID: batchID})
@@ -151,20 +164,30 @@ func (r *Repository) Lines(ctx context.Context, tenantID, batchID uuid.UUID) ([]
 }
 
 // SaveResult implements aggregation.Repository.
-func (r *Repository) SaveResult(ctx context.Context, tenantID, batchID uuid.UUID, components []aggregation.ComponentTotal, lines []aggregation.Line, at time.Time) error {
+func (r *Repository) SaveResult(ctx context.Context, tenantID, batchID uuid.UUID, res aggregation.Result, at time.Time) error {
 	q := r.q(ctx)
+	if err := q.DeleteVariantTotals(ctx, DeleteVariantTotalsParams{TenantID: tenantID, BatchID: batchID}); err != nil {
+		return err
+	}
+	for _, v := range res.Variants {
+		if err := q.InsertVariantTotal(ctx, InsertVariantTotalParams{
+			TenantID: tenantID, BatchID: batchID, VariantID: v.VariantID, Quantity: v.Quantity,
+		}); err != nil {
+			return err
+		}
+	}
 	if err := q.DeleteComponentTotals(ctx, DeleteComponentTotalsParams{TenantID: tenantID, BatchID: batchID}); err != nil {
 		return err
 	}
-	for _, c := range components {
+	for _, c := range res.Components {
 		if err := q.InsertComponentTotal(ctx, InsertComponentTotalParams{
 			TenantID: tenantID, BatchID: batchID, ComponentID: c.ComponentID, Units: c.Units,
 		}); err != nil {
 			return err
 		}
 	}
-	keep := make([]uuid.UUID, len(lines))
-	for i, l := range lines {
+	keep := make([]uuid.UUID, len(res.Lines))
+	for i, l := range res.Lines {
 		keep[i] = l.IngredientID
 		p := UpsertRequirementParams{
 			TenantID: tenantID, BatchID: batchID, IngredientID: l.IngredientID, QtyNeeded: l.Needed,

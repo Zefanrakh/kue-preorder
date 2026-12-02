@@ -67,6 +67,17 @@ message BatchSummary {
   int64 cost_idr = 3;
 }
 
+// VariantTotal is how many of a variant the batch makes, such as 12
+// chocolate donuts: the orders counted for production (confirmed onwards,
+// with the DP or more paid), summed per variant.
+message VariantTotal {
+  string variant_id = 1;
+  // The catalog's names now, such as "Donut" and "Coklat".
+  string product_name = 2;
+  string variant_name = 3;
+  int64 quantity = 4;
+}
+
 // ComponentTotal is how many units of a component the batch makes, such as
 // 12 portions of donut dough.
 message ComponentTotal {
@@ -146,6 +157,10 @@ message BatchDetail {
   int64 cost_idr = 4;
   // Lines to buy whose cost is unknown.
   int32 unpriced = 5;
+  // By product name, then variant name. Saved by the same computation as
+  // components, so the two always agree: both stay the last good result
+  // while error is set.
+  repeated VariantTotal variant_totals = 6;
 }
 
 message GetBatchResponse {

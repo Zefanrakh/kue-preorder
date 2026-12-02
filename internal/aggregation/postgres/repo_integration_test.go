@@ -25,16 +25,28 @@ var now = time.Date(2026, 10, 5, 3, 0, 0, 0, time.UTC)
 
 func day(d int) clock.Date { return clock.Date{Year: 2026, Month: time.October, Day: d} }
 
-// kitchen is a component, two ingredients, and a supplier, written straight
-// to the tables: the catalog is another module.
+// kitchen is two variants of a product, a component, two ingredients, and a
+// supplier, written straight to the tables: the catalog is another module.
 type kitchen struct {
-	dough, flour, egg, supplier uuid.UUID
+	chocolate, cheese, dough, flour, egg, supplier uuid.UUID
 }
 
 func seed(t *testing.T, d *db.DB, tenant uuid.UUID) kitchen {
 	t.Helper()
 	ctx := t.Context()
 	var k kitchen
+	var product uuid.UUID
+	if err := d.Pool().QueryRow(ctx, "insert into products (tenant_id, name, slug) values ($1, 'Donut', 'donut') returning id", tenant).Scan(&product); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	variant := `insert into product_variants (tenant_id, product_id, sku, name, price_idr, production_minutes, min_notice_hours)
+	            values ($1, $2, $3, $4, 8000, 90, 24) returning id`
+	if err := d.Pool().QueryRow(ctx, variant, tenant, product, "DONUT-COKLAT", "Coklat").Scan(&k.chocolate); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if err := d.Pool().QueryRow(ctx, variant, tenant, product, "DONUT-KEJU", "Keju").Scan(&k.cheese); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
 	for _, q := range []struct {
 		sql string
 		id  *uuid.UUID
@@ -57,6 +69,11 @@ func price(p int64) *int64 { return &p }
 // with the batch locked.
 func compute(t *testing.T, d *db.DB, repo *postgres.Repository, tenant uuid.UUID, date clock.Date, components []aggregation.ComponentTotal, lines []aggregation.Line) aggregation.Batch {
 	t.Helper()
+	return computeResult(t, d, repo, tenant, date, aggregation.Result{Components: components, Lines: lines})
+}
+
+func computeResult(t *testing.T, d *db.DB, repo *postgres.Repository, tenant uuid.UUID, date clock.Date, res aggregation.Result) aggregation.Batch {
+	t.Helper()
 	var b aggregation.Batch
 	err := d.Tx(t.Context(), func(ctx context.Context) error {
 		if err := repo.EnsureBatch(ctx, tenant, date, now); err != nil {
@@ -66,7 +83,7 @@ func compute(t *testing.T, d *db.DB, repo *postgres.Repository, tenant uuid.UUID
 		if b, err = repo.LockBatch(ctx, tenant, date); err != nil {
 			return err
 		}
-		return repo.SaveResult(ctx, tenant, b.ID, components, lines, now)
+		return repo.SaveResult(ctx, tenant, b.ID, res, now)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -82,12 +99,14 @@ func TestSaveAndRead(t *testing.T) {
 	k := seed(t, d, tenant)
 	pack := &catalog.DefaultPack{IngredientID: k.flour, SupplierID: k.supplier, Size: 1000, Unit: "kg", PriceIDR: price(14000)}
 
-	b := compute(t, d, repo, tenant, day(7),
-		[]aggregation.ComponentTotal{{ComponentID: k.dough, Units: 12.5}},
-		[]aggregation.Line{
+	b := computeResult(t, d, repo, tenant, day(7), aggregation.Result{
+		Variants:   []aggregation.VariantTotal{{VariantID: k.chocolate, Quantity: 7}, {VariantID: k.cheese, Quantity: 5}},
+		Components: []aggregation.ComponentTotal{{ComponentID: k.dough, Units: 12.5}},
+		Lines: []aggregation.Line{
 			{IngredientID: k.flour, Needed: 2500, UsableStock: 700, ToBuy: 1800, Pack: pack, Packs: 2, Status: aggregation.LineNeeded},
 			{IngredientID: k.egg, Needed: 8, ToBuy: 8, Status: aggregation.LineNeeded},
-		})
+		},
+	})
 
 	got, err := repo.GetBatch(ctx, tenant, day(7))
 	if err != nil || got.ID != b.ID || got.Status != aggregation.BatchOpen || got.ComputedAt == nil || !got.ComputedAt.Equal(now) || got.Error != "" {
@@ -95,6 +114,18 @@ func TestSaveAndRead(t *testing.T) {
 	}
 	if cs, err := repo.Components(ctx, tenant, b.ID); err != nil || len(cs) != 1 || cs[0].Units != 12.5 {
 		t.Errorf("Components() = %+v, %v", cs, err)
+	}
+	vs, err := repo.Variants(ctx, tenant, b.ID)
+	if err != nil || len(vs) != 2 {
+		t.Fatalf("Variants() = %+v, %v; want 2", vs, err)
+	}
+	for _, v := range vs {
+		if want := map[uuid.UUID]int64{k.chocolate: 7, k.cheese: 5}[v.VariantID]; v.Quantity != want {
+			t.Errorf("variant %s = %d, want %d", v.VariantID, v.Quantity, want)
+		}
+	}
+	if !lessID(vs[0].VariantID, vs[1].VariantID) {
+		t.Errorf("Variants() = %+v, want them by id", vs)
 	}
 	lines, err := repo.Lines(ctx, tenant, b.ID)
 	if err != nil || len(lines) != 2 {
@@ -131,9 +162,11 @@ func TestSaveResult_KeepsWhatProcurementSet(t *testing.T) {
 	ctx := t.Context()
 	tenant := dbtest.DefaultTenantID
 	k := seed(t, d, tenant)
-	b := compute(t, d, repo, tenant, day(7),
-		[]aggregation.ComponentTotal{{ComponentID: k.dough, Units: 12}},
-		[]aggregation.Line{{IngredientID: k.flour, Needed: 2000, ToBuy: 2000}, {IngredientID: k.egg, Needed: 8, ToBuy: 8}})
+	b := computeResult(t, d, repo, tenant, day(7), aggregation.Result{
+		Variants:   []aggregation.VariantTotal{{VariantID: k.chocolate, Quantity: 12}},
+		Components: []aggregation.ComponentTotal{{ComponentID: k.dough, Units: 12}},
+		Lines:      []aggregation.Line{{IngredientID: k.flour, Needed: 2000, ToBuy: 2000}, {IngredientID: k.egg, Needed: 8, ToBuy: 8}},
+	})
 	if _, err := d.Pool().Exec(ctx, "update batch_requirements set status = 'ordered', qty_ordered = 2000 where ingredient_id = $1", k.flour); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +186,12 @@ func TestSaveResult_KeepsWhatProcurementSet(t *testing.T) {
 	if cs, _ := repo.Components(ctx, tenant, b.ID); len(cs) != 0 {
 		t.Errorf("components = %+v, want them replaced by none", cs)
 	}
+	if vs, err := repo.Variants(ctx, tenant, b.ID); err != nil || len(vs) != 0 {
+		t.Errorf("Variants() = %+v, %v; want them replaced by none", vs, err)
+	}
 }
+
+func lessID(a, b uuid.UUID) bool { return string(a[:]) < string(b[:]) }
 
 func TestMarkFailed(t *testing.T) {
 	d := dbtest.New(t)

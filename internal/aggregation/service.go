@@ -29,6 +29,8 @@ const maxListRange = 92
 // names.
 type View struct {
 	Batch
+	// Variants come by product name, then variant name.
+	Variants   []VariantView
 	Components []ComponentView
 	// Lines come by supplier, then ingredient name; lines without a
 	// supplier come last.
@@ -37,6 +39,14 @@ type View struct {
 	// lines to buy whose cost is unknown.
 	CostIDR  int64
 	Unpriced int32
+}
+
+// VariantView is a variant total with its names, such as "Donut" and
+// "Coklat".
+type VariantView struct {
+	VariantTotal
+	ProductName string
+	Name        string
 }
 
 // ComponentView is a component total with its name.
@@ -141,6 +151,10 @@ func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (
 	if err != nil {
 		return View{}, err
 	}
+	variants, err := s.variants(ctx, tenant, b.ID)
+	if err != nil {
+		return View{}, err
+	}
 	components, err := s.repo.Components(ctx, tenant, b.ID)
 	if err != nil {
 		return View{}, err
@@ -153,7 +167,7 @@ func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Batch: b}
+	v := View{Batch: b, Variants: variants}
 	for _, c := range components {
 		comp := labels.Components[c.ComponentID]
 		v.Components = append(v.Components, ComponentView{ComponentTotal: c, Name: comp.Name, UnitLabel: comp.UnitLabel})
@@ -180,6 +194,35 @@ func (s *Service) view(ctx context.Context, tenant uuid.UUID, date clock.Date) (
 		)
 	})
 	return v, nil
+}
+
+// variants returns the batch's variant totals with the names the catalog
+// gives them now, by product name then variant name.
+func (s *Service) variants(ctx context.Context, tenant, batchID uuid.UUID) ([]VariantView, error) {
+	totals, err := s.repo.Variants(ctx, tenant, batchID)
+	if err != nil || len(totals) == 0 {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(totals))
+	for i, t := range totals {
+		ids[i] = t.VariantID
+	}
+	summaries, err := s.catalog.Variants(ctx, tenant, ids)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[uuid.UUID]catalog.VariantSummary, len(summaries))
+	for _, vs := range summaries {
+		names[vs.ID] = vs
+	}
+	out := make([]VariantView, len(totals))
+	for i, t := range totals {
+		out[i] = VariantView{VariantTotal: t, ProductName: names[t.VariantID].ProductName, Name: names[t.VariantID].Name}
+	}
+	slices.SortFunc(out, func(a, b VariantView) int {
+		return cmp.Or(cmp.Compare(a.ProductName, b.ProductName), cmp.Compare(a.Name, b.Name), compareIDs(a.VariantID, b.VariantID))
+	})
+	return out, nil
 }
 
 func noSupplier(l LineView) int {

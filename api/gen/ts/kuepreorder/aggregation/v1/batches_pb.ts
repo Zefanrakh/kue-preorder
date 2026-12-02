@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kuepreorder/aggregation/v1/batches.proto.
  */
 export const file_kuepreorder_aggregation_v1_batches: GenFile = /*@__PURE__*/
-  fileDesc("CihrdWVwcmVvcmRlci9hZ2dyZWdhdGlvbi92MS9iYXRjaGVzLnByb3RvEhprdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MSKOAQoFQmF0Y2gSDAoEZGF0ZRgBIAEoCRI3CgZzdGF0dXMYAiABKA4yJy5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5CYXRjaFN0YXR1cxIvCgtjb21wdXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYBCABKAkiaAoMQmF0Y2hTdW1tYXJ5EjAKBWJhdGNoGAEgASgLMiEua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQmF0Y2gSFAoMbGluZXNfdG9fYnV5GAIgASgFEhAKCGNvc3RfaWRyGAMgASgDIlcKDkNvbXBvbmVudFRvdGFsEhQKDGNvbXBvbmVudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnVuaXRfbGFiZWwYAyABKAkSDQoFdW5pdHMYBCABKAEidAoEUGFjaxITCgtzdXBwbGllcl9pZBgBIAEoCRIVCg1zdXBwbGllcl9uYW1lGAIgASgJEgwKBHNpemUYAyABKAESDAoEdW5pdBgEIAEoCRIWCglwcmljZV9pZHIYBSABKANIAIgBAUIMCgpfcHJpY2VfaWRyIucCCgxTaG9wcGluZ0xpbmUSFQoNaW5ncmVkaWVudF9pZBgBIAEoCRIXCg9pbmdyZWRpZW50X25hbWUYAiABKAkSMwoJYmFzZV91bml0GAMgASgOMiAua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5CYXNlVW5pdBIOCgZuZWVkZWQYBCABKAMSFAoMdXNhYmxlX3N0b2NrGAUgASgDEg8KB29yZGVyZWQYBiABKAMSDgoGdG9fYnV5GAcgASgDEi4KBHBhY2sYCCABKAsyIC5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5QYWNrEg0KBXBhY2tzGAkgASgDEhUKCGNvc3RfaWRyGAogASgDSACIAQESNgoGc3RhdHVzGAsgASgOMiYua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuTGluZVN0YXR1cxIQCghyZWNlaXZlZBgMIAEoA0ILCglfY29zdF9pZHIiOAoSTGlzdEJhdGNoZXNSZXF1ZXN0EhEKCWZyb21fZGF0ZRgBIAEoCRIPCgd0b19kYXRlGAIgASgJIlAKE0xpc3RCYXRjaGVzUmVzcG9uc2USOQoHYmF0Y2hlcxgBIAMoCzIoLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkJhdGNoU3VtbWFyeSIfCg9HZXRCYXRjaFJlcXVlc3QSDAoEZGF0ZRgBIAEoCSLcAQoLQmF0Y2hEZXRhaWwSMAoFYmF0Y2gYASABKAsyIS5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5CYXRjaBI+Cgpjb21wb25lbnRzGAIgAygLMioua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQ29tcG9uZW50VG90YWwSNwoFbGluZXMYAyADKAsyKC5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5TaG9wcGluZ0xpbmUSEAoIY29zdF9pZHIYBCABKAMSEAoIdW5wcmljZWQYBSABKAUiSgoQR2V0QmF0Y2hSZXNwb25zZRI2CgViYXRjaBgBIAEoCzInLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkJhdGNoRGV0YWlsIiUKFVJlY29tcHV0ZUJhdGNoUmVxdWVzdBIMCgRkYXRlGAEgASgJIlAKFlJlY29tcHV0ZUJhdGNoUmVzcG9uc2USNgoFYmF0Y2gYASABKAsyJy5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5CYXRjaERldGFpbCIkChRDb21wbGV0ZUJhdGNoUmVxdWVzdBIMCgRkYXRlGAEgASgJImIKDUluZ3JlZGllbnRVc2USFQoNaW5ncmVkaWVudF9pZBgBIAEoCRIXCg9pbmdyZWRpZW50X25hbWUYAiABKAkSEAoIY29uc3VtZWQYAyABKAMSDwoHbWlzc2luZxgEIAEoAyKIAQoVQ29tcGxldGVCYXRjaFJlc3BvbnNlEjYKBWJhdGNoGAEgASgLMicua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQmF0Y2hEZXRhaWwSNwoEdXNlcxgCIAMoCzIpLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkluZ3JlZGllbnRVc2UqkgEKC0JhdGNoU3RhdHVzEhwKGEJBVENIX1NUQVRVU19VTlNQRUNJRklFRBAAEhUKEUJBVENIX1NUQVRVU19PUEVOEAESFwoTQkFUQ0hfU1RBVFVTX0xPQ0tFRBACEh4KGkJBVENIX1NUQVRVU19JTl9QUk9EVUNUSU9OEAMSFQoRQkFUQ0hfU1RBVFVTX0RPTkUQBCp0CgpMaW5lU3RhdHVzEhsKF0xJTkVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFgoSTElORV9TVEFUVVNfTkVFREVEEAESFwoTTElORV9TVEFUVVNfT1JERVJFRBACEhgKFExJTkVfU1RBVFVTX1JFQ0VJVkVEEAMy4wMKDEJhdGNoU2VydmljZRJzCgtMaXN0QmF0Y2hlcxIuLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkxpc3RCYXRjaGVzUmVxdWVzdBovLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkxpc3RCYXRjaGVzUmVzcG9uc2UiA5ACARJqCghHZXRCYXRjaBIrLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkdldEJhdGNoUmVxdWVzdBosLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkdldEJhdGNoUmVzcG9uc2UiA5ACARJ8Cg5SZWNvbXB1dGVCYXRjaBIxLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLlJlY29tcHV0ZUJhdGNoUmVxdWVzdBoyLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLlJlY29tcHV0ZUJhdGNoUmVzcG9uc2UiA5ACAhJ0Cg1Db21wbGV0ZUJhdGNoEjAua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQ29tcGxldGVCYXRjaFJlcXVlc3QaMS5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5Db21wbGV0ZUJhdGNoUmVzcG9uc2VCjwIKHmNvbS5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MUIMQmF0Y2hlc1Byb3RvUAFaVWdpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL2FnZ3JlZ2F0aW9uL3YxO2FnZ3JlZ2F0aW9udjGiAgNLQViqAhpLdWVwcmVvcmRlci5BZ2dyZWdhdGlvbi5WMcoCGkt1ZXByZW9yZGVyXEFnZ3JlZ2F0aW9uXFYx4gImS3VlcHJlb3JkZXJcQWdncmVnYXRpb25cVjFcR1BCTWV0YWRhdGHqAhxLdWVwcmVvcmRlcjo6QWdncmVnYXRpb246OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_kuepreorder_catalog_v1_catalog]);
+  fileDesc("CihrdWVwcmVvcmRlci9hZ2dyZWdhdGlvbi92MS9iYXRjaGVzLnByb3RvEhprdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MSKOAQoFQmF0Y2gSDAoEZGF0ZRgBIAEoCRI3CgZzdGF0dXMYAiABKA4yJy5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5CYXRjaFN0YXR1cxIvCgtjb21wdXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYBCABKAkiaAoMQmF0Y2hTdW1tYXJ5EjAKBWJhdGNoGAEgASgLMiEua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQmF0Y2gSFAoMbGluZXNfdG9fYnV5GAIgASgFEhAKCGNvc3RfaWRyGAMgASgDImAKDFZhcmlhbnRUb3RhbBISCgp2YXJpYW50X2lkGAEgASgJEhQKDHByb2R1Y3RfbmFtZRgCIAEoCRIUCgx2YXJpYW50X25hbWUYAyABKAkSEAoIcXVhbnRpdHkYBCABKAMiVwoOQ29tcG9uZW50VG90YWwSFAoMY29tcG9uZW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKdW5pdF9sYWJlbBgDIAEoCRINCgV1bml0cxgEIAEoASJ0CgRQYWNrEhMKC3N1cHBsaWVyX2lkGAEgASgJEhUKDXN1cHBsaWVyX25hbWUYAiABKAkSDAoEc2l6ZRgDIAEoARIMCgR1bml0GAQgASgJEhYKCXByaWNlX2lkchgFIAEoA0gAiAEBQgwKCl9wcmljZV9pZHIi5wIKDFNob3BwaW5nTGluZRIVCg1pbmdyZWRpZW50X2lkGAEgASgJEhcKD2luZ3JlZGllbnRfbmFtZRgCIAEoCRIzCgliYXNlX3VuaXQYAyABKA4yIC5rdWVwcmVvcmRlci5jYXRhbG9nLnYxLkJhc2VVbml0Eg4KBm5lZWRlZBgEIAEoAxIUCgx1c2FibGVfc3RvY2sYBSABKAMSDwoHb3JkZXJlZBgGIAEoAxIOCgZ0b19idXkYByABKAMSLgoEcGFjaxgIIAEoCzIgLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLlBhY2sSDQoFcGFja3MYCSABKAMSFQoIY29zdF9pZHIYCiABKANIAIgBARI2CgZzdGF0dXMYCyABKA4yJi5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5MaW5lU3RhdHVzEhAKCHJlY2VpdmVkGAwgASgDQgsKCV9jb3N0X2lkciI4ChJMaXN0QmF0Y2hlc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkiUAoTTGlzdEJhdGNoZXNSZXNwb25zZRI5CgdiYXRjaGVzGAEgAygLMigua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQmF0Y2hTdW1tYXJ5Ih8KD0dldEJhdGNoUmVxdWVzdBIMCgRkYXRlGAEgASgJIp4CCgtCYXRjaERldGFpbBIwCgViYXRjaBgBIAEoCzIhLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkJhdGNoEj4KCmNvbXBvbmVudHMYAiADKAsyKi5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5Db21wb25lbnRUb3RhbBI3CgVsaW5lcxgDIAMoCzIoLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLlNob3BwaW5nTGluZRIQCghjb3N0X2lkchgEIAEoAxIQCgh1bnByaWNlZBgFIAEoBRJACg52YXJpYW50X3RvdGFscxgGIAMoCzIoLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLlZhcmlhbnRUb3RhbCJKChBHZXRCYXRjaFJlc3BvbnNlEjYKBWJhdGNoGAEgASgLMicua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuQmF0Y2hEZXRhaWwiJQoVUmVjb21wdXRlQmF0Y2hSZXF1ZXN0EgwKBGRhdGUYASABKAkiUAoWUmVjb21wdXRlQmF0Y2hSZXNwb25zZRI2CgViYXRjaBgBIAEoCzInLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkJhdGNoRGV0YWlsIiQKFENvbXBsZXRlQmF0Y2hSZXF1ZXN0EgwKBGRhdGUYASABKAkiYgoNSW5ncmVkaWVudFVzZRIVCg1pbmdyZWRpZW50X2lkGAEgASgJEhcKD2luZ3JlZGllbnRfbmFtZRgCIAEoCRIQCghjb25zdW1lZBgDIAEoAxIPCgdtaXNzaW5nGAQgASgDIogBChVDb21wbGV0ZUJhdGNoUmVzcG9uc2USNgoFYmF0Y2gYASABKAsyJy5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5CYXRjaERldGFpbBI3CgR1c2VzGAIgAygLMikua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuSW5ncmVkaWVudFVzZSqSAQoLQmF0Y2hTdGF0dXMSHAoYQkFUQ0hfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFQoRQkFUQ0hfU1RBVFVTX09QRU4QARIXChNCQVRDSF9TVEFUVVNfTE9DS0VEEAISHgoaQkFUQ0hfU1RBVFVTX0lOX1BST0RVQ1RJT04QAxIVChFCQVRDSF9TVEFUVVNfRE9ORRAEKnQKCkxpbmVTdGF0dXMSGwoXTElORV9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJMSU5FX1NUQVRVU19ORUVERUQQARIXChNMSU5FX1NUQVRVU19PUkRFUkVEEAISGAoUTElORV9TVEFUVVNfUkVDRUlWRUQQAzLjAwoMQmF0Y2hTZXJ2aWNlEnMKC0xpc3RCYXRjaGVzEi4ua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuTGlzdEJhdGNoZXNSZXF1ZXN0Gi8ua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuTGlzdEJhdGNoZXNSZXNwb25zZSIDkAIBEmoKCEdldEJhdGNoEisua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuR2V0QmF0Y2hSZXF1ZXN0Giwua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuR2V0QmF0Y2hSZXNwb25zZSIDkAIBEnwKDlJlY29tcHV0ZUJhdGNoEjEua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuUmVjb21wdXRlQmF0Y2hSZXF1ZXN0GjIua3VlcHJlb3JkZXIuYWdncmVnYXRpb24udjEuUmVjb21wdXRlQmF0Y2hSZXNwb25zZSIDkAICEnQKDUNvbXBsZXRlQmF0Y2gSMC5rdWVwcmVvcmRlci5hZ2dyZWdhdGlvbi52MS5Db21wbGV0ZUJhdGNoUmVxdWVzdBoxLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxLkNvbXBsZXRlQmF0Y2hSZXNwb25zZUKPAgoeY29tLmt1ZXByZW9yZGVyLmFnZ3JlZ2F0aW9uLnYxQgxCYXRjaGVzUHJvdG9QAVpVZ2l0aHViLmNvbS9aZWZhbnJha2gva3VlLXByZW9yZGVyL2FwaS9nZW4vZ28va3VlcHJlb3JkZXIvYWdncmVnYXRpb24vdjE7YWdncmVnYXRpb252MaICA0tBWKoCGkt1ZXByZW9yZGVyLkFnZ3JlZ2F0aW9uLlYxygIaS3VlcHJlb3JkZXJcQWdncmVnYXRpb25cVjHiAiZLdWVwcmVvcmRlclxBZ2dyZWdhdGlvblxWMVxHUEJNZXRhZGF0YeoCHEt1ZXByZW9yZGVyOjpBZ2dyZWdhdGlvbjo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_kuepreorder_catalog_v1_catalog]);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.Batch
@@ -87,6 +87,44 @@ export const BatchSummarySchema: GenMessage<BatchSummary> = /*@__PURE__*/
   messageDesc(file_kuepreorder_aggregation_v1_batches, 1);
 
 /**
+ * VariantTotal is how many of a variant the batch makes, such as 12
+ * chocolate donuts: the orders counted for production (confirmed onwards,
+ * with the DP or more paid), summed per variant.
+ *
+ * @generated from message kuepreorder.aggregation.v1.VariantTotal
+ */
+export type VariantTotal = Message<"kuepreorder.aggregation.v1.VariantTotal"> & {
+  /**
+   * @generated from field: string variant_id = 1;
+   */
+  variantId: string;
+
+  /**
+   * The catalog's names now, such as "Donut" and "Coklat".
+   *
+   * @generated from field: string product_name = 2;
+   */
+  productName: string;
+
+  /**
+   * @generated from field: string variant_name = 3;
+   */
+  variantName: string;
+
+  /**
+   * @generated from field: int64 quantity = 4;
+   */
+  quantity: bigint;
+};
+
+/**
+ * Describes the message kuepreorder.aggregation.v1.VariantTotal.
+ * Use `create(VariantTotalSchema)` to create a new message.
+ */
+export const VariantTotalSchema: GenMessage<VariantTotal> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 2);
+
+/**
  * ComponentTotal is how many units of a component the batch makes, such as
  * 12 portions of donut dough.
  *
@@ -121,7 +159,7 @@ export type ComponentTotal = Message<"kuepreorder.aggregation.v1.ComponentTotal"
  * Use `create(ComponentTotalSchema)` to create a new message.
  */
 export const ComponentTotalSchema: GenMessage<ComponentTotal> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 2);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 3);
 
 /**
  * Pack is the ingredient's default pack, what a line is bought in.
@@ -166,7 +204,7 @@ export type Pack = Message<"kuepreorder.aggregation.v1.Pack"> & {
  * Use `create(PackSchema)` to create a new message.
  */
 export const PackSchema: GenMessage<Pack> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 3);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 4);
 
 /**
  * ShoppingLine is one ingredient of a batch.
@@ -257,7 +295,7 @@ export type ShoppingLine = Message<"kuepreorder.aggregation.v1.ShoppingLine"> & 
  * Use `create(ShoppingLineSchema)` to create a new message.
  */
 export const ShoppingLineSchema: GenMessage<ShoppingLine> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 4);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 5);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.ListBatchesRequest
@@ -281,7 +319,7 @@ export type ListBatchesRequest = Message<"kuepreorder.aggregation.v1.ListBatches
  * Use `create(ListBatchesRequestSchema)` to create a new message.
  */
 export const ListBatchesRequestSchema: GenMessage<ListBatchesRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 5);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 6);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.ListBatchesResponse
@@ -298,7 +336,7 @@ export type ListBatchesResponse = Message<"kuepreorder.aggregation.v1.ListBatche
  * Use `create(ListBatchesResponseSchema)` to create a new message.
  */
 export const ListBatchesResponseSchema: GenMessage<ListBatchesResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 6);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 7);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.GetBatchRequest
@@ -315,7 +353,7 @@ export type GetBatchRequest = Message<"kuepreorder.aggregation.v1.GetBatchReques
  * Use `create(GetBatchRequestSchema)` to create a new message.
  */
 export const GetBatchRequestSchema: GenMessage<GetBatchRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 7);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 8);
 
 /**
  * BatchDetail is a batch with what it makes and its shopping list, lines by
@@ -352,6 +390,15 @@ export type BatchDetail = Message<"kuepreorder.aggregation.v1.BatchDetail"> & {
    * @generated from field: int32 unpriced = 5;
    */
   unpriced: number;
+
+  /**
+   * By product name, then variant name. Saved by the same computation as
+   * components, so the two always agree: both stay the last good result
+   * while error is set.
+   *
+   * @generated from field: repeated kuepreorder.aggregation.v1.VariantTotal variant_totals = 6;
+   */
+  variantTotals: VariantTotal[];
 };
 
 /**
@@ -359,7 +406,7 @@ export type BatchDetail = Message<"kuepreorder.aggregation.v1.BatchDetail"> & {
  * Use `create(BatchDetailSchema)` to create a new message.
  */
 export const BatchDetailSchema: GenMessage<BatchDetail> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 8);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 9);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.GetBatchResponse
@@ -376,7 +423,7 @@ export type GetBatchResponse = Message<"kuepreorder.aggregation.v1.GetBatchRespo
  * Use `create(GetBatchResponseSchema)` to create a new message.
  */
 export const GetBatchResponseSchema: GenMessage<GetBatchResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 9);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 10);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.RecomputeBatchRequest
@@ -393,7 +440,7 @@ export type RecomputeBatchRequest = Message<"kuepreorder.aggregation.v1.Recomput
  * Use `create(RecomputeBatchRequestSchema)` to create a new message.
  */
 export const RecomputeBatchRequestSchema: GenMessage<RecomputeBatchRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 10);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 11);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.RecomputeBatchResponse
@@ -410,7 +457,7 @@ export type RecomputeBatchResponse = Message<"kuepreorder.aggregation.v1.Recompu
  * Use `create(RecomputeBatchResponseSchema)` to create a new message.
  */
 export const RecomputeBatchResponseSchema: GenMessage<RecomputeBatchResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 11);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 12);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.CompleteBatchRequest
@@ -427,7 +474,7 @@ export type CompleteBatchRequest = Message<"kuepreorder.aggregation.v1.CompleteB
  * Use `create(CompleteBatchRequestSchema)` to create a new message.
  */
 export const CompleteBatchRequestSchema: GenMessage<CompleteBatchRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 12);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 13);
 
 /**
  * IngredientUse is what a finished batch took of one ingredient.
@@ -465,7 +512,7 @@ export type IngredientUse = Message<"kuepreorder.aggregation.v1.IngredientUse"> 
  * Use `create(IngredientUseSchema)` to create a new message.
  */
 export const IngredientUseSchema: GenMessage<IngredientUse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 13);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 14);
 
 /**
  * @generated from message kuepreorder.aggregation.v1.CompleteBatchResponse
@@ -489,7 +536,7 @@ export type CompleteBatchResponse = Message<"kuepreorder.aggregation.v1.Complete
  * Use `create(CompleteBatchResponseSchema)` to create a new message.
  */
 export const CompleteBatchResponseSchema: GenMessage<CompleteBatchResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_aggregation_v1_batches, 14);
+  messageDesc(file_kuepreorder_aggregation_v1_batches, 15);
 
 /**
  * @generated from enum kuepreorder.aggregation.v1.BatchStatus

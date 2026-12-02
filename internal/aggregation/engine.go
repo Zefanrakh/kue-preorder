@@ -30,6 +30,7 @@ type Catalog interface {
 	RecipeModels(ctx context.Context, tenantID uuid.UUID, componentIDs []uuid.UUID) ([]catalog.RecipeModel, error)
 	DefaultPacks(ctx context.Context, tenantID uuid.UUID, ingredientIDs []uuid.UUID) ([]catalog.DefaultPack, error)
 	Labels(ctx context.Context, tenantID uuid.UUID) (catalog.Labels, error)
+	Variants(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) ([]catalog.VariantSummary, error)
 }
 
 // Stock tells how much of each ingredient a batch made on date may count on
@@ -75,6 +76,14 @@ type Summary struct {
 	CostIDR int64
 }
 
+// Result is what one computation of a batch writes (§11).
+type Result struct {
+	// Variants is how many of each variant the batch's orders make.
+	Variants   []VariantTotal
+	Components []ComponentTotal
+	Lines      []Line
+}
+
 // Repository is the persistence port of aggregation. It works in the
 // caller's transaction.
 type Repository interface {
@@ -91,12 +100,13 @@ type Repository interface {
 	// ClaimedBefore returns, per ingredient, the stock the batches before
 	// date that are not done count on.
 	ClaimedBefore(ctx context.Context, tenantID uuid.UUID, date clock.Date, ingredientIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	Variants(ctx context.Context, tenantID, batchID uuid.UUID) ([]VariantTotal, error)
 	Components(ctx context.Context, tenantID, batchID uuid.UUID) ([]ComponentTotal, error)
 	Lines(ctx context.Context, tenantID, batchID uuid.UUID) ([]Line, error)
-	// SaveResult replaces the batch's component totals, writes its lines
-	// without touching what procurement set, drops the lines no longer
-	// needed that nobody ordered, and marks the batch computed.
-	SaveResult(ctx context.Context, tenantID, batchID uuid.UUID, components []ComponentTotal, lines []Line, at time.Time) error
+	// SaveResult replaces the batch's variant and component totals, writes
+	// its lines without touching what procurement set, drops the lines no
+	// longer needed that nobody ordered, and marks the batch computed.
+	SaveResult(ctx context.Context, tenantID, batchID uuid.UUID, r Result, at time.Time) error
 	// MarkFailed records why the batch of date could not be computed,
 	// creating it when needed.
 	MarkFailed(ctx context.Context, tenantID uuid.UUID, date clock.Date, reason string, at time.Time) error
@@ -159,7 +169,7 @@ func (e *Engine) Recompute(ctx context.Context, tenant uuid.UUID, date clock.Dat
 		if err != nil {
 			return err
 		}
-		components, needs, err := e.totals(ctx, tenant, date)
+		variants, components, needs, err := e.totals(ctx, tenant, date)
 		if err != nil {
 			return err
 		}
@@ -180,7 +190,9 @@ func (e *Engine) Recompute(ctx context.Context, tenant uuid.UUID, date clock.Dat
 		for _, p := range packs {
 			byIngredient[p.IngredientID] = p
 		}
-		return e.repo.SaveResult(ctx, tenant, b.ID, components, Shop(needs, stock, existing, byIngredient), now)
+		return e.repo.SaveResult(ctx, tenant, b.ID, Result{
+			Variants: variants, Components: components, Lines: Shop(needs, stock, existing, byIngredient),
+		}, now)
 	})
 	if err == nil {
 		return nil
@@ -220,19 +232,28 @@ func (e *Engine) available(ctx context.Context, tenant uuid.UUID, date clock.Dat
 	return out, nil
 }
 
-// totals reads the batch's items and recipes and computes levels 1 and 2.
-func (e *Engine) totals(ctx context.Context, tenant uuid.UUID, date clock.Date) ([]ComponentTotal, []Need, error) {
+// totals reads the batch's items and recipes: how many of each variant the
+// items make, then levels 1 and 2. A variant without components still
+// counts as made.
+func (e *Engine) totals(ctx context.Context, tenant uuid.UUID, date clock.Date) ([]VariantTotal, []ComponentTotal, []Need, error) {
 	items, err := e.orders.CommittedItems(ctx, tenant, date)
-	if err != nil || len(items) == 0 {
-		return nil, nil, err
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	variants := make([]uuid.UUID, len(items))
-	for i, it := range items {
-		variants[i] = it.VariantID
+	variants := VariantTotals(items)
+	if len(variants) == 0 {
+		return nil, nil, nil, nil
 	}
-	uses, err := e.catalog.ComponentUses(ctx, tenant, variants)
-	if err != nil || len(uses) == 0 {
-		return nil, nil, err
+	ids := make([]uuid.UUID, len(variants))
+	for i, v := range variants {
+		ids[i] = v.VariantID
+	}
+	uses, err := e.catalog.ComponentUses(ctx, tenant, ids)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if len(uses) == 0 {
+		return variants, nil, nil, nil
 	}
 	var components []uuid.UUID
 	for _, u := range uses {
@@ -241,12 +262,16 @@ func (e *Engine) totals(ctx context.Context, tenant uuid.UUID, date clock.Date) 
 	models, err := e.catalog.RecipeModels(ctx, tenant, components)
 	var broken *catalog.BrokenRecipeError
 	if errors.As(err, &broken) {
-		return nil, nil, &RecipeError{ComponentID: broken.ComponentID, IngredientID: broken.IngredientID, Err: err}
+		return nil, nil, nil, &RecipeError{ComponentID: broken.ComponentID, IngredientID: broken.IngredientID, Err: err}
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return Totals(items, uses, models)
+	totals, needs, err := Totals(items, uses, models)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return variants, totals, needs, nil
 }
 
 // describe says in the CMS's words which recipe failed.

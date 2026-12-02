@@ -3,6 +3,7 @@ package aggregation_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"math"
@@ -33,6 +34,7 @@ func day(d int) clock.Date { return clock.Date{Year: 2026, Month: time.October, 
 // memBatches keeps batches in memory.
 type memBatches struct {
 	batches    map[clock.Date]*aggregation.Batch
+	variants   map[uuid.UUID][]aggregation.VariantTotal
 	components map[uuid.UUID][]aggregation.ComponentTotal
 	lines      map[uuid.UUID]map[uuid.UUID]aggregation.Line
 	saves      int
@@ -41,7 +43,10 @@ type memBatches struct {
 }
 
 func newMemBatches() *memBatches {
-	return &memBatches{batches: map[clock.Date]*aggregation.Batch{}, components: map[uuid.UUID][]aggregation.ComponentTotal{}, lines: map[uuid.UUID]map[uuid.UUID]aggregation.Line{}}
+	return &memBatches{
+		batches: map[clock.Date]*aggregation.Batch{}, variants: map[uuid.UUID][]aggregation.VariantTotal{},
+		components: map[uuid.UUID][]aggregation.ComponentTotal{}, lines: map[uuid.UUID]map[uuid.UUID]aggregation.Line{},
+	}
 }
 
 func (m *memBatches) EnsureBatch(_ context.Context, _ uuid.UUID, date clock.Date, at time.Time) error {
@@ -99,6 +104,10 @@ func (m *memBatches) ClaimedBefore(_ context.Context, _ uuid.UUID, date clock.Da
 	return out, nil
 }
 
+func (m *memBatches) Variants(_ context.Context, _, batchID uuid.UUID) ([]aggregation.VariantTotal, error) {
+	return m.variants[batchID], nil
+}
+
 func (m *memBatches) Components(_ context.Context, _, batchID uuid.UUID) ([]aggregation.ComponentTotal, error) {
 	return m.components[batchID], nil
 }
@@ -109,12 +118,13 @@ func (m *memBatches) Lines(_ context.Context, _, batchID uuid.UUID) ([]aggregati
 	return out, nil
 }
 
-func (m *memBatches) SaveResult(_ context.Context, _, batchID uuid.UUID, components []aggregation.ComponentTotal, lines []aggregation.Line, at time.Time) error {
+func (m *memBatches) SaveResult(_ context.Context, _, batchID uuid.UUID, r aggregation.Result, at time.Time) error {
 	m.saves++
-	m.components[batchID] = slices.Clone(components)
+	m.variants[batchID] = slices.Clone(r.Variants)
+	m.components[batchID] = slices.Clone(r.Components)
 	old := m.lines[batchID]
 	next := map[uuid.UUID]aggregation.Line{}
-	for _, l := range lines {
+	for _, l := range r.Lines {
 		if prev, ok := old[l.IngredientID]; ok { // procurement's columns are kept
 			l.Ordered, l.Received, l.Status = prev.Ordered, prev.Received, prev.Status
 		} else {
@@ -201,7 +211,9 @@ type kitchen struct {
 	broken  error // what RecipeModels fails with
 	packs   []catalog.DefaultPack
 	labels  catalog.Labels
-	failFor map[clock.Date]bool // CommittedItems fails for these dates
+	// variants are the catalog's names of the variants.
+	variants []catalog.VariantSummary
+	failFor  map[clock.Date]bool // CommittedItems fails for these dates
 }
 
 func newKitchen() *kitchen {
@@ -215,6 +227,11 @@ func newKitchen() *kitchen {
 			Components:  map[uuid.UUID]catalog.Component{dough: {Name: "Adonan donut", UnitLabel: "porsi"}, chocTop: {Name: "Topping coklat"}, cheeseTop: {Name: "Topping keju"}},
 			Ingredients: map[uuid.UUID]catalog.Ingredient{flour: {Name: "Tepung", BaseUnit: catalog.Gram}, egg: {Name: "Telur", BaseUnit: catalog.Piece}, cocoa: {Name: "Coklat bubuk"}, grated: {Name: "Keju parut"}},
 			Suppliers:   map[uuid.UUID]catalog.Supplier{supplier: {Name: "Toko Sinar"}},
+		},
+		variants: []catalog.VariantSummary{
+			{ID: chocolate, ProductName: "Donut", Name: "Coklat"},
+			{ID: cheese, ProductName: "Donut", Name: "Keju"},
+			{ID: plain, ProductName: "Bolu", Name: "Pandan"},
 		},
 		failFor: map[clock.Date]bool{},
 	}
@@ -237,8 +254,14 @@ func (k *kitchen) BatchCutoffs(_ context.Context, _ uuid.UUID, from, to clock.Da
 	return out, nil
 }
 
-func (k *kitchen) ComponentUses(context.Context, uuid.UUID, []uuid.UUID) ([]catalog.ComponentUse, error) {
-	return uses(), nil
+// ComponentUses returns the uses of the variants asked for, as the catalog
+// does; plain has none.
+func (k *kitchen) ComponentUses(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]catalog.ComponentUse, error) {
+	return slices.DeleteFunc(uses(), func(u catalog.ComponentUse) bool { return !slices.Contains(ids, u.VariantID) }), nil
+}
+
+func (k *kitchen) Variants(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]catalog.VariantSummary, error) {
+	return slices.DeleteFunc(slices.Clone(k.variants), func(v catalog.VariantSummary) bool { return !slices.Contains(ids, v.ID) }), nil
 }
 
 func (k *kitchen) RecipeModels(context.Context, uuid.UUID, []uuid.UUID) ([]catalog.RecipeModel, error) {
@@ -329,6 +352,10 @@ func (b *bakery) recompute(t *testing.T, date clock.Date) {
 	}
 }
 
+func (b *bakery) variantsOf(date clock.Date) []aggregation.VariantTotal {
+	return b.repo.variants[b.repo.batches[date].ID]
+}
+
 func (b *bakery) linesOf(date clock.Date) []aggregation.Line {
 	lines, _ := b.repo.Lines(context.Background(), tenant, b.repo.batches[date].ID)
 	return lines
@@ -345,6 +372,9 @@ func TestEngine_RecomputeIsIdempotent(t *testing.T) {
 
 	if got := b.linesOf(day(7)); !reflect.DeepEqual(got, first) || len(first) != 4 {
 		t.Errorf("second run = %+v, want the same 4 lines as the first %+v", got, first)
+	}
+	if got, want := b.variantsOf(day(7)), []aggregation.VariantTotal{{VariantID: chocolate, Quantity: 6}, {VariantID: cheese, Quantity: 6}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %+v, want %+v", got, want)
 	}
 	batch := b.repo.batches[day(7)]
 	if batch.ComputedAt == nil || batch.Error != "" || len(b.repo.components[batch.ID]) != 3 {
@@ -366,11 +396,14 @@ func TestEngine_FollowsTheOrders(t *testing.T) {
 	if got := b.linesOf(day(7)); lineOf(got, grated).IngredientID == grated || len(got) != 3 {
 		t.Errorf("after the cheese order left: %+v, want no cheese", got)
 	}
+	if got, want := b.variantsOf(day(7)), []aggregation.VariantTotal{{VariantID: chocolate, Quantity: 6}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("variants after the cheese order left = %+v, want %+v", got, want)
+	}
 
 	b.kitchen.items[day(7)] = nil
 	b.recompute(t, day(7))
-	if got := b.linesOf(day(7)); len(got) != 0 || len(b.repo.components[b.repo.batches[day(7)].ID]) != 0 {
-		t.Errorf("after the last order left: %+v, want nothing to buy", got)
+	if got := b.linesOf(day(7)); len(got) != 0 || len(b.repo.components[b.repo.batches[day(7)].ID]) != 0 || len(b.variantsOf(day(7))) != 0 {
+		t.Errorf("after the last order left: %+v, variants %+v; want nothing to make or buy", got, b.variantsOf(day(7)))
 	}
 }
 
@@ -381,6 +414,7 @@ func TestEngine_BrokenRecipeMarksTheBatch(t *testing.T) {
 	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: cheese, Quantity: 4}}
 	b.recompute(t, day(7))
 	before := b.linesOf(day(7))
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: cheese, Quantity: 9}}
 	b.kitchen.broken = &catalog.BrokenRecipeError{ComponentID: dough, IngredientID: egg, Err: recipe.ErrInvalidParams}
 
 	err := b.engine.Recompute(t.Context(), tenant, day(7))
@@ -395,11 +429,41 @@ func TestEngine_BrokenRecipeMarksTheBatch(t *testing.T) {
 	if got := b.linesOf(day(7)); !reflect.DeepEqual(got, before) {
 		t.Errorf("lines = %+v, want the last list kept", got)
 	}
+	// The variants stay the last good result with the components they add
+	// up to, not the 9 the failed computation read.
+	id := b.repo.batches[day(7)].ID
+	if got := b.variantsOf(day(7)); len(got) != 1 || got[0].Quantity != 4 || b.repo.components[id][0].Units != 4 {
+		t.Errorf("variants = %+v, components %+v; want the last good 4 cheese donuts", got, b.repo.components[id])
+	}
 
 	b.kitchen.broken = nil
 	b.recompute(t, day(7))
 	if b.repo.batches[day(7)].Error != "" {
 		t.Error("a successful computation left the error")
+	}
+	if got := b.variantsOf(day(7)); len(got) != 1 || got[0].Quantity != 9 {
+		t.Errorf("variants after the fix = %+v, want 9 cheese donuts", got)
+	}
+}
+
+// A variant without components yet is still made: it counts in the
+// variants though it adds no component and nothing to buy.
+func TestEngine_VariantWithoutComponents(t *testing.T) {
+	b := newBakery()
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 2}, {VariantID: plain, Quantity: 3}}
+	b.recompute(t, day(7))
+	if got, want := b.variantsOf(day(7)), []aggregation.VariantTotal{{VariantID: chocolate, Quantity: 2}, {VariantID: plain, Quantity: 3}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %+v, want %+v", got, want)
+	}
+
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: plain, Quantity: 3}}
+	b.recompute(t, day(7))
+	batch := b.repo.batches[day(7)]
+	if got, want := b.variantsOf(day(7)), []aggregation.VariantTotal{{VariantID: plain, Quantity: 3}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("variants = %+v, want %+v", got, want)
+	}
+	if len(b.repo.components[batch.ID]) != 0 || len(b.linesOf(day(7))) != 0 || batch.ComputedAt == nil || batch.Error != "" {
+		t.Errorf("batch = %+v, components %+v, lines %+v; want computed with nothing else", batch, b.repo.components[batch.ID], b.linesOf(day(7)))
 	}
 }
 
@@ -451,7 +515,7 @@ func TestService_Roles(t *testing.T) {
 // the cost of what has a price, and how many lines have none.
 func TestService_View(t *testing.T) {
 	b := newBakery(identity.RoleKitchen)
-	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 6}, {VariantID: cheese, Quantity: 6}}
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 6}, {VariantID: cheese, Quantity: 5}, {VariantID: plain, Quantity: 2}}
 
 	v, err := b.service.Recompute(t.Context(), day(7))
 
@@ -468,8 +532,17 @@ func TestService_View(t *testing.T) {
 	if v.Lines[0].SupplierName != "Toko Sinar" || v.Lines[0].BaseUnit != catalog.Gram || v.CostIDR != 14000 || v.Unpriced != 3 {
 		t.Errorf("view = %+v, want flour from Toko Sinar at 14,000 and 3 lines without a price", v)
 	}
-	if v.Components[0].Name != "Adonan donut" || v.Components[0].UnitLabel != "porsi" || v.Components[0].Units != 12 {
+	if v.Components[0].Name != "Adonan donut" || v.Components[0].UnitLabel != "porsi" || v.Components[0].Units != 11 {
 		t.Errorf("components = %+v", v.Components)
+	}
+	// Variants by product name, then variant name: the plain cake's
+	// product sorts first though its id is last.
+	var made []string
+	for _, vv := range v.Variants {
+		made = append(made, fmt.Sprintf("%d %s %s", vv.Quantity, vv.ProductName, vv.Name))
+	}
+	if want := []string{"2 Bolu Pandan", "6 Donut Coklat", "5 Donut Keju"}; !slices.Equal(made, want) {
+		t.Errorf("variants = %v, want %v", made, want)
 	}
 	if _, err := b.service.Get(t.Context(), day(8)); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("Get(a day without orders) error = %v, want ErrNotFound", err)
