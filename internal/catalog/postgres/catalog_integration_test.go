@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -103,6 +104,7 @@ func TestCatalogSchema_Constraints(t *testing.T) {
 	ingredient := `insert into ingredients (tenant_id, name, base_unit, is_perishable, leftover_policy) values ($1, $2, $3, $4, $5)`
 	pack := `insert into ingredient_suppliers (tenant_id, ingredient_id, supplier_id, pack_size, pack_unit, is_default) values ($1, $2, $3, $4, 'x', $5)`
 	uses := `insert into variant_components (tenant_id, variant_id, component_id, units_per_item) values ($1, $2, $3, $4)`
+	profile := `insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at) values ($1, repeat('é', $2), repeat('é', $3), $4, $5, now(), now())`
 
 	tests := []struct {
 		name string
@@ -135,6 +137,15 @@ func TestCatalogSchema_Constraints(t *testing.T) {
 		{"empty pack", pack, []any{a.tenant, a.cocoa, a.supplier, 0, false}, checkViolation},
 		{"second default pack for an ingredient", pack, []any{a.tenant, a.flour, a.supplier, 5000, true}, uniqueViolated},
 		{"another non-default pack", pack, []any{a.tenant, a.flour, a.supplier, 5000, false}, ok},
+		{"shop profile at its limits", profile, []any{a.tenant, 1000, 300, "https://maps.app.goo.gl/" + strings.Repeat("a", 476), "+628123456789"}, ok},
+		{"empty shop profile", profile, []any{a.tenant, 0, 0, "", ""}, ok},
+		{"story of 1001 characters", profile, []any{a.tenant, 1001, 0, "", ""}, checkViolation},
+		{"address of 301 characters", profile, []any{a.tenant, 0, 301, "", ""}, checkViolation},
+		{"map link over http", profile, []any{a.tenant, 0, 0, "http://maps.google.com", ""}, checkViolation},
+		{"map link of 501 characters", profile, []any{a.tenant, 0, 0, "https://maps.app.goo.gl/" + strings.Repeat("a", 477), ""}, checkViolation},
+		{"shop phone not in E.164", profile, []any{a.tenant, 0, 0, "", "08123456789"}, checkViolation},
+		{"shop phone with a 0 after the plus", profile, []any{a.tenant, 0, 0, "", "+0812345678"}, checkViolation},
+		{"shop phone with letters", profile, []any{a.tenant, 0, 0, "", "+62812abc"}, checkViolation},
 
 		// The same codes and names are free in another tenant...
 		{"SKU reused by another tenant", variant, []any{b.tenant, b.product, "DONUT-COKLAT-2", 8000, 60}, ok},

@@ -3,12 +3,14 @@ syntax = "proto3";
 package kuepreorder.catalog.v1;
 
 import "google/protobuf/timestamp.proto";
+import "kuepreorder/catalog/v1/storefront.proto";
 
 // CatalogAdminService is the catalog for the CMS: what the shop sells, what
 // it is made of, and the recipes between them (docs/architecture.md §9.3,
 // §10). Every call needs a Supabase access token of a staff member. Owners
-// manage products, variants, prices, suppliers, and packs; owners and the
-// kitchen manage components, ingredients, and recipes; all staff read (§8).
+// manage products, variants, prices, suppliers, packs, and the shop's
+// profile; owners and the kitchen manage components, ingredients, and
+// recipes; all staff read (§8).
 //
 // Errors: InvalidArgument and AlreadyExists carry a
 // kuepreorder.validation.v1.FieldErrors detail naming the fields to fix.
@@ -78,6 +80,14 @@ service CatalogAdminService {
   rpc FitPreview(FitPreviewRequest) returns (FitPreviewResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // GetShopProfileSettings returns the shop's profile as the storefront
+  // shows it; empty, with updated_at unset, until it is first saved.
+  rpc GetShopProfileSettings(GetShopProfileSettingsRequest) returns (GetShopProfileSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // UpdateShopProfileSettings replaces the whole profile. Owner only.
+  rpc UpdateShopProfileSettings(UpdateShopProfileSettingsRequest) returns (UpdateShopProfileSettingsResponse);
 }
 
 message Product {
@@ -510,4 +520,23 @@ message FitPreviewRequest {
 message FitPreviewResponse {
   // One per fittable model: affine, power, piecewise.
   repeated FitResult results = 1;
+}
+
+message GetShopProfileSettingsRequest {}
+
+message GetShopProfileSettingsResponse {
+  ShopProfile profile = 1;
+}
+
+message UpdateShopProfileSettingsRequest {
+  // Each may be empty. FieldErrors name these fields.
+  string story = 1;
+  string address = 2;
+  string maps_url = 3;
+  // As people write it, such as "0812-3456-789"; stored in E.164.
+  string whatsapp_phone = 4;
+}
+
+message UpdateShopProfileSettingsResponse {
+  ShopProfile profile = 1;
 }

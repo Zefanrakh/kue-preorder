@@ -4,13 +4,74 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file kuepreorder/catalog/v1/storefront.proto.
  */
 export const file_kuepreorder_catalog_v1_storefront: GenFile = /*@__PURE__*/
-  fileDesc("CidrdWVwcmVvcmRlci9jYXRhbG9nL3YxL3N0b3JlZnJvbnQucHJvdG8SFmt1ZXByZW9yZGVyLmNhdGFsb2cudjEilQEKC1Nob3BQcm9kdWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2x1ZxgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRISCgppbWFnZV9wYXRoGAUgASgJEjUKCHZhcmlhbnRzGAYgAygLMiMua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5TaG9wVmFyaWFudCLHAQoLU2hvcFZhcmlhbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRJBCgdvcHRpb25zGAMgAygLMjAua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5TaG9wVmFyaWFudC5PcHRpb25zRW50cnkSEQoJcHJpY2VfaWRyGAQgASgDEhgKEG1pbl9ub3RpY2VfaG91cnMYBSABKAUaLgoMT3B0aW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiGQoXTGlzdFNob3BQcm9kdWN0c1JlcXVlc3QiUQoYTGlzdFNob3BQcm9kdWN0c1Jlc3BvbnNlEjUKCHByb2R1Y3RzGAEgAygLMiMua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5TaG9wUHJvZHVjdCIlChVHZXRTaG9wUHJvZHVjdFJlcXVlc3QSDAoEc2x1ZxgBIAEoCSJOChZHZXRTaG9wUHJvZHVjdFJlc3BvbnNlEjQKB3Byb2R1Y3QYASABKAsyIy5rdWVwcmVvcmRlci5jYXRhbG9nLnYxLlNob3BQcm9kdWN0MoUCChFTdG9yZWZyb250U2VydmljZRJ6ChBMaXN0U2hvcFByb2R1Y3RzEi8ua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5MaXN0U2hvcFByb2R1Y3RzUmVxdWVzdBowLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuTGlzdFNob3BQcm9kdWN0c1Jlc3BvbnNlIgOQAgESdAoOR2V0U2hvcFByb2R1Y3QSLS5rdWVwcmVvcmRlci5jYXRhbG9nLnYxLkdldFNob3BQcm9kdWN0UmVxdWVzdBouLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuR2V0U2hvcFByb2R1Y3RSZXNwb25zZSIDkAIBQvYBChpjb20ua3VlcHJlb3JkZXIuY2F0YWxvZy52MUIPU3RvcmVmcm9udFByb3RvUAFaTWdpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL2NhdGFsb2cvdjE7Y2F0YWxvZ3YxogIDS0NYqgIWS3VlcHJlb3JkZXIuQ2F0YWxvZy5WMcoCFkt1ZXByZW9yZGVyXENhdGFsb2dcVjHiAiJLdWVwcmVvcmRlclxDYXRhbG9nXFYxXEdQQk1ldGFkYXRh6gIYS3VlcHJlb3JkZXI6OkNhdGFsb2c6OlYxYgZwcm90bzM");
+  fileDesc("CidrdWVwcmVvcmRlci9jYXRhbG9nL3YxL3N0b3JlZnJvbnQucHJvdG8SFmt1ZXByZW9yZGVyLmNhdGFsb2cudjEinQEKC1Nob3BQcm9maWxlEg0KBXN0b3J5GAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIbWFwc191cmwYAyABKAkSFgoOd2hhdHNhcHBfcGhvbmUYBCABKAkSFAoMd2hhdHNhcHBfdXJsGAUgASgJEi4KCnVwZGF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpUBCgtTaG9wUHJvZHVjdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHNsdWcYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEgoKaW1hZ2VfcGF0aBgFIAEoCRI1Cgh2YXJpYW50cxgGIAMoCzIjLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuU2hvcFZhcmlhbnQixwEKC1Nob3BWYXJpYW50EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSQQoHb3B0aW9ucxgDIAMoCzIwLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuU2hvcFZhcmlhbnQuT3B0aW9uc0VudHJ5EhEKCXByaWNlX2lkchgEIAEoAxIYChBtaW5fbm90aWNlX2hvdXJzGAUgASgFGi4KDE9wdGlvbnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhkKF0xpc3RTaG9wUHJvZHVjdHNSZXF1ZXN0IlEKGExpc3RTaG9wUHJvZHVjdHNSZXNwb25zZRI1Cghwcm9kdWN0cxgBIAMoCzIjLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuU2hvcFByb2R1Y3QiJQoVR2V0U2hvcFByb2R1Y3RSZXF1ZXN0EgwKBHNsdWcYASABKAkiTgoWR2V0U2hvcFByb2R1Y3RSZXNwb25zZRI0Cgdwcm9kdWN0GAEgASgLMiMua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5TaG9wUHJvZHVjdCIXChVHZXRTaG9wUHJvZmlsZVJlcXVlc3QiTgoWR2V0U2hvcFByb2ZpbGVSZXNwb25zZRI0Cgdwcm9maWxlGAEgASgLMiMua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5TaG9wUHJvZmlsZTL7AgoRU3RvcmVmcm9udFNlcnZpY2USegoQTGlzdFNob3BQcm9kdWN0cxIvLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuTGlzdFNob3BQcm9kdWN0c1JlcXVlc3QaMC5rdWVwcmVvcmRlci5jYXRhbG9nLnYxLkxpc3RTaG9wUHJvZHVjdHNSZXNwb25zZSIDkAIBEnQKDkdldFNob3BQcm9kdWN0Ei0ua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5HZXRTaG9wUHJvZHVjdFJlcXVlc3QaLi5rdWVwcmVvcmRlci5jYXRhbG9nLnYxLkdldFNob3BQcm9kdWN0UmVzcG9uc2UiA5ACARJ0Cg5HZXRTaG9wUHJvZmlsZRItLmt1ZXByZW9yZGVyLmNhdGFsb2cudjEuR2V0U2hvcFByb2ZpbGVSZXF1ZXN0Gi4ua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5HZXRTaG9wUHJvZmlsZVJlc3BvbnNlIgOQAgFC9gEKGmNvbS5rdWVwcmVvcmRlci5jYXRhbG9nLnYxQg9TdG9yZWZyb250UHJvdG9QAVpNZ2l0aHViLmNvbS9aZWZhbnJha2gva3VlLXByZW9yZGVyL2FwaS9nZW4vZ28va3VlcHJlb3JkZXIvY2F0YWxvZy92MTtjYXRhbG9ndjGiAgNLQ1iqAhZLdWVwcmVvcmRlci5DYXRhbG9nLlYxygIWS3VlcHJlb3JkZXJcQ2F0YWxvZ1xWMeICIkt1ZXByZW9yZGVyXENhdGFsb2dcVjFcR1BCTWV0YWRhdGHqAhhLdWVwcmVvcmRlcjo6Q2F0YWxvZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+
+/**
+ * ShopProfile is what the storefront tells customers about the shop
+ * (docs/screens.md B1, B7). Every field is empty until the owner fills it
+ * in, in the CMS (CatalogAdminService.UpdateShopProfileSettings).
+ *
+ * @generated from message kuepreorder.catalog.v1.ShopProfile
+ */
+export type ShopProfile = Message<"kuepreorder.catalog.v1.ShopProfile"> & {
+  /**
+   * One paragraph for the home page, plain text, at most 1000 characters.
+   *
+   * @generated from field: string story = 1;
+   */
+  story: string;
+
+  /**
+   * Where customers pick up, at most 300 characters.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * A map link, https only.
+   *
+   * @generated from field: string maps_url = 3;
+   */
+  mapsUrl: string;
+
+  /**
+   * E.164, such as "+6281234567890".
+   *
+   * @generated from field: string whatsapp_phone = 4;
+   */
+  whatsappPhone: string;
+
+  /**
+   * Opens a chat with the shop, such as "https://wa.me/6281234567890";
+   * empty without a number.
+   *
+   * @generated from field: string whatsapp_url = 5;
+   */
+  whatsappUrl: string;
+
+  /**
+   * Unset until the profile is first saved.
+   *
+   * @generated from field: google.protobuf.Timestamp updated_at = 6;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.catalog.v1.ShopProfile.
+ * Use `create(ShopProfileSchema)` to create a new message.
+ */
+export const ShopProfileSchema: GenMessage<ShopProfile> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 0);
 
 /**
  * ShopProduct is a product as customers see it.
@@ -58,7 +119,7 @@ export type ShopProduct = Message<"kuepreorder.catalog.v1.ShopProduct"> & {
  * Use `create(ShopProductSchema)` to create a new message.
  */
 export const ShopProductSchema: GenMessage<ShopProduct> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 0);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 1);
 
 /**
  * ShopVariant is a variant as customers see it.
@@ -101,7 +162,7 @@ export type ShopVariant = Message<"kuepreorder.catalog.v1.ShopVariant"> & {
  * Use `create(ShopVariantSchema)` to create a new message.
  */
 export const ShopVariantSchema: GenMessage<ShopVariant> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 1);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 2);
 
 /**
  * @generated from message kuepreorder.catalog.v1.ListShopProductsRequest
@@ -114,7 +175,7 @@ export type ListShopProductsRequest = Message<"kuepreorder.catalog.v1.ListShopPr
  * Use `create(ListShopProductsRequestSchema)` to create a new message.
  */
 export const ListShopProductsRequestSchema: GenMessage<ListShopProductsRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 2);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 3);
 
 /**
  * @generated from message kuepreorder.catalog.v1.ListShopProductsResponse
@@ -131,7 +192,7 @@ export type ListShopProductsResponse = Message<"kuepreorder.catalog.v1.ListShopP
  * Use `create(ListShopProductsResponseSchema)` to create a new message.
  */
 export const ListShopProductsResponseSchema: GenMessage<ListShopProductsResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 3);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 4);
 
 /**
  * @generated from message kuepreorder.catalog.v1.GetShopProductRequest
@@ -150,7 +211,7 @@ export type GetShopProductRequest = Message<"kuepreorder.catalog.v1.GetShopProdu
  * Use `create(GetShopProductRequestSchema)` to create a new message.
  */
 export const GetShopProductRequestSchema: GenMessage<GetShopProductRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 4);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 5);
 
 /**
  * @generated from message kuepreorder.catalog.v1.GetShopProductResponse
@@ -167,13 +228,43 @@ export type GetShopProductResponse = Message<"kuepreorder.catalog.v1.GetShopProd
  * Use `create(GetShopProductResponseSchema)` to create a new message.
  */
 export const GetShopProductResponseSchema: GenMessage<GetShopProductResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_catalog_v1_storefront, 5);
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 6);
 
 /**
- * StorefrontService is the public shop: what is on sale, for anyone, signed
- * in or not (docs/architecture.md §8). A product shows when it is active and
- * has at least one active variant; only its active variants show. Both calls
- * are safe to send as HTTP GET and to cache.
+ * @generated from message kuepreorder.catalog.v1.GetShopProfileRequest
+ */
+export type GetShopProfileRequest = Message<"kuepreorder.catalog.v1.GetShopProfileRequest"> & {
+};
+
+/**
+ * Describes the message kuepreorder.catalog.v1.GetShopProfileRequest.
+ * Use `create(GetShopProfileRequestSchema)` to create a new message.
+ */
+export const GetShopProfileRequestSchema: GenMessage<GetShopProfileRequest> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 7);
+
+/**
+ * @generated from message kuepreorder.catalog.v1.GetShopProfileResponse
+ */
+export type GetShopProfileResponse = Message<"kuepreorder.catalog.v1.GetShopProfileResponse"> & {
+  /**
+   * @generated from field: kuepreorder.catalog.v1.ShopProfile profile = 1;
+   */
+  profile?: ShopProfile | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.catalog.v1.GetShopProfileResponse.
+ * Use `create(GetShopProfileResponseSchema)` to create a new message.
+ */
+export const GetShopProfileResponseSchema: GenMessage<GetShopProfileResponse> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_catalog_v1_storefront, 8);
+
+/**
+ * StorefrontService is the public shop: what is on sale and the shop's
+ * profile, for anyone, signed in or not (docs/architecture.md §8). A product
+ * shows when it is active and has at least one active variant; only its
+ * active variants show. Every call is safe to send as HTTP GET and to cache.
  *
  * Prices are int64 rupiah for display; checkout recomputes every total on
  * the server. A present but invalid access token is still Unauthenticated.
@@ -201,6 +292,17 @@ export const StorefrontService: GenService<{
     methodKind: "unary";
     input: typeof GetShopProductRequestSchema;
     output: typeof GetShopProductResponseSchema;
+  },
+  /**
+   * GetShopProfile returns the shop's story, where to pick up, and how to
+   * reach it; empty until the owner fills it in, never NotFound.
+   *
+   * @generated from rpc kuepreorder.catalog.v1.StorefrontService.GetShopProfile
+   */
+  getShopProfile: {
+    methodKind: "unary";
+    input: typeof GetShopProfileRequestSchema;
+    output: typeof GetShopProfileResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kuepreorder_catalog_v1_storefront, 0);

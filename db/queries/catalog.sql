@@ -283,3 +283,19 @@ from product_variants v
 join products p on p.tenant_id = v.tenant_id and p.id = v.product_id
 where v.tenant_id = sqlc.arg(tenant_id) and v.id = any(sqlc.arg(ids)::uuid[])
 order by v.id;
+
+-- name: GetShopProfile :one
+select * from shop_profiles
+where tenant_id = sqlc.arg(tenant_id);
+
+-- name: UpsertShopProfile :one
+-- The owner saves the whole profile at once; the first save creates it.
+insert into shop_profiles (tenant_id, story, address, maps_url, whatsapp_phone, created_at, updated_at)
+values (sqlc.arg(tenant_id), sqlc.arg(story), sqlc.arg(address), sqlc.arg(maps_url), sqlc.arg(whatsapp_phone), sqlc.arg(now), sqlc.arg(now))
+on conflict (tenant_id) do update
+set story          = excluded.story,
+    address        = excluded.address,
+    maps_url       = excluded.maps_url,
+    whatsapp_phone = excluded.whatsapp_phone,
+    updated_at     = excluded.updated_at
+returning *;

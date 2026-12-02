@@ -111,6 +111,12 @@ const (
 	// CatalogAdminServiceFitPreviewProcedure is the fully-qualified name of the CatalogAdminService's
 	// FitPreview RPC.
 	CatalogAdminServiceFitPreviewProcedure = "/kuepreorder.catalog.v1.CatalogAdminService/FitPreview"
+	// CatalogAdminServiceGetShopProfileSettingsProcedure is the fully-qualified name of the
+	// CatalogAdminService's GetShopProfileSettings RPC.
+	CatalogAdminServiceGetShopProfileSettingsProcedure = "/kuepreorder.catalog.v1.CatalogAdminService/GetShopProfileSettings"
+	// CatalogAdminServiceUpdateShopProfileSettingsProcedure is the fully-qualified name of the
+	// CatalogAdminService's UpdateShopProfileSettings RPC.
+	CatalogAdminServiceUpdateShopProfileSettingsProcedure = "/kuepreorder.catalog.v1.CatalogAdminService/UpdateShopProfileSettings"
 )
 
 // CatalogAdminServiceClient is a client for the kuepreorder.catalog.v1.CatalogAdminService service.
@@ -152,6 +158,11 @@ type CatalogAdminServiceClient interface {
 	// FitPreview fits every fittable model to measured points for a chart,
 	// without saving anything.
 	FitPreview(context.Context, *connect.Request[v1.FitPreviewRequest]) (*connect.Response[v1.FitPreviewResponse], error)
+	// GetShopProfileSettings returns the shop's profile as the storefront
+	// shows it; empty, with updated_at unset, until it is first saved.
+	GetShopProfileSettings(context.Context, *connect.Request[v1.GetShopProfileSettingsRequest]) (*connect.Response[v1.GetShopProfileSettingsResponse], error)
+	// UpdateShopProfileSettings replaces the whole profile. Owner only.
+	UpdateShopProfileSettings(context.Context, *connect.Request[v1.UpdateShopProfileSettingsRequest]) (*connect.Response[v1.UpdateShopProfileSettingsResponse], error)
 }
 
 // NewCatalogAdminServiceClient constructs a client for the
@@ -330,37 +341,52 @@ func NewCatalogAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getShopProfileSettings: connect.NewClient[v1.GetShopProfileSettingsRequest, v1.GetShopProfileSettingsResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceGetShopProfileSettingsProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("GetShopProfileSettings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		updateShopProfileSettings: connect.NewClient[v1.UpdateShopProfileSettingsRequest, v1.UpdateShopProfileSettingsResponse](
+			httpClient,
+			baseURL+CatalogAdminServiceUpdateShopProfileSettingsProcedure,
+			connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateShopProfileSettings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // catalogAdminServiceClient implements CatalogAdminServiceClient.
 type catalogAdminServiceClient struct {
-	listProducts          *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
-	createProduct         *connect.Client[v1.CreateProductRequest, v1.CreateProductResponse]
-	updateProduct         *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
-	listVariants          *connect.Client[v1.ListVariantsRequest, v1.ListVariantsResponse]
-	createVariant         *connect.Client[v1.CreateVariantRequest, v1.CreateVariantResponse]
-	updateVariant         *connect.Client[v1.UpdateVariantRequest, v1.UpdateVariantResponse]
-	changeVariantPrice    *connect.Client[v1.ChangeVariantPriceRequest, v1.ChangeVariantPriceResponse]
-	listComponents        *connect.Client[v1.ListComponentsRequest, v1.ListComponentsResponse]
-	createComponent       *connect.Client[v1.CreateComponentRequest, v1.CreateComponentResponse]
-	updateComponent       *connect.Client[v1.UpdateComponentRequest, v1.UpdateComponentResponse]
-	listIngredients       *connect.Client[v1.ListIngredientsRequest, v1.ListIngredientsResponse]
-	createIngredient      *connect.Client[v1.CreateIngredientRequest, v1.CreateIngredientResponse]
-	updateIngredient      *connect.Client[v1.UpdateIngredientRequest, v1.UpdateIngredientResponse]
-	listSuppliers         *connect.Client[v1.ListSuppliersRequest, v1.ListSuppliersResponse]
-	createSupplier        *connect.Client[v1.CreateSupplierRequest, v1.CreateSupplierResponse]
-	updateSupplier        *connect.Client[v1.UpdateSupplierRequest, v1.UpdateSupplierResponse]
-	listPacks             *connect.Client[v1.ListPacksRequest, v1.ListPacksResponse]
-	createPack            *connect.Client[v1.CreatePackRequest, v1.CreatePackResponse]
-	updatePack            *connect.Client[v1.UpdatePackRequest, v1.UpdatePackResponse]
-	setDefaultPack        *connect.Client[v1.SetDefaultPackRequest, v1.SetDefaultPackResponse]
-	listVariantComponents *connect.Client[v1.ListVariantComponentsRequest, v1.ListVariantComponentsResponse]
-	setVariantComponents  *connect.Client[v1.SetVariantComponentsRequest, v1.SetVariantComponentsResponse]
-	listRecipeLines       *connect.Client[v1.ListRecipeLinesRequest, v1.ListRecipeLinesResponse]
-	setRecipeLine         *connect.Client[v1.SetRecipeLineRequest, v1.SetRecipeLineResponse]
-	removeRecipeLine      *connect.Client[v1.RemoveRecipeLineRequest, v1.RemoveRecipeLineResponse]
-	fitPreview            *connect.Client[v1.FitPreviewRequest, v1.FitPreviewResponse]
+	listProducts              *connect.Client[v1.ListProductsRequest, v1.ListProductsResponse]
+	createProduct             *connect.Client[v1.CreateProductRequest, v1.CreateProductResponse]
+	updateProduct             *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
+	listVariants              *connect.Client[v1.ListVariantsRequest, v1.ListVariantsResponse]
+	createVariant             *connect.Client[v1.CreateVariantRequest, v1.CreateVariantResponse]
+	updateVariant             *connect.Client[v1.UpdateVariantRequest, v1.UpdateVariantResponse]
+	changeVariantPrice        *connect.Client[v1.ChangeVariantPriceRequest, v1.ChangeVariantPriceResponse]
+	listComponents            *connect.Client[v1.ListComponentsRequest, v1.ListComponentsResponse]
+	createComponent           *connect.Client[v1.CreateComponentRequest, v1.CreateComponentResponse]
+	updateComponent           *connect.Client[v1.UpdateComponentRequest, v1.UpdateComponentResponse]
+	listIngredients           *connect.Client[v1.ListIngredientsRequest, v1.ListIngredientsResponse]
+	createIngredient          *connect.Client[v1.CreateIngredientRequest, v1.CreateIngredientResponse]
+	updateIngredient          *connect.Client[v1.UpdateIngredientRequest, v1.UpdateIngredientResponse]
+	listSuppliers             *connect.Client[v1.ListSuppliersRequest, v1.ListSuppliersResponse]
+	createSupplier            *connect.Client[v1.CreateSupplierRequest, v1.CreateSupplierResponse]
+	updateSupplier            *connect.Client[v1.UpdateSupplierRequest, v1.UpdateSupplierResponse]
+	listPacks                 *connect.Client[v1.ListPacksRequest, v1.ListPacksResponse]
+	createPack                *connect.Client[v1.CreatePackRequest, v1.CreatePackResponse]
+	updatePack                *connect.Client[v1.UpdatePackRequest, v1.UpdatePackResponse]
+	setDefaultPack            *connect.Client[v1.SetDefaultPackRequest, v1.SetDefaultPackResponse]
+	listVariantComponents     *connect.Client[v1.ListVariantComponentsRequest, v1.ListVariantComponentsResponse]
+	setVariantComponents      *connect.Client[v1.SetVariantComponentsRequest, v1.SetVariantComponentsResponse]
+	listRecipeLines           *connect.Client[v1.ListRecipeLinesRequest, v1.ListRecipeLinesResponse]
+	setRecipeLine             *connect.Client[v1.SetRecipeLineRequest, v1.SetRecipeLineResponse]
+	removeRecipeLine          *connect.Client[v1.RemoveRecipeLineRequest, v1.RemoveRecipeLineResponse]
+	fitPreview                *connect.Client[v1.FitPreviewRequest, v1.FitPreviewResponse]
+	getShopProfileSettings    *connect.Client[v1.GetShopProfileSettingsRequest, v1.GetShopProfileSettingsResponse]
+	updateShopProfileSettings *connect.Client[v1.UpdateShopProfileSettingsRequest, v1.UpdateShopProfileSettingsResponse]
 }
 
 // ListProducts calls kuepreorder.catalog.v1.CatalogAdminService.ListProducts.
@@ -493,6 +519,17 @@ func (c *catalogAdminServiceClient) FitPreview(ctx context.Context, req *connect
 	return c.fitPreview.CallUnary(ctx, req)
 }
 
+// GetShopProfileSettings calls kuepreorder.catalog.v1.CatalogAdminService.GetShopProfileSettings.
+func (c *catalogAdminServiceClient) GetShopProfileSettings(ctx context.Context, req *connect.Request[v1.GetShopProfileSettingsRequest]) (*connect.Response[v1.GetShopProfileSettingsResponse], error) {
+	return c.getShopProfileSettings.CallUnary(ctx, req)
+}
+
+// UpdateShopProfileSettings calls
+// kuepreorder.catalog.v1.CatalogAdminService.UpdateShopProfileSettings.
+func (c *catalogAdminServiceClient) UpdateShopProfileSettings(ctx context.Context, req *connect.Request[v1.UpdateShopProfileSettingsRequest]) (*connect.Response[v1.UpdateShopProfileSettingsResponse], error) {
+	return c.updateShopProfileSettings.CallUnary(ctx, req)
+}
+
 // CatalogAdminServiceHandler is an implementation of the kuepreorder.catalog.v1.CatalogAdminService
 // service.
 type CatalogAdminServiceHandler interface {
@@ -533,6 +570,11 @@ type CatalogAdminServiceHandler interface {
 	// FitPreview fits every fittable model to measured points for a chart,
 	// without saving anything.
 	FitPreview(context.Context, *connect.Request[v1.FitPreviewRequest]) (*connect.Response[v1.FitPreviewResponse], error)
+	// GetShopProfileSettings returns the shop's profile as the storefront
+	// shows it; empty, with updated_at unset, until it is first saved.
+	GetShopProfileSettings(context.Context, *connect.Request[v1.GetShopProfileSettingsRequest]) (*connect.Response[v1.GetShopProfileSettingsResponse], error)
+	// UpdateShopProfileSettings replaces the whole profile. Owner only.
+	UpdateShopProfileSettings(context.Context, *connect.Request[v1.UpdateShopProfileSettingsRequest]) (*connect.Response[v1.UpdateShopProfileSettingsResponse], error)
 }
 
 // NewCatalogAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -707,6 +749,19 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogAdminServiceGetShopProfileSettingsHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceGetShopProfileSettingsProcedure,
+		svc.GetShopProfileSettings,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("GetShopProfileSettings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogAdminServiceUpdateShopProfileSettingsHandler := connect.NewUnaryHandler(
+		CatalogAdminServiceUpdateShopProfileSettingsProcedure,
+		svc.UpdateShopProfileSettings,
+		connect.WithSchema(catalogAdminServiceMethods.ByName("UpdateShopProfileSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.catalog.v1.CatalogAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogAdminServiceListProductsProcedure:
@@ -761,6 +816,10 @@ func NewCatalogAdminServiceHandler(svc CatalogAdminServiceHandler, opts ...conne
 			catalogAdminServiceRemoveRecipeLineHandler.ServeHTTP(w, r)
 		case CatalogAdminServiceFitPreviewProcedure:
 			catalogAdminServiceFitPreviewHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceGetShopProfileSettingsProcedure:
+			catalogAdminServiceGetShopProfileSettingsHandler.ServeHTTP(w, r)
+		case CatalogAdminServiceUpdateShopProfileSettingsProcedure:
+			catalogAdminServiceUpdateShopProfileSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -872,4 +931,12 @@ func (UnimplementedCatalogAdminServiceHandler) RemoveRecipeLine(context.Context,
 
 func (UnimplementedCatalogAdminServiceHandler) FitPreview(context.Context, *connect.Request[v1.FitPreviewRequest]) (*connect.Response[v1.FitPreviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.catalog.v1.CatalogAdminService.FitPreview is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) GetShopProfileSettings(context.Context, *connect.Request[v1.GetShopProfileSettingsRequest]) (*connect.Response[v1.GetShopProfileSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.catalog.v1.CatalogAdminService.GetShopProfileSettings is not implemented"))
+}
+
+func (UnimplementedCatalogAdminServiceHandler) UpdateShopProfileSettings(context.Context, *connect.Request[v1.UpdateShopProfileSettingsRequest]) (*connect.Response[v1.UpdateShopProfileSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.catalog.v1.CatalogAdminService.UpdateShopProfileSettings is not implemented"))
 }

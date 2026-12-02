@@ -176,13 +176,13 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
 
 ### B1 · Beranda dan katalog ("Pilih kue")
 - **Tampil**:
-  - Logo, satu paragraf cerita toko dengan huruf awal besar (isi dari owner: **CELAH 3**).
+  - Logo, satu paragraf cerita toko dengan huruf awal besar (`StorefrontService.GetShopProfile`, `story`; diisi owner di C7). Cerita kosong → bagian ini tidak ditampilkan.
   - Kartu produk:
     - foto (`image_path`), atau ilustrasi pengganti bertulisan "Foto menyusul"
     - nama
     - "mulai Rp25.000" (varian termurah; Go sudah mengurutkan termurah dulu)
     - "Pesan paling lambat 2 hari sebelumnya" (`min_notice_hours` varian termurah)
-- **RPC**: `StorefrontService.ListShopProducts` (tanpa login; di-cache CDN 60 detik).
+- **RPC**: `StorefrontService.ListShopProducts` dan `GetShopProfile` (tanpa login; di-cache CDN 60 detik).
 - **Keadaan**: katalog kosong → "Toko sedang menyiapkan menu."
 
 ### B2 · Detail produk
@@ -247,11 +247,11 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
     - **jalan cerita** bergaya ilustrasi: Dipesan → DP masuk → Lunas → Sedang dibuat → Siap diambil → Selesai
     - isi pesanan, total, riwayat pembayaran
     - batas pelunasan
-    - **alamat dan jam ambil toko** (**CELAH 3**)
+    - **alamat toko** dan tautan peta (`GetShopProfile`), serta **jam ambil** (`ShopScheduleService.GetShopSchedule`)
 - **Aksi**:
   - **Lunasi sekarang** (tagihan pelunasan, `checkout_url`).
-  - **Hubungi toko** lewat WhatsApp (**CELAH 3**).
-- **RPC**: `CustomerOrderService.ListMyOrders`, `GetMyOrder`.
+  - **Hubungi toko** lewat WhatsApp (`whatsapp_url` dari `GetShopProfile`; tombol disembunyikan kalau toko belum mengisi nomor).
+- **RPC**: `CustomerOrderService.ListMyOrders`, `GetMyOrder`; `StorefrontService.GetShopProfile`; `ShopScheduleService.GetShopSchedule`.
 - **Keadaan**: belum ada pesanan → ilustrasi dan "Belum ada pesanan. Yuk pilih kue dulu." `NotFound` → "Pesanan tidak ditemukan."
 
 ---
@@ -351,7 +351,8 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - daftar dengan label untuk pelanggan ("Libur Lebaran")
   - **On hold** kalau masih ada order aktif: "On hold · 3 order perlu dipindah"
   - tambah dan buka lagi
-- **RPC**: `PaymentSettingsService` (semua), `ScheduleAdminService` (semua).
+- **Profil toko** (owner mengubah, kitchen melihat): cerita toko untuk beranda, alamat, tautan peta (`https://`), nomor WhatsApp toko. Pesan per field dari `FieldErrors`.
+- **RPC**: `PaymentSettingsService` (semua), `ScheduleAdminService` (semua), `CatalogAdminService.GetShopProfileSettings` / `UpdateShopProfileSettings`.
 
 ### C8 · Staf
 - **Tampil**: daftar staf: nama/email, peran (owner / kitchen), sejak kapan.
@@ -379,7 +380,7 @@ Setiap celah di bawah dipastikan dengan membaca `api/proto` (Oktober 2026). Penu
 |---|---|---|---|
 | 1 | ~~**Jumlah per varian per tanggal produksi.**~~ **Selesai (M5.3, #57).** `BatchDetail` hanya berisi total komponen; `StaffOrderSummary` hanya berisi item pertama dan jumlah item. | A6 | `variant_totals` (nama produk, nama varian, jumlah) di `BatchDetail`, disimpan oleh hitungan batch bersama total komponen |
 | 2 | ~~**Jadwal publik.**~~ **Selesai (M5.4, #59).** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `ShopScheduleService.GetShopSchedule` (modul scheduling, bukan `StorefrontService` katalog): jam ambil, hari ini, dan hari yang tidak bisa dipesan (libur beserta labelnya, pesanan ditutup, terlalu jauh), dalam rentang tanggal. "Penuh" karena kapasitas menunggu model loyang dan oven (§27) |
-| 3 | **Profil toko publik**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7) dan `StorefrontService.GetShopProfile` |
+| 3 | ~~**Profil toko publik**~~ **Selesai (M5.5, #62)**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7: `CatalogAdminService.UpdateShopProfileSettings`) dan `StorefrontService.GetShopProfile` |
 | 4 | **Staf**: cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Usul: staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp). `IdentityService`: `ListStaff`, `InviteStaff`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |
 | 5 | **Foto.** `image_path` sudah ada di produk, tetapi bucket Storage dan aturan siapa boleh meng-upload belum ada. Foto bukti pembayaran manual belum punya tempat di `RecordManualPayment` (§14). | C2, C3 | Bucket `products` (publik baca, staf tulis) dan `payment-proofs` (privat); kolom `proof_path` di pembayaran manual |
 | 6 | ~~**Kirim ulang dari antrean offline.**~~ **Selesai (M5.1, #45).** `ReceiveStock` tidak punya kunci idempotensi, jadi belanja masuk yang terkirim dua kali menjadi dua lot. `CountStock` yang terkirim dua kali mencatat dua audit. | A4, A5 | `idempotency_key` di `ReceiveStockRequest` dan `CountStockRequest`, seperti `PlaceOrderRequest` |

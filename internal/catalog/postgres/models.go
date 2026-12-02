@@ -86,6 +86,16 @@ type ProductVariant struct {
 	UpdatedAt         time.Time
 }
 
+type ShopProfile struct {
+	TenantID      uuid.UUID
+	Story         string
+	Address       string
+	MapsUrl       string
+	WhatsappPhone string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Supplier struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

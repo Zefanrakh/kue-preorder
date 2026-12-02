@@ -3901,11 +3901,205 @@ func (x *FitPreviewResponse) GetResults() []*FitResult {
 	return nil
 }
 
+type GetShopProfileSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShopProfileSettingsRequest) Reset() {
+	*x = GetShopProfileSettingsRequest{}
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShopProfileSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShopProfileSettingsRequest) ProtoMessage() {}
+
+func (x *GetShopProfileSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShopProfileSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetShopProfileSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_catalog_proto_rawDescGZIP(), []int{63}
+}
+
+type GetShopProfileSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *ShopProfile           `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShopProfileSettingsResponse) Reset() {
+	*x = GetShopProfileSettingsResponse{}
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShopProfileSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShopProfileSettingsResponse) ProtoMessage() {}
+
+func (x *GetShopProfileSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShopProfileSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetShopProfileSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_catalog_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *GetShopProfileSettingsResponse) GetProfile() *ShopProfile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+type UpdateShopProfileSettingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Each may be empty. FieldErrors name these fields.
+	Story   string `protobuf:"bytes,1,opt,name=story,proto3" json:"story,omitempty"`
+	Address string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	MapsUrl string `protobuf:"bytes,3,opt,name=maps_url,json=mapsUrl,proto3" json:"maps_url,omitempty"`
+	// As people write it, such as "0812-3456-789"; stored in E.164.
+	WhatsappPhone string `protobuf:"bytes,4,opt,name=whatsapp_phone,json=whatsappPhone,proto3" json:"whatsapp_phone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateShopProfileSettingsRequest) Reset() {
+	*x = UpdateShopProfileSettingsRequest{}
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateShopProfileSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateShopProfileSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateShopProfileSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateShopProfileSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateShopProfileSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_catalog_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *UpdateShopProfileSettingsRequest) GetStory() string {
+	if x != nil {
+		return x.Story
+	}
+	return ""
+}
+
+func (x *UpdateShopProfileSettingsRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *UpdateShopProfileSettingsRequest) GetMapsUrl() string {
+	if x != nil {
+		return x.MapsUrl
+	}
+	return ""
+}
+
+func (x *UpdateShopProfileSettingsRequest) GetWhatsappPhone() string {
+	if x != nil {
+		return x.WhatsappPhone
+	}
+	return ""
+}
+
+type UpdateShopProfileSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *ShopProfile           `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateShopProfileSettingsResponse) Reset() {
+	*x = UpdateShopProfileSettingsResponse{}
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateShopProfileSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateShopProfileSettingsResponse) ProtoMessage() {}
+
+func (x *UpdateShopProfileSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_catalog_v1_catalog_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateShopProfileSettingsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateShopProfileSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_catalog_v1_catalog_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *UpdateShopProfileSettingsResponse) GetProfile() *ShopProfile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
 var File_kuepreorder_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_kuepreorder_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"$kuepreorder/catalog/v1/catalog.proto\x12\x16kuepreorder.catalog.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd5\x01\n" +
+	"$kuepreorder/catalog/v1/catalog.proto\x12\x16kuepreorder.catalog.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a'kuepreorder/catalog/v1/storefront.proto\"\xd5\x01\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -4205,7 +4399,17 @@ const file_kuepreorder_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11FitPreviewRequest\x12=\n" +
 	"\x06points\x18\x01 \x03(\v2%.kuepreorder.catalog.v1.MeasuredPointR\x06points\"Q\n" +
 	"\x12FitPreviewResponse\x12;\n" +
-	"\aresults\x18\x01 \x03(\v2!.kuepreorder.catalog.v1.FitResultR\aresults*h\n" +
+	"\aresults\x18\x01 \x03(\v2!.kuepreorder.catalog.v1.FitResultR\aresults\"\x1f\n" +
+	"\x1dGetShopProfileSettingsRequest\"_\n" +
+	"\x1eGetShopProfileSettingsResponse\x12=\n" +
+	"\aprofile\x18\x01 \x01(\v2#.kuepreorder.catalog.v1.ShopProfileR\aprofile\"\x94\x01\n" +
+	" UpdateShopProfileSettingsRequest\x12\x14\n" +
+	"\x05story\x18\x01 \x01(\tR\x05story\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x19\n" +
+	"\bmaps_url\x18\x03 \x01(\tR\amapsUrl\x12%\n" +
+	"\x0ewhatsapp_phone\x18\x04 \x01(\tR\rwhatsappPhone\"b\n" +
+	"!UpdateShopProfileSettingsResponse\x12=\n" +
+	"\aprofile\x18\x01 \x01(\v2#.kuepreorder.catalog.v1.ShopProfileR\aprofile*h\n" +
 	"\bBaseUnit\x12\x19\n" +
 	"\x15BASE_UNIT_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eBASE_UNIT_GRAM\x10\x01\x12\x18\n" +
@@ -4225,7 +4429,7 @@ const file_kuepreorder_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11MODEL_TYPE_AFFINE\x10\x01\x12\x14\n" +
 	"\x10MODEL_TYPE_POWER\x10\x02\x12\x18\n" +
 	"\x14MODEL_TYPE_PIECEWISE\x10\x03\x12\x16\n" +
-	"\x12MODEL_TYPE_FORMULA\x10\x042\xbe\x17\n" +
+	"\x12MODEL_TYPE_FORMULA\x10\x042\xe0\x19\n" +
 	"\x13CatalogAdminService\x12n\n" +
 	"\fListProducts\x12+.kuepreorder.catalog.v1.ListProductsRequest\x1a,.kuepreorder.catalog.v1.ListProductsResponse\"\x03\x90\x02\x01\x12l\n" +
 	"\rCreateProduct\x12,.kuepreorder.catalog.v1.CreateProductRequest\x1a-.kuepreorder.catalog.v1.CreateProductResponse\x12l\n" +
@@ -4255,7 +4459,9 @@ const file_kuepreorder_catalog_v1_catalog_proto_rawDesc = "" +
 	"\rSetRecipeLine\x12,.kuepreorder.catalog.v1.SetRecipeLineRequest\x1a-.kuepreorder.catalog.v1.SetRecipeLineResponse\x12u\n" +
 	"\x10RemoveRecipeLine\x12/.kuepreorder.catalog.v1.RemoveRecipeLineRequest\x1a0.kuepreorder.catalog.v1.RemoveRecipeLineResponse\x12h\n" +
 	"\n" +
-	"FitPreview\x12).kuepreorder.catalog.v1.FitPreviewRequest\x1a*.kuepreorder.catalog.v1.FitPreviewResponse\"\x03\x90\x02\x01B\xf3\x01\n" +
+	"FitPreview\x12).kuepreorder.catalog.v1.FitPreviewRequest\x1a*.kuepreorder.catalog.v1.FitPreviewResponse\"\x03\x90\x02\x01\x12\x8c\x01\n" +
+	"\x16GetShopProfileSettings\x125.kuepreorder.catalog.v1.GetShopProfileSettingsRequest\x1a6.kuepreorder.catalog.v1.GetShopProfileSettingsResponse\"\x03\x90\x02\x01\x12\x90\x01\n" +
+	"\x19UpdateShopProfileSettings\x128.kuepreorder.catalog.v1.UpdateShopProfileSettingsRequest\x1a9.kuepreorder.catalog.v1.UpdateShopProfileSettingsResponseB\xf3\x01\n" +
 	"\x1acom.kuepreorder.catalog.v1B\fCatalogProtoP\x01ZMgithub.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1;catalogv1\xa2\x02\x03KCX\xaa\x02\x16Kuepreorder.Catalog.V1\xca\x02\x16Kuepreorder\\Catalog\\V1\xe2\x02\"Kuepreorder\\Catalog\\V1\\GPBMetadata\xea\x02\x18Kuepreorder::Catalog::V1b\x06proto3"
 
 var (
@@ -4271,103 +4477,108 @@ func file_kuepreorder_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_kuepreorder_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_kuepreorder_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_kuepreorder_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_kuepreorder_catalog_v1_catalog_proto_goTypes = []any{
-	(BaseUnit)(0),                         // 0: kuepreorder.catalog.v1.BaseUnit
-	(LeftoverPolicy)(0),                   // 1: kuepreorder.catalog.v1.LeftoverPolicy
-	(ProcurementAdapter)(0),               // 2: kuepreorder.catalog.v1.ProcurementAdapter
-	(ModelType)(0),                        // 3: kuepreorder.catalog.v1.ModelType
-	(*Product)(nil),                       // 4: kuepreorder.catalog.v1.Product
-	(*Variant)(nil),                       // 5: kuepreorder.catalog.v1.Variant
-	(*Component)(nil),                     // 6: kuepreorder.catalog.v1.Component
-	(*Ingredient)(nil),                    // 7: kuepreorder.catalog.v1.Ingredient
-	(*Supplier)(nil),                      // 8: kuepreorder.catalog.v1.Supplier
-	(*Pack)(nil),                          // 9: kuepreorder.catalog.v1.Pack
-	(*VariantComponent)(nil),              // 10: kuepreorder.catalog.v1.VariantComponent
-	(*MeasuredPoint)(nil),                 // 11: kuepreorder.catalog.v1.MeasuredPoint
-	(*RecipeLine)(nil),                    // 12: kuepreorder.catalog.v1.RecipeLine
-	(*FitResult)(nil),                     // 13: kuepreorder.catalog.v1.FitResult
-	(*CurvePoint)(nil),                    // 14: kuepreorder.catalog.v1.CurvePoint
-	(*ListProductsRequest)(nil),           // 15: kuepreorder.catalog.v1.ListProductsRequest
-	(*ListProductsResponse)(nil),          // 16: kuepreorder.catalog.v1.ListProductsResponse
-	(*CreateProductRequest)(nil),          // 17: kuepreorder.catalog.v1.CreateProductRequest
-	(*CreateProductResponse)(nil),         // 18: kuepreorder.catalog.v1.CreateProductResponse
-	(*UpdateProductRequest)(nil),          // 19: kuepreorder.catalog.v1.UpdateProductRequest
-	(*UpdateProductResponse)(nil),         // 20: kuepreorder.catalog.v1.UpdateProductResponse
-	(*ListVariantsRequest)(nil),           // 21: kuepreorder.catalog.v1.ListVariantsRequest
-	(*ListVariantsResponse)(nil),          // 22: kuepreorder.catalog.v1.ListVariantsResponse
-	(*CreateVariantRequest)(nil),          // 23: kuepreorder.catalog.v1.CreateVariantRequest
-	(*CreateVariantResponse)(nil),         // 24: kuepreorder.catalog.v1.CreateVariantResponse
-	(*UpdateVariantRequest)(nil),          // 25: kuepreorder.catalog.v1.UpdateVariantRequest
-	(*UpdateVariantResponse)(nil),         // 26: kuepreorder.catalog.v1.UpdateVariantResponse
-	(*ChangeVariantPriceRequest)(nil),     // 27: kuepreorder.catalog.v1.ChangeVariantPriceRequest
-	(*ChangeVariantPriceResponse)(nil),    // 28: kuepreorder.catalog.v1.ChangeVariantPriceResponse
-	(*ListComponentsRequest)(nil),         // 29: kuepreorder.catalog.v1.ListComponentsRequest
-	(*ListComponentsResponse)(nil),        // 30: kuepreorder.catalog.v1.ListComponentsResponse
-	(*CreateComponentRequest)(nil),        // 31: kuepreorder.catalog.v1.CreateComponentRequest
-	(*CreateComponentResponse)(nil),       // 32: kuepreorder.catalog.v1.CreateComponentResponse
-	(*UpdateComponentRequest)(nil),        // 33: kuepreorder.catalog.v1.UpdateComponentRequest
-	(*UpdateComponentResponse)(nil),       // 34: kuepreorder.catalog.v1.UpdateComponentResponse
-	(*ListIngredientsRequest)(nil),        // 35: kuepreorder.catalog.v1.ListIngredientsRequest
-	(*ListIngredientsResponse)(nil),       // 36: kuepreorder.catalog.v1.ListIngredientsResponse
-	(*CreateIngredientRequest)(nil),       // 37: kuepreorder.catalog.v1.CreateIngredientRequest
-	(*CreateIngredientResponse)(nil),      // 38: kuepreorder.catalog.v1.CreateIngredientResponse
-	(*UpdateIngredientRequest)(nil),       // 39: kuepreorder.catalog.v1.UpdateIngredientRequest
-	(*UpdateIngredientResponse)(nil),      // 40: kuepreorder.catalog.v1.UpdateIngredientResponse
-	(*ListSuppliersRequest)(nil),          // 41: kuepreorder.catalog.v1.ListSuppliersRequest
-	(*ListSuppliersResponse)(nil),         // 42: kuepreorder.catalog.v1.ListSuppliersResponse
-	(*CreateSupplierRequest)(nil),         // 43: kuepreorder.catalog.v1.CreateSupplierRequest
-	(*CreateSupplierResponse)(nil),        // 44: kuepreorder.catalog.v1.CreateSupplierResponse
-	(*UpdateSupplierRequest)(nil),         // 45: kuepreorder.catalog.v1.UpdateSupplierRequest
-	(*UpdateSupplierResponse)(nil),        // 46: kuepreorder.catalog.v1.UpdateSupplierResponse
-	(*ListPacksRequest)(nil),              // 47: kuepreorder.catalog.v1.ListPacksRequest
-	(*ListPacksResponse)(nil),             // 48: kuepreorder.catalog.v1.ListPacksResponse
-	(*CreatePackRequest)(nil),             // 49: kuepreorder.catalog.v1.CreatePackRequest
-	(*CreatePackResponse)(nil),            // 50: kuepreorder.catalog.v1.CreatePackResponse
-	(*UpdatePackRequest)(nil),             // 51: kuepreorder.catalog.v1.UpdatePackRequest
-	(*UpdatePackResponse)(nil),            // 52: kuepreorder.catalog.v1.UpdatePackResponse
-	(*SetDefaultPackRequest)(nil),         // 53: kuepreorder.catalog.v1.SetDefaultPackRequest
-	(*SetDefaultPackResponse)(nil),        // 54: kuepreorder.catalog.v1.SetDefaultPackResponse
-	(*ListVariantComponentsRequest)(nil),  // 55: kuepreorder.catalog.v1.ListVariantComponentsRequest
-	(*ListVariantComponentsResponse)(nil), // 56: kuepreorder.catalog.v1.ListVariantComponentsResponse
-	(*SetVariantComponentsRequest)(nil),   // 57: kuepreorder.catalog.v1.SetVariantComponentsRequest
-	(*SetVariantComponentsResponse)(nil),  // 58: kuepreorder.catalog.v1.SetVariantComponentsResponse
-	(*ListRecipeLinesRequest)(nil),        // 59: kuepreorder.catalog.v1.ListRecipeLinesRequest
-	(*ListRecipeLinesResponse)(nil),       // 60: kuepreorder.catalog.v1.ListRecipeLinesResponse
-	(*SetRecipeLineRequest)(nil),          // 61: kuepreorder.catalog.v1.SetRecipeLineRequest
-	(*SetRecipeLineResponse)(nil),         // 62: kuepreorder.catalog.v1.SetRecipeLineResponse
-	(*RemoveRecipeLineRequest)(nil),       // 63: kuepreorder.catalog.v1.RemoveRecipeLineRequest
-	(*RemoveRecipeLineResponse)(nil),      // 64: kuepreorder.catalog.v1.RemoveRecipeLineResponse
-	(*FitPreviewRequest)(nil),             // 65: kuepreorder.catalog.v1.FitPreviewRequest
-	(*FitPreviewResponse)(nil),            // 66: kuepreorder.catalog.v1.FitPreviewResponse
-	nil,                                   // 67: kuepreorder.catalog.v1.Variant.OptionsEntry
-	nil,                                   // 68: kuepreorder.catalog.v1.CreateVariantRequest.OptionsEntry
-	nil,                                   // 69: kuepreorder.catalog.v1.UpdateVariantRequest.OptionsEntry
-	(*timestamppb.Timestamp)(nil),         // 70: google.protobuf.Timestamp
+	(BaseUnit)(0),                             // 0: kuepreorder.catalog.v1.BaseUnit
+	(LeftoverPolicy)(0),                       // 1: kuepreorder.catalog.v1.LeftoverPolicy
+	(ProcurementAdapter)(0),                   // 2: kuepreorder.catalog.v1.ProcurementAdapter
+	(ModelType)(0),                            // 3: kuepreorder.catalog.v1.ModelType
+	(*Product)(nil),                           // 4: kuepreorder.catalog.v1.Product
+	(*Variant)(nil),                           // 5: kuepreorder.catalog.v1.Variant
+	(*Component)(nil),                         // 6: kuepreorder.catalog.v1.Component
+	(*Ingredient)(nil),                        // 7: kuepreorder.catalog.v1.Ingredient
+	(*Supplier)(nil),                          // 8: kuepreorder.catalog.v1.Supplier
+	(*Pack)(nil),                              // 9: kuepreorder.catalog.v1.Pack
+	(*VariantComponent)(nil),                  // 10: kuepreorder.catalog.v1.VariantComponent
+	(*MeasuredPoint)(nil),                     // 11: kuepreorder.catalog.v1.MeasuredPoint
+	(*RecipeLine)(nil),                        // 12: kuepreorder.catalog.v1.RecipeLine
+	(*FitResult)(nil),                         // 13: kuepreorder.catalog.v1.FitResult
+	(*CurvePoint)(nil),                        // 14: kuepreorder.catalog.v1.CurvePoint
+	(*ListProductsRequest)(nil),               // 15: kuepreorder.catalog.v1.ListProductsRequest
+	(*ListProductsResponse)(nil),              // 16: kuepreorder.catalog.v1.ListProductsResponse
+	(*CreateProductRequest)(nil),              // 17: kuepreorder.catalog.v1.CreateProductRequest
+	(*CreateProductResponse)(nil),             // 18: kuepreorder.catalog.v1.CreateProductResponse
+	(*UpdateProductRequest)(nil),              // 19: kuepreorder.catalog.v1.UpdateProductRequest
+	(*UpdateProductResponse)(nil),             // 20: kuepreorder.catalog.v1.UpdateProductResponse
+	(*ListVariantsRequest)(nil),               // 21: kuepreorder.catalog.v1.ListVariantsRequest
+	(*ListVariantsResponse)(nil),              // 22: kuepreorder.catalog.v1.ListVariantsResponse
+	(*CreateVariantRequest)(nil),              // 23: kuepreorder.catalog.v1.CreateVariantRequest
+	(*CreateVariantResponse)(nil),             // 24: kuepreorder.catalog.v1.CreateVariantResponse
+	(*UpdateVariantRequest)(nil),              // 25: kuepreorder.catalog.v1.UpdateVariantRequest
+	(*UpdateVariantResponse)(nil),             // 26: kuepreorder.catalog.v1.UpdateVariantResponse
+	(*ChangeVariantPriceRequest)(nil),         // 27: kuepreorder.catalog.v1.ChangeVariantPriceRequest
+	(*ChangeVariantPriceResponse)(nil),        // 28: kuepreorder.catalog.v1.ChangeVariantPriceResponse
+	(*ListComponentsRequest)(nil),             // 29: kuepreorder.catalog.v1.ListComponentsRequest
+	(*ListComponentsResponse)(nil),            // 30: kuepreorder.catalog.v1.ListComponentsResponse
+	(*CreateComponentRequest)(nil),            // 31: kuepreorder.catalog.v1.CreateComponentRequest
+	(*CreateComponentResponse)(nil),           // 32: kuepreorder.catalog.v1.CreateComponentResponse
+	(*UpdateComponentRequest)(nil),            // 33: kuepreorder.catalog.v1.UpdateComponentRequest
+	(*UpdateComponentResponse)(nil),           // 34: kuepreorder.catalog.v1.UpdateComponentResponse
+	(*ListIngredientsRequest)(nil),            // 35: kuepreorder.catalog.v1.ListIngredientsRequest
+	(*ListIngredientsResponse)(nil),           // 36: kuepreorder.catalog.v1.ListIngredientsResponse
+	(*CreateIngredientRequest)(nil),           // 37: kuepreorder.catalog.v1.CreateIngredientRequest
+	(*CreateIngredientResponse)(nil),          // 38: kuepreorder.catalog.v1.CreateIngredientResponse
+	(*UpdateIngredientRequest)(nil),           // 39: kuepreorder.catalog.v1.UpdateIngredientRequest
+	(*UpdateIngredientResponse)(nil),          // 40: kuepreorder.catalog.v1.UpdateIngredientResponse
+	(*ListSuppliersRequest)(nil),              // 41: kuepreorder.catalog.v1.ListSuppliersRequest
+	(*ListSuppliersResponse)(nil),             // 42: kuepreorder.catalog.v1.ListSuppliersResponse
+	(*CreateSupplierRequest)(nil),             // 43: kuepreorder.catalog.v1.CreateSupplierRequest
+	(*CreateSupplierResponse)(nil),            // 44: kuepreorder.catalog.v1.CreateSupplierResponse
+	(*UpdateSupplierRequest)(nil),             // 45: kuepreorder.catalog.v1.UpdateSupplierRequest
+	(*UpdateSupplierResponse)(nil),            // 46: kuepreorder.catalog.v1.UpdateSupplierResponse
+	(*ListPacksRequest)(nil),                  // 47: kuepreorder.catalog.v1.ListPacksRequest
+	(*ListPacksResponse)(nil),                 // 48: kuepreorder.catalog.v1.ListPacksResponse
+	(*CreatePackRequest)(nil),                 // 49: kuepreorder.catalog.v1.CreatePackRequest
+	(*CreatePackResponse)(nil),                // 50: kuepreorder.catalog.v1.CreatePackResponse
+	(*UpdatePackRequest)(nil),                 // 51: kuepreorder.catalog.v1.UpdatePackRequest
+	(*UpdatePackResponse)(nil),                // 52: kuepreorder.catalog.v1.UpdatePackResponse
+	(*SetDefaultPackRequest)(nil),             // 53: kuepreorder.catalog.v1.SetDefaultPackRequest
+	(*SetDefaultPackResponse)(nil),            // 54: kuepreorder.catalog.v1.SetDefaultPackResponse
+	(*ListVariantComponentsRequest)(nil),      // 55: kuepreorder.catalog.v1.ListVariantComponentsRequest
+	(*ListVariantComponentsResponse)(nil),     // 56: kuepreorder.catalog.v1.ListVariantComponentsResponse
+	(*SetVariantComponentsRequest)(nil),       // 57: kuepreorder.catalog.v1.SetVariantComponentsRequest
+	(*SetVariantComponentsResponse)(nil),      // 58: kuepreorder.catalog.v1.SetVariantComponentsResponse
+	(*ListRecipeLinesRequest)(nil),            // 59: kuepreorder.catalog.v1.ListRecipeLinesRequest
+	(*ListRecipeLinesResponse)(nil),           // 60: kuepreorder.catalog.v1.ListRecipeLinesResponse
+	(*SetRecipeLineRequest)(nil),              // 61: kuepreorder.catalog.v1.SetRecipeLineRequest
+	(*SetRecipeLineResponse)(nil),             // 62: kuepreorder.catalog.v1.SetRecipeLineResponse
+	(*RemoveRecipeLineRequest)(nil),           // 63: kuepreorder.catalog.v1.RemoveRecipeLineRequest
+	(*RemoveRecipeLineResponse)(nil),          // 64: kuepreorder.catalog.v1.RemoveRecipeLineResponse
+	(*FitPreviewRequest)(nil),                 // 65: kuepreorder.catalog.v1.FitPreviewRequest
+	(*FitPreviewResponse)(nil),                // 66: kuepreorder.catalog.v1.FitPreviewResponse
+	(*GetShopProfileSettingsRequest)(nil),     // 67: kuepreorder.catalog.v1.GetShopProfileSettingsRequest
+	(*GetShopProfileSettingsResponse)(nil),    // 68: kuepreorder.catalog.v1.GetShopProfileSettingsResponse
+	(*UpdateShopProfileSettingsRequest)(nil),  // 69: kuepreorder.catalog.v1.UpdateShopProfileSettingsRequest
+	(*UpdateShopProfileSettingsResponse)(nil), // 70: kuepreorder.catalog.v1.UpdateShopProfileSettingsResponse
+	nil,                           // 71: kuepreorder.catalog.v1.Variant.OptionsEntry
+	nil,                           // 72: kuepreorder.catalog.v1.CreateVariantRequest.OptionsEntry
+	nil,                           // 73: kuepreorder.catalog.v1.UpdateVariantRequest.OptionsEntry
+	(*timestamppb.Timestamp)(nil), // 74: google.protobuf.Timestamp
+	(*ShopProfile)(nil),           // 75: kuepreorder.catalog.v1.ShopProfile
 }
 var file_kuepreorder_catalog_v1_catalog_proto_depIdxs = []int32{
-	70, // 0: kuepreorder.catalog.v1.Product.updated_at:type_name -> google.protobuf.Timestamp
-	67, // 1: kuepreorder.catalog.v1.Variant.options:type_name -> kuepreorder.catalog.v1.Variant.OptionsEntry
-	70, // 2: kuepreorder.catalog.v1.Variant.updated_at:type_name -> google.protobuf.Timestamp
-	70, // 3: kuepreorder.catalog.v1.Component.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 0: kuepreorder.catalog.v1.Product.updated_at:type_name -> google.protobuf.Timestamp
+	71, // 1: kuepreorder.catalog.v1.Variant.options:type_name -> kuepreorder.catalog.v1.Variant.OptionsEntry
+	74, // 2: kuepreorder.catalog.v1.Variant.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 3: kuepreorder.catalog.v1.Component.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: kuepreorder.catalog.v1.Ingredient.base_unit:type_name -> kuepreorder.catalog.v1.BaseUnit
 	1,  // 5: kuepreorder.catalog.v1.Ingredient.leftover_policy:type_name -> kuepreorder.catalog.v1.LeftoverPolicy
-	70, // 6: kuepreorder.catalog.v1.Ingredient.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 6: kuepreorder.catalog.v1.Ingredient.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: kuepreorder.catalog.v1.Supplier.adapter:type_name -> kuepreorder.catalog.v1.ProcurementAdapter
-	70, // 8: kuepreorder.catalog.v1.Supplier.updated_at:type_name -> google.protobuf.Timestamp
-	70, // 9: kuepreorder.catalog.v1.Pack.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 8: kuepreorder.catalog.v1.Supplier.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 9: kuepreorder.catalog.v1.Pack.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 10: kuepreorder.catalog.v1.RecipeLine.model_type:type_name -> kuepreorder.catalog.v1.ModelType
 	11, // 11: kuepreorder.catalog.v1.RecipeLine.points:type_name -> kuepreorder.catalog.v1.MeasuredPoint
-	70, // 12: kuepreorder.catalog.v1.RecipeLine.updated_at:type_name -> google.protobuf.Timestamp
+	74, // 12: kuepreorder.catalog.v1.RecipeLine.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 13: kuepreorder.catalog.v1.FitResult.model_type:type_name -> kuepreorder.catalog.v1.ModelType
 	14, // 14: kuepreorder.catalog.v1.FitResult.curve:type_name -> kuepreorder.catalog.v1.CurvePoint
 	4,  // 15: kuepreorder.catalog.v1.ListProductsResponse.products:type_name -> kuepreorder.catalog.v1.Product
 	4,  // 16: kuepreorder.catalog.v1.CreateProductResponse.product:type_name -> kuepreorder.catalog.v1.Product
 	4,  // 17: kuepreorder.catalog.v1.UpdateProductResponse.product:type_name -> kuepreorder.catalog.v1.Product
 	5,  // 18: kuepreorder.catalog.v1.ListVariantsResponse.variants:type_name -> kuepreorder.catalog.v1.Variant
-	68, // 19: kuepreorder.catalog.v1.CreateVariantRequest.options:type_name -> kuepreorder.catalog.v1.CreateVariantRequest.OptionsEntry
+	72, // 19: kuepreorder.catalog.v1.CreateVariantRequest.options:type_name -> kuepreorder.catalog.v1.CreateVariantRequest.OptionsEntry
 	5,  // 20: kuepreorder.catalog.v1.CreateVariantResponse.variant:type_name -> kuepreorder.catalog.v1.Variant
-	69, // 21: kuepreorder.catalog.v1.UpdateVariantRequest.options:type_name -> kuepreorder.catalog.v1.UpdateVariantRequest.OptionsEntry
+	73, // 21: kuepreorder.catalog.v1.UpdateVariantRequest.options:type_name -> kuepreorder.catalog.v1.UpdateVariantRequest.OptionsEntry
 	5,  // 22: kuepreorder.catalog.v1.UpdateVariantResponse.variant:type_name -> kuepreorder.catalog.v1.Variant
 	5,  // 23: kuepreorder.catalog.v1.ChangeVariantPriceResponse.variant:type_name -> kuepreorder.catalog.v1.Variant
 	6,  // 24: kuepreorder.catalog.v1.ListComponentsResponse.components:type_name -> kuepreorder.catalog.v1.Component
@@ -4398,63 +4609,69 @@ var file_kuepreorder_catalog_v1_catalog_proto_depIdxs = []int32{
 	12, // 49: kuepreorder.catalog.v1.SetRecipeLineResponse.line:type_name -> kuepreorder.catalog.v1.RecipeLine
 	11, // 50: kuepreorder.catalog.v1.FitPreviewRequest.points:type_name -> kuepreorder.catalog.v1.MeasuredPoint
 	13, // 51: kuepreorder.catalog.v1.FitPreviewResponse.results:type_name -> kuepreorder.catalog.v1.FitResult
-	15, // 52: kuepreorder.catalog.v1.CatalogAdminService.ListProducts:input_type -> kuepreorder.catalog.v1.ListProductsRequest
-	17, // 53: kuepreorder.catalog.v1.CatalogAdminService.CreateProduct:input_type -> kuepreorder.catalog.v1.CreateProductRequest
-	19, // 54: kuepreorder.catalog.v1.CatalogAdminService.UpdateProduct:input_type -> kuepreorder.catalog.v1.UpdateProductRequest
-	21, // 55: kuepreorder.catalog.v1.CatalogAdminService.ListVariants:input_type -> kuepreorder.catalog.v1.ListVariantsRequest
-	23, // 56: kuepreorder.catalog.v1.CatalogAdminService.CreateVariant:input_type -> kuepreorder.catalog.v1.CreateVariantRequest
-	25, // 57: kuepreorder.catalog.v1.CatalogAdminService.UpdateVariant:input_type -> kuepreorder.catalog.v1.UpdateVariantRequest
-	27, // 58: kuepreorder.catalog.v1.CatalogAdminService.ChangeVariantPrice:input_type -> kuepreorder.catalog.v1.ChangeVariantPriceRequest
-	29, // 59: kuepreorder.catalog.v1.CatalogAdminService.ListComponents:input_type -> kuepreorder.catalog.v1.ListComponentsRequest
-	31, // 60: kuepreorder.catalog.v1.CatalogAdminService.CreateComponent:input_type -> kuepreorder.catalog.v1.CreateComponentRequest
-	33, // 61: kuepreorder.catalog.v1.CatalogAdminService.UpdateComponent:input_type -> kuepreorder.catalog.v1.UpdateComponentRequest
-	35, // 62: kuepreorder.catalog.v1.CatalogAdminService.ListIngredients:input_type -> kuepreorder.catalog.v1.ListIngredientsRequest
-	37, // 63: kuepreorder.catalog.v1.CatalogAdminService.CreateIngredient:input_type -> kuepreorder.catalog.v1.CreateIngredientRequest
-	39, // 64: kuepreorder.catalog.v1.CatalogAdminService.UpdateIngredient:input_type -> kuepreorder.catalog.v1.UpdateIngredientRequest
-	41, // 65: kuepreorder.catalog.v1.CatalogAdminService.ListSuppliers:input_type -> kuepreorder.catalog.v1.ListSuppliersRequest
-	43, // 66: kuepreorder.catalog.v1.CatalogAdminService.CreateSupplier:input_type -> kuepreorder.catalog.v1.CreateSupplierRequest
-	45, // 67: kuepreorder.catalog.v1.CatalogAdminService.UpdateSupplier:input_type -> kuepreorder.catalog.v1.UpdateSupplierRequest
-	47, // 68: kuepreorder.catalog.v1.CatalogAdminService.ListPacks:input_type -> kuepreorder.catalog.v1.ListPacksRequest
-	49, // 69: kuepreorder.catalog.v1.CatalogAdminService.CreatePack:input_type -> kuepreorder.catalog.v1.CreatePackRequest
-	51, // 70: kuepreorder.catalog.v1.CatalogAdminService.UpdatePack:input_type -> kuepreorder.catalog.v1.UpdatePackRequest
-	53, // 71: kuepreorder.catalog.v1.CatalogAdminService.SetDefaultPack:input_type -> kuepreorder.catalog.v1.SetDefaultPackRequest
-	55, // 72: kuepreorder.catalog.v1.CatalogAdminService.ListVariantComponents:input_type -> kuepreorder.catalog.v1.ListVariantComponentsRequest
-	57, // 73: kuepreorder.catalog.v1.CatalogAdminService.SetVariantComponents:input_type -> kuepreorder.catalog.v1.SetVariantComponentsRequest
-	59, // 74: kuepreorder.catalog.v1.CatalogAdminService.ListRecipeLines:input_type -> kuepreorder.catalog.v1.ListRecipeLinesRequest
-	61, // 75: kuepreorder.catalog.v1.CatalogAdminService.SetRecipeLine:input_type -> kuepreorder.catalog.v1.SetRecipeLineRequest
-	63, // 76: kuepreorder.catalog.v1.CatalogAdminService.RemoveRecipeLine:input_type -> kuepreorder.catalog.v1.RemoveRecipeLineRequest
-	65, // 77: kuepreorder.catalog.v1.CatalogAdminService.FitPreview:input_type -> kuepreorder.catalog.v1.FitPreviewRequest
-	16, // 78: kuepreorder.catalog.v1.CatalogAdminService.ListProducts:output_type -> kuepreorder.catalog.v1.ListProductsResponse
-	18, // 79: kuepreorder.catalog.v1.CatalogAdminService.CreateProduct:output_type -> kuepreorder.catalog.v1.CreateProductResponse
-	20, // 80: kuepreorder.catalog.v1.CatalogAdminService.UpdateProduct:output_type -> kuepreorder.catalog.v1.UpdateProductResponse
-	22, // 81: kuepreorder.catalog.v1.CatalogAdminService.ListVariants:output_type -> kuepreorder.catalog.v1.ListVariantsResponse
-	24, // 82: kuepreorder.catalog.v1.CatalogAdminService.CreateVariant:output_type -> kuepreorder.catalog.v1.CreateVariantResponse
-	26, // 83: kuepreorder.catalog.v1.CatalogAdminService.UpdateVariant:output_type -> kuepreorder.catalog.v1.UpdateVariantResponse
-	28, // 84: kuepreorder.catalog.v1.CatalogAdminService.ChangeVariantPrice:output_type -> kuepreorder.catalog.v1.ChangeVariantPriceResponse
-	30, // 85: kuepreorder.catalog.v1.CatalogAdminService.ListComponents:output_type -> kuepreorder.catalog.v1.ListComponentsResponse
-	32, // 86: kuepreorder.catalog.v1.CatalogAdminService.CreateComponent:output_type -> kuepreorder.catalog.v1.CreateComponentResponse
-	34, // 87: kuepreorder.catalog.v1.CatalogAdminService.UpdateComponent:output_type -> kuepreorder.catalog.v1.UpdateComponentResponse
-	36, // 88: kuepreorder.catalog.v1.CatalogAdminService.ListIngredients:output_type -> kuepreorder.catalog.v1.ListIngredientsResponse
-	38, // 89: kuepreorder.catalog.v1.CatalogAdminService.CreateIngredient:output_type -> kuepreorder.catalog.v1.CreateIngredientResponse
-	40, // 90: kuepreorder.catalog.v1.CatalogAdminService.UpdateIngredient:output_type -> kuepreorder.catalog.v1.UpdateIngredientResponse
-	42, // 91: kuepreorder.catalog.v1.CatalogAdminService.ListSuppliers:output_type -> kuepreorder.catalog.v1.ListSuppliersResponse
-	44, // 92: kuepreorder.catalog.v1.CatalogAdminService.CreateSupplier:output_type -> kuepreorder.catalog.v1.CreateSupplierResponse
-	46, // 93: kuepreorder.catalog.v1.CatalogAdminService.UpdateSupplier:output_type -> kuepreorder.catalog.v1.UpdateSupplierResponse
-	48, // 94: kuepreorder.catalog.v1.CatalogAdminService.ListPacks:output_type -> kuepreorder.catalog.v1.ListPacksResponse
-	50, // 95: kuepreorder.catalog.v1.CatalogAdminService.CreatePack:output_type -> kuepreorder.catalog.v1.CreatePackResponse
-	52, // 96: kuepreorder.catalog.v1.CatalogAdminService.UpdatePack:output_type -> kuepreorder.catalog.v1.UpdatePackResponse
-	54, // 97: kuepreorder.catalog.v1.CatalogAdminService.SetDefaultPack:output_type -> kuepreorder.catalog.v1.SetDefaultPackResponse
-	56, // 98: kuepreorder.catalog.v1.CatalogAdminService.ListVariantComponents:output_type -> kuepreorder.catalog.v1.ListVariantComponentsResponse
-	58, // 99: kuepreorder.catalog.v1.CatalogAdminService.SetVariantComponents:output_type -> kuepreorder.catalog.v1.SetVariantComponentsResponse
-	60, // 100: kuepreorder.catalog.v1.CatalogAdminService.ListRecipeLines:output_type -> kuepreorder.catalog.v1.ListRecipeLinesResponse
-	62, // 101: kuepreorder.catalog.v1.CatalogAdminService.SetRecipeLine:output_type -> kuepreorder.catalog.v1.SetRecipeLineResponse
-	64, // 102: kuepreorder.catalog.v1.CatalogAdminService.RemoveRecipeLine:output_type -> kuepreorder.catalog.v1.RemoveRecipeLineResponse
-	66, // 103: kuepreorder.catalog.v1.CatalogAdminService.FitPreview:output_type -> kuepreorder.catalog.v1.FitPreviewResponse
-	78, // [78:104] is the sub-list for method output_type
-	52, // [52:78] is the sub-list for method input_type
-	52, // [52:52] is the sub-list for extension type_name
-	52, // [52:52] is the sub-list for extension extendee
-	0,  // [0:52] is the sub-list for field type_name
+	75, // 52: kuepreorder.catalog.v1.GetShopProfileSettingsResponse.profile:type_name -> kuepreorder.catalog.v1.ShopProfile
+	75, // 53: kuepreorder.catalog.v1.UpdateShopProfileSettingsResponse.profile:type_name -> kuepreorder.catalog.v1.ShopProfile
+	15, // 54: kuepreorder.catalog.v1.CatalogAdminService.ListProducts:input_type -> kuepreorder.catalog.v1.ListProductsRequest
+	17, // 55: kuepreorder.catalog.v1.CatalogAdminService.CreateProduct:input_type -> kuepreorder.catalog.v1.CreateProductRequest
+	19, // 56: kuepreorder.catalog.v1.CatalogAdminService.UpdateProduct:input_type -> kuepreorder.catalog.v1.UpdateProductRequest
+	21, // 57: kuepreorder.catalog.v1.CatalogAdminService.ListVariants:input_type -> kuepreorder.catalog.v1.ListVariantsRequest
+	23, // 58: kuepreorder.catalog.v1.CatalogAdminService.CreateVariant:input_type -> kuepreorder.catalog.v1.CreateVariantRequest
+	25, // 59: kuepreorder.catalog.v1.CatalogAdminService.UpdateVariant:input_type -> kuepreorder.catalog.v1.UpdateVariantRequest
+	27, // 60: kuepreorder.catalog.v1.CatalogAdminService.ChangeVariantPrice:input_type -> kuepreorder.catalog.v1.ChangeVariantPriceRequest
+	29, // 61: kuepreorder.catalog.v1.CatalogAdminService.ListComponents:input_type -> kuepreorder.catalog.v1.ListComponentsRequest
+	31, // 62: kuepreorder.catalog.v1.CatalogAdminService.CreateComponent:input_type -> kuepreorder.catalog.v1.CreateComponentRequest
+	33, // 63: kuepreorder.catalog.v1.CatalogAdminService.UpdateComponent:input_type -> kuepreorder.catalog.v1.UpdateComponentRequest
+	35, // 64: kuepreorder.catalog.v1.CatalogAdminService.ListIngredients:input_type -> kuepreorder.catalog.v1.ListIngredientsRequest
+	37, // 65: kuepreorder.catalog.v1.CatalogAdminService.CreateIngredient:input_type -> kuepreorder.catalog.v1.CreateIngredientRequest
+	39, // 66: kuepreorder.catalog.v1.CatalogAdminService.UpdateIngredient:input_type -> kuepreorder.catalog.v1.UpdateIngredientRequest
+	41, // 67: kuepreorder.catalog.v1.CatalogAdminService.ListSuppliers:input_type -> kuepreorder.catalog.v1.ListSuppliersRequest
+	43, // 68: kuepreorder.catalog.v1.CatalogAdminService.CreateSupplier:input_type -> kuepreorder.catalog.v1.CreateSupplierRequest
+	45, // 69: kuepreorder.catalog.v1.CatalogAdminService.UpdateSupplier:input_type -> kuepreorder.catalog.v1.UpdateSupplierRequest
+	47, // 70: kuepreorder.catalog.v1.CatalogAdminService.ListPacks:input_type -> kuepreorder.catalog.v1.ListPacksRequest
+	49, // 71: kuepreorder.catalog.v1.CatalogAdminService.CreatePack:input_type -> kuepreorder.catalog.v1.CreatePackRequest
+	51, // 72: kuepreorder.catalog.v1.CatalogAdminService.UpdatePack:input_type -> kuepreorder.catalog.v1.UpdatePackRequest
+	53, // 73: kuepreorder.catalog.v1.CatalogAdminService.SetDefaultPack:input_type -> kuepreorder.catalog.v1.SetDefaultPackRequest
+	55, // 74: kuepreorder.catalog.v1.CatalogAdminService.ListVariantComponents:input_type -> kuepreorder.catalog.v1.ListVariantComponentsRequest
+	57, // 75: kuepreorder.catalog.v1.CatalogAdminService.SetVariantComponents:input_type -> kuepreorder.catalog.v1.SetVariantComponentsRequest
+	59, // 76: kuepreorder.catalog.v1.CatalogAdminService.ListRecipeLines:input_type -> kuepreorder.catalog.v1.ListRecipeLinesRequest
+	61, // 77: kuepreorder.catalog.v1.CatalogAdminService.SetRecipeLine:input_type -> kuepreorder.catalog.v1.SetRecipeLineRequest
+	63, // 78: kuepreorder.catalog.v1.CatalogAdminService.RemoveRecipeLine:input_type -> kuepreorder.catalog.v1.RemoveRecipeLineRequest
+	65, // 79: kuepreorder.catalog.v1.CatalogAdminService.FitPreview:input_type -> kuepreorder.catalog.v1.FitPreviewRequest
+	67, // 80: kuepreorder.catalog.v1.CatalogAdminService.GetShopProfileSettings:input_type -> kuepreorder.catalog.v1.GetShopProfileSettingsRequest
+	69, // 81: kuepreorder.catalog.v1.CatalogAdminService.UpdateShopProfileSettings:input_type -> kuepreorder.catalog.v1.UpdateShopProfileSettingsRequest
+	16, // 82: kuepreorder.catalog.v1.CatalogAdminService.ListProducts:output_type -> kuepreorder.catalog.v1.ListProductsResponse
+	18, // 83: kuepreorder.catalog.v1.CatalogAdminService.CreateProduct:output_type -> kuepreorder.catalog.v1.CreateProductResponse
+	20, // 84: kuepreorder.catalog.v1.CatalogAdminService.UpdateProduct:output_type -> kuepreorder.catalog.v1.UpdateProductResponse
+	22, // 85: kuepreorder.catalog.v1.CatalogAdminService.ListVariants:output_type -> kuepreorder.catalog.v1.ListVariantsResponse
+	24, // 86: kuepreorder.catalog.v1.CatalogAdminService.CreateVariant:output_type -> kuepreorder.catalog.v1.CreateVariantResponse
+	26, // 87: kuepreorder.catalog.v1.CatalogAdminService.UpdateVariant:output_type -> kuepreorder.catalog.v1.UpdateVariantResponse
+	28, // 88: kuepreorder.catalog.v1.CatalogAdminService.ChangeVariantPrice:output_type -> kuepreorder.catalog.v1.ChangeVariantPriceResponse
+	30, // 89: kuepreorder.catalog.v1.CatalogAdminService.ListComponents:output_type -> kuepreorder.catalog.v1.ListComponentsResponse
+	32, // 90: kuepreorder.catalog.v1.CatalogAdminService.CreateComponent:output_type -> kuepreorder.catalog.v1.CreateComponentResponse
+	34, // 91: kuepreorder.catalog.v1.CatalogAdminService.UpdateComponent:output_type -> kuepreorder.catalog.v1.UpdateComponentResponse
+	36, // 92: kuepreorder.catalog.v1.CatalogAdminService.ListIngredients:output_type -> kuepreorder.catalog.v1.ListIngredientsResponse
+	38, // 93: kuepreorder.catalog.v1.CatalogAdminService.CreateIngredient:output_type -> kuepreorder.catalog.v1.CreateIngredientResponse
+	40, // 94: kuepreorder.catalog.v1.CatalogAdminService.UpdateIngredient:output_type -> kuepreorder.catalog.v1.UpdateIngredientResponse
+	42, // 95: kuepreorder.catalog.v1.CatalogAdminService.ListSuppliers:output_type -> kuepreorder.catalog.v1.ListSuppliersResponse
+	44, // 96: kuepreorder.catalog.v1.CatalogAdminService.CreateSupplier:output_type -> kuepreorder.catalog.v1.CreateSupplierResponse
+	46, // 97: kuepreorder.catalog.v1.CatalogAdminService.UpdateSupplier:output_type -> kuepreorder.catalog.v1.UpdateSupplierResponse
+	48, // 98: kuepreorder.catalog.v1.CatalogAdminService.ListPacks:output_type -> kuepreorder.catalog.v1.ListPacksResponse
+	50, // 99: kuepreorder.catalog.v1.CatalogAdminService.CreatePack:output_type -> kuepreorder.catalog.v1.CreatePackResponse
+	52, // 100: kuepreorder.catalog.v1.CatalogAdminService.UpdatePack:output_type -> kuepreorder.catalog.v1.UpdatePackResponse
+	54, // 101: kuepreorder.catalog.v1.CatalogAdminService.SetDefaultPack:output_type -> kuepreorder.catalog.v1.SetDefaultPackResponse
+	56, // 102: kuepreorder.catalog.v1.CatalogAdminService.ListVariantComponents:output_type -> kuepreorder.catalog.v1.ListVariantComponentsResponse
+	58, // 103: kuepreorder.catalog.v1.CatalogAdminService.SetVariantComponents:output_type -> kuepreorder.catalog.v1.SetVariantComponentsResponse
+	60, // 104: kuepreorder.catalog.v1.CatalogAdminService.ListRecipeLines:output_type -> kuepreorder.catalog.v1.ListRecipeLinesResponse
+	62, // 105: kuepreorder.catalog.v1.CatalogAdminService.SetRecipeLine:output_type -> kuepreorder.catalog.v1.SetRecipeLineResponse
+	64, // 106: kuepreorder.catalog.v1.CatalogAdminService.RemoveRecipeLine:output_type -> kuepreorder.catalog.v1.RemoveRecipeLineResponse
+	66, // 107: kuepreorder.catalog.v1.CatalogAdminService.FitPreview:output_type -> kuepreorder.catalog.v1.FitPreviewResponse
+	68, // 108: kuepreorder.catalog.v1.CatalogAdminService.GetShopProfileSettings:output_type -> kuepreorder.catalog.v1.GetShopProfileSettingsResponse
+	70, // 109: kuepreorder.catalog.v1.CatalogAdminService.UpdateShopProfileSettings:output_type -> kuepreorder.catalog.v1.UpdateShopProfileSettingsResponse
+	82, // [82:110] is the sub-list for method output_type
+	54, // [54:82] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_catalog_v1_catalog_proto_init() }
@@ -4462,6 +4679,7 @@ func file_kuepreorder_catalog_v1_catalog_proto_init() {
 	if File_kuepreorder_catalog_v1_catalog_proto != nil {
 		return
 	}
+	file_kuepreorder_catalog_v1_storefront_proto_init()
 	file_kuepreorder_catalog_v1_catalog_proto_msgTypes[3].OneofWrappers = []any{}
 	file_kuepreorder_catalog_v1_catalog_proto_msgTypes[5].OneofWrappers = []any{}
 	file_kuepreorder_catalog_v1_catalog_proto_msgTypes[33].OneofWrappers = []any{}
@@ -4474,7 +4692,7 @@ func file_kuepreorder_catalog_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kuepreorder_catalog_v1_catalog_proto_rawDesc), len(file_kuepreorder_catalog_v1_catalog_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   66,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
