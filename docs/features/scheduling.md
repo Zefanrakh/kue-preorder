@@ -63,6 +63,8 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Celah
 
+- Harga Traps 2: selama satu menit jam tutup setiap hari, sebuah hari bisa tampil terbuka padahal satu-satunya jam yang masih diterima adalah 17.00 lebih beberapa detik. Storefront mengirim menit utuh, jadi `QuoteOrder` menolak 17.00.00 lalu menawarkan waktu lain. Kesalahan ke arah ini aman (tampil terbuka tapi ditolak, bukan diredupkan padahal diterima), dan jendelanya lebih kecil daripada cache CDN 60 detik.
+
 - `daily_capacity_minutes` tersimpan tapi tidak diterapkan (§15, §27). Kalender belum punya alasan "penuh"; alasan baru bisa ditambahkan ke enum tanpa merusak kontrak.
 - Kalender tidak tahu isi keranjang. Hari yang tidak diredupkan bisa tetap ditolak `QuoteOrder` karena minimal pemberitahuan atau waktu produksi item; `QuoteOrder` lalu menawarkan waktu lain.
 
