@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package kuepreorder.scheduling.v1;
+
+// ShopScheduleService tells the storefront's calendar ("Kapan diambil?",
+// docs/screens.md B3) when an order can be picked up before a cart is
+// known: the pickup hours, and the days that take no order whatever the
+// cart (docs/architecture.md §15). Public: no sign-in, for the shop of the
+// request; a CDN may keep a response for a minute.
+//
+// It decides with checkout's own rules, so a day it lists is never one
+// checkout would take. A day it does not list still depends on the cart
+// (its notice and production time): QuoteOrder checks the chosen time and
+// offers another when it does not fit.
+//
+// Dates are calendar days in Asia/Jakarta written 2006-01-02; times of day
+// are Asia/Jakarta wall-clock times written 15:04.
+service ShopScheduleService {
+  // GetShopSchedule returns the schedule of a range of at most 92 days.
+  rpc GetShopSchedule(GetShopScheduleRequest) returns (GetShopScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum UnavailableReason {
+  UNAVAILABLE_REASON_UNSPECIFIED = 0;
+  // The shop is closed that day; the label says why, such as "Libur
+  // Lebaran".
+  UNAVAILABLE_REASON_CLOSED = 1;
+  // The day has passed, or shopping for it has closed.
+  UNAVAILABLE_REASON_ORDERS_CLOSED = 2;
+  // More than 365 days ahead.
+  UNAVAILABLE_REASON_TOO_FAR = 3;
+}
+
+// UnavailableDay is a day no order can be picked up on.
+message UnavailableDay {
+  string date = 1;
+  UnavailableReason reason = 2;
+  // For the customer, in Indonesian, to show as it is.
+  string label = 3;
+}
+
+message GetShopScheduleRequest {
+  // Both included.
+  string from_date = 1;
+  string to_date = 2;
+}
+
+message GetShopScheduleResponse {
+  // Pickup hours, both included, such as "09:00" and "17:00".
+  string pickup_window_start = 1;
+  string pickup_window_end = 2;
+  // Today in Asia/Jakarta, so the calendar needs no clock of its own.
+  string today = 3;
+  // In date order. A day not listed takes at least an order of one item
+  // with a short production and no notice.
+  repeated UnavailableDay unavailable_days = 4;
+}

@@ -174,11 +174,12 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		Stock: inventory.NewReader(inventoryRepo, catalogReader, clk), Tx: database, Clock: clk, Logger: logger,
 	})
 	return handlerDeps{
-		logger:     logger,
-		identity:   identitySvc,
-		catalog:    catalog.NewService(catalogRepo, identitySvc, clk),
-		storefront: catalog.NewStorefront(catalogRepo, tenants),
-		scheduling: scheduling.NewService(schedulingRepo, identitySvc, orders.NewReader(ordersRepo), clk),
+		logger:       logger,
+		identity:     identitySvc,
+		catalog:      catalog.NewService(catalogRepo, identitySvc, clk),
+		storefront:   catalog.NewStorefront(catalogRepo, tenants),
+		scheduling:   scheduling.NewService(schedulingRepo, identitySvc, orders.NewReader(ordersRepo), clk),
+		shopSchedule: scheduling.NewShop(schedulingRepo, orders.NewReader(ordersRepo), tenants, clk),
 		checkout: orders.NewCheckout(orders.Deps{
 			Catalog: catalogReader, Schedules: scheduling.NewReader(schedulingRepo),
 			Policies: payments.NewReader(paymentsRepo), Repo: ordersRepo, Customers: identitySvc,
@@ -241,6 +242,7 @@ type handlerDeps struct {
 	catalog         *catalog.Service
 	storefront      *catalog.Storefront
 	scheduling      *scheduling.Service
+	shopSchedule    *scheduling.Shop
 	checkout        *orders.Checkout
 	orderAdmin      *orders.Admin
 	paymentSettings *payments.Settings
@@ -269,6 +271,8 @@ var rateLimits = map[string]ratelimit.Rule{
 var cacheable = map[string]time.Duration{
 	catalogv1connect.StorefrontServiceListShopProductsProcedure: time.Minute,
 	catalogv1connect.StorefrontServiceGetShopProductProcedure:   time.Minute,
+	// A hint for the calendar: checkout checks the chosen time again.
+	schedulingv1connect.ShopScheduleServiceGetShopScheduleProcedure: time.Minute,
 }
 
 // newHandler builds every route with the middleware order production uses:
@@ -303,6 +307,7 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	mux.Handle(catalogv1connect.NewCatalogAdminServiceHandler(catalogrpc.NewHandler(d.catalog, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewStorefrontServiceHandler(catalogrpc.NewStorefrontHandler(d.storefront, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(d.scheduling, d.logger), connectOpts...))
+	mux.Handle(schedulingv1connect.NewShopScheduleServiceHandler(schedulingrpc.NewShopHandler(d.shopSchedule, d.logger), connectOpts...))
 	mux.Handle(ordersv1connect.NewCheckoutServiceHandler(ordersrpc.NewCheckoutHandler(d.checkout, d.logger), connectOpts...))
 	mux.Handle(ordersv1connect.NewCustomerOrderServiceHandler(ordersrpc.NewCustomerOrderHandler(d.checkout, d.logger), connectOpts...))
 	mux.Handle(ordersv1connect.NewOrderAdminServiceHandler(ordersrpc.NewAdminHandler(d.orderAdmin, d.logger), connectOpts...))
