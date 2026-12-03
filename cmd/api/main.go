@@ -335,11 +335,12 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	mux.Handle(identityv1connect.NewStaffServiceHandler(identityrpc.NewStaffHandler(d.staff, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewCatalogAdminServiceHandler(catalogrpc.NewHandler(d.catalog, d.logger), connectOpts...))
 	// Photos are the one request bigger than maxRequestBytes. Connect reads
-	// a whole message before any interceptor runs, so the token is checked
-	// and the uploads in flight are capped before the body is read.
+	// a whole message before any interceptor runs, so the token and the
+	// owner role are checked, and the uploads in flight capped, before the
+	// body is read: nobody else can take an upload slot.
 	mediaPath, mediaHandler := mediav1connect.NewMediaServiceHandler(mediarpc.NewHandler(d.media, d.logger),
 		append(slices.Clip(connectOpts), connect.WithReadMaxBytes(mediarpc.MaxRequestBytes))...)
-	mux.Handle(mediaPath, auth.RequireSignIn(httpserver.LimitConcurrent(maxConcurrentUploads, mediaHandler)))
+	mux.Handle(mediaPath, auth.RequireRole(d.identity, identity.RoleOwner, httpserver.LimitConcurrent(maxConcurrentUploads, mediaHandler)))
 	mux.Handle(catalogv1connect.NewStorefrontServiceHandler(catalogrpc.NewStorefrontHandler(d.storefront, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(d.scheduling, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewShopScheduleServiceHandler(schedulingrpc.NewShopHandler(d.shopSchedule, d.logger), connectOpts...))

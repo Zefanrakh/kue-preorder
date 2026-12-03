@@ -10,7 +10,7 @@
   - Bucket dibuat di dashboard, bukan oleh kode (Traps 1).
   - Kunci `sb_secret_…` tidak boleh menjadi bearer token (Traps 2).
   - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB, dengan batas yang dihitung untuk JSON (Traps 3).
-  - Token dan jumlah upload dicek sebelum body dibaca (Traps 4).
+  - Token, peran owner, dan jumlah upload dicek sebelum body dibaca, dalam urutan itu (Traps 4).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -51,7 +51,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
   - owner saja;
   - kitchen dan pelanggan mendapat `PermissionDenied`, tanpa login `Unauthenticated`;
   - pesan maksimal `MaxRequestBytes` di `internal/media/connect`: foto 5 MiB dalam base64 ditambah 64 KiB, sekitar 6,7 MiB;
-  - sebelum body dibaca: token harus sah (`RequireSignIn`), dan paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`, lalu `ResourceExhausted`).
+  - sebelum body dibaca: token sah dan peran owner (`RequireRole`), lalu paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`; yang lain `Unavailable`).
 - `CheckProductPhoto`, `CheckPaymentProof`, dan `PaymentProofURL` hanya dipanggil in-process oleh modul lain. Otorisasinya di modul pemanggil.
 
 ## Peta kode
@@ -63,7 +63,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `internal/media/connect/handler.go` | `Handler` (`UploadImage`), `MaxRequestBytes`, `purposeFromProto` |
 | `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, header kunci, `APIError` |
 | `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService`, `RequireSignIn` dan `LimitConcurrent` di route-nya |
-| `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireSignIn`: token diperiksa di lapisan HTTP |
+| `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireRole`: token dan peran diperiksa di lapisan HTTP |
 | `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
 
 **Dipakai oleh:**
@@ -95,7 +95,9 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
   - upload lalu `image_path`;
   - foto bukti tidak bisa menjadi foto produk;
   - 5 MiB lolos dan 5 MiB + 1 ditolak per field, lewat binary maupun JSON; 8 MiB `ResourceExhausted`;
-  - tanpa token atau dengan token rusak `Unauthenticated`, bahkan untuk 8 MiB, karena token diperiksa sebelum body;
+  - tanpa token atau dengan token rusak `Unauthenticated`, pelanggan dan kitchen `PermissionDenied`, bahkan untuk 8 MiB, karena token dan peran diperiksa sebelum body;
+  - upload ke-5 saat 4 sedang berjalan `Unavailable` (`TestMedia_UploadsInFlightAreCapped`);
+  - pelanggan yang body-nya tidak pernah tiba ditolak dari header saja, jadi upload owner tetap jalan (`TestMedia_SlowCustomersTakeNoUploadSlot`);
   - request katalog 2 MiB tetap `ResourceExhausted`;
   - Storage mati → `Unavailable`;
   - foto bukti di pembayaran manual dan `GetPaymentProofUrl`.
@@ -120,7 +122,10 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - `cmd/api` memberi handler ini `connect.WithReadMaxBytes(MaxRequestBytes)` di atas opsi bersama, yang batasnya 1 MiB.
    - Opsi bersama di-`slices.Clip` dulu supaya `append` tidak menimpa slice milik handler lain.
    - Batasnya dihitung untuk JSON, karena `connect-web` memakai JSON secara default dan bytes menjadi base64 (4/3). Batas `MaxImageBytes + sedikit` membuat foto di atas sekitar 3,75 MiB ditolak sebagai `ResourceExhausted` untuk client JSON.
-4. **Connect membaca seluruh pesan sebelum interceptor berjalan.** Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequireSignIn` dan `LimitConcurrent` di lapisan HTTP. Jangan memasang handler `MediaService` langsung ke mux.
+4. **Connect membaca seluruh pesan sebelum interceptor berjalan.**
+   - Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequireRole` (owner) lalu `LimitConcurrent` di lapisan HTTP.
+   - Peran harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai koneksinya putus, karena server tidak punya read deadline. Beberapa koneksi seperti itu memenuhi semua slot.
+   - Jangan memasang handler `MediaService` langsung ke mux.
 
 ## Changelog
 

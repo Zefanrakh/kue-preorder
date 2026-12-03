@@ -38,8 +38,8 @@ func TestLimitConcurrent(t *testing.T) {
 		go func() { defer wg.Done(); serve() }()
 		<-entered
 	}
-	if rec := serve(); rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "resource_exhausted") {
-		t.Errorf("third request: %d %s, want 429 resource_exhausted", rec.Code, rec.Body)
+	if rec := serve(); rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"unavailable"`) {
+		t.Errorf("third request: %d %s, want 503 unavailable", rec.Code, rec.Body)
 	}
 	release <- struct{}{}
 	release <- struct{}{}

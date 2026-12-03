@@ -1,8 +1,8 @@
 // Compile-only check of the photo upload as the CMS (C2, C3) will use it: a
 // photo already shrunk in the browser goes up as bytes, and the path comes
 // back for image_path or proof_path. Field errors (content, purpose) go
-// under the photo; Unavailable means "coba lagi sebentar lagi". Nothing here
-// executes.
+// under the photo; ResourceExhausted asks for a smaller photo; Unavailable
+// means "coba lagi sebentar lagi". Nothing here executes.
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
@@ -15,7 +15,7 @@ const media = createClient(MediaService, createConnectTransport({ baseUrl: "http
 
 const auth = (accessToken: string) => ({ headers: { Authorization: `Bearer ${accessToken}` } });
 
-type Uploaded = { kind: "done"; path: string } | { kind: "fix"; fields: Record<string, string> } | { kind: "later" };
+type Uploaded = { kind: "done"; path: string } | { kind: "fix"; fields: Record<string, string> } | { kind: "too_big" } | { kind: "later" };
 
 export async function uploadPhoto(accessToken: string, photo: Blob, purpose: ImagePurpose.PRODUCT_PHOTO | ImagePurpose.PAYMENT_PROOF): Promise<Uploaded> {
   const content = new Uint8Array(await photo.arrayBuffer());
@@ -27,7 +27,12 @@ export async function uploadPhoto(accessToken: string, photo: Blob, purpose: Ima
     if (cerr.code === Code.InvalidArgument) {
       return { kind: "fix", fields: cerr.findDetails(FieldErrorsSchema)[0]?.fields ?? {} };
     }
-    if (cerr.code === Code.Unavailable || cerr.code === Code.ResourceExhausted) {
+    // ResourceExhausted: the message was over the size limit, shrink it.
+    // Unavailable: Storage is down, or the server is busy; try again.
+    if (cerr.code === Code.ResourceExhausted) {
+      return { kind: "too_big" };
+    }
+    if (cerr.code === Code.Unavailable) {
       return { kind: "later" };
     }
     throw cerr;

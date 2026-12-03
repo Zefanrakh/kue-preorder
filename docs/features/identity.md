@@ -38,6 +38,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
    - lalu dalam satu transaksi: kunci staf, cari undangan dari hash token, cek masih berlaku, cek email sama, cek belum staf, lalu tambah member dan peran, tandai undangan terpakai, audit.
 4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang owner, baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan owner yang dicabut atau diturunkan (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
 5. **Token yang tidak cocok** dengan undangan mana pun ditolak di `Accept` sebelum kunci staf diambil.
+6. **Route dengan request besar** (upload foto, §9.10): `AuthInterceptor.RequireRole` memeriksa token dan peran di lapisan HTTP, sebelum Connect membaca body. Interceptor dan service tetap memeriksa lagi seperti biasa.
 
 ## Akses
 
@@ -59,6 +60,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 | `internal/identity/postgres/staff.go` | `StaffRepository` di atas sqlc, ikut transaksi lewat `db.Conn` |
 | `internal/identity/connect/staff.go` | `StaffHandler`: proto ↔ domain, error lewat `rpcerr` |
 | `internal/identity/token.go`, `jwks.go` | verifikasi JWT Supabase |
+| `internal/identity/connect/interceptor.go` | `AuthInterceptor` (setiap RPC) dan `RequireRole` (pengaman HTTP untuk route upload) |
 | `internal/identity/otp/` | hook Send SMS untuk OTP WhatsApp |
 | `db/queries/identity.sql`, `db/migrations/00017_staff.sql` | query dan skema staf |
 
@@ -100,4 +102,5 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Changelog
 
+- 2026-12-03 · #69 · `AuthInterceptor.RequireRole`: token dan peran owner diperiksa sebelum body upload foto dibaca (celah API 5, ADR 0002).
 - 2026-12-02 · #66 · `StaffService`: staf masuk dengan email dan kata sandi dan ditambah lewat tautan undangan; ubah peran, cabut akses, owner terakhir dijaga, semua diaudit (`staff_members`, `staff_invites`, migrasi `00017`).

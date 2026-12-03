@@ -659,7 +659,11 @@ uploads (
   - Jenis file dibaca dari isinya (`http.DetectContentType`), bukan dari nama atau header. Hanya JPEG, PNG, dan WebP yang diterima. SVG ditolak karena bisa membawa script.
   - Ukuran paling besar 5 MiB, lewat codec binary maupun JSON. Batas pesan `MediaService` dibuat cukup untuk foto 5 MiB dalam base64, dan foto yang lebih besar ditolak service dengan pesan per field.
   - CMS memperkecil dan meng-encode ulang foto di browser sebelum upload (sekitar 1600 piksel di sisi terpanjang). Encode ulang juga membuang metadata kamera, misalnya lokasi foto, yang tidak boleh ikut di foto produk publik. Server menyimpan byte apa adanya.
-  - **Sebelum body dibaca:** token diperiksa di lapisan HTTP (`AuthInterceptor.RequireSignIn`), dan paling banyak 4 upload berjalan bersamaan (`httpserver.LimitConcurrent`). Connect membaca seluruh pesan sebelum interceptor berjalan, jadi tanpa dua pengaman ini siapa pun bisa membuat server membaca pesan besar dulu baru ditolak.
+  - **Sebelum body dibaca:**
+    - token dan peran owner diperiksa di lapisan HTTP (`AuthInterceptor.RequireRole`);
+    - paling banyak 4 upload berjalan bersamaan (`httpserver.LimitConcurrent`); yang kelima mendapat `Unavailable` ("coba lagi sebentar lagi").
+
+    Connect membaca seluruh pesan sebelum interceptor berjalan. Tanpa dua pengaman ini, siapa pun bisa membuat server membaca pesan besar dulu baru ditolak. Kalau peran baru dicek di service, setelah body dibaca, satu pelanggan yang login dengan beberapa koneksi lambat bisa memenuhi semua slot. `ResourceExhausted` hanya berarti pesannya terlalu besar.
   - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa. Foto produk boleh di-cache setahun. Foto bukti dikirim dengan `no-store`, karena bisa memuat data rekening dan dibuka di perangkat dapur bersama.
   - Urutannya: simpan di Storage dulu, lalu catat di `uploads`. Kalau pencatatan gagal, yang tersisa hanya file yatim, bukan path tercatat tanpa foto.
   - **Tidak lewat `outbox`.** Byte foto datang bersama request, dan hasil upload adalah jawaban request itu sendiri. Tidak ada efek yang perlu diulang nanti. Kalau Storage gagal, owner langsung diminta mencoba lagi, dan tidak ada perubahan data yang perlu dibatalkan.

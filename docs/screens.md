@@ -306,7 +306,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
 - **RPC**: `OrderAdminService` (semua), `MediaService.UploadImage` (owner).
 - **Keadaan**:
   - semua alasan `Precondition` (§13) ditampilkan apa adanya;
-  - upload `Unavailable` atau `ResourceExhausted` → "Foto belum bisa di-upload, coba lagi sebentar lagi." Pembayaran tetap bisa dicatat tanpa foto.
+  - upload `Unavailable` → "Foto belum bisa di-upload, coba lagi sebentar lagi." `ResourceExhausted` → "Foto terlalu besar. Pilih foto yang lebih kecil." Pembayaran tetap bisa dicatat tanpa foto.
 
 ### C3 · Produk dan varian
 - **Tampil**:
@@ -318,7 +318,8 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - foto dikecilkan dan di-encode ulang di browser (canvas), sekitar 1600 piksel di sisi terpanjang, JPEG atau WebP. Encode ulang juga membuang metadata kamera, misalnya lokasi foto;
     - lalu `MediaService.UploadImage` dengan tujuan `PRODUCT_PHOTO`;
     - path-nya dikirim sebagai `image_path` saat produk disimpan; kosong berarti tanpa foto;
-    - pesan per field `content` atau `image_path` ditampilkan di bawah foto.
+    - pesan per field `content` atau `image_path` ditampilkan di bawah foto;
+    - `Unavailable` → "Foto belum bisa di-upload, coba lagi sebentar lagi."; `ResourceExhausted` → "Foto terlalu besar. Pilih foto yang lebih kecil."
   - **Ubah harga** → dialog berisi harga lama, harga baru, dan alasan (wajib) → `ChangeVariantPrice`
 - **RPC**: `CatalogAdminService` (`ListProducts`, `CreateProduct`, `UpdateProduct`, `ListVariants`, `CreateVariant`, `UpdateVariant`, `ChangeVariantPrice`), `MediaService.UploadImage`.
 - **Kitchen**: hanya melihat.

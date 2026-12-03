@@ -19,7 +19,7 @@
 1. **Upload lewat API Go.** `MediaService.UploadImage(purpose, content)`, hanya untuk owner.
    - Go memeriksa jenis file dari isinya: JPEG, PNG, atau WebP.
    - Ukurannya dibatasi 5 MiB, lewat codec binary maupun JSON. Hanya service ini yang boleh menerima pesan lebih dari 1 MiB, sampai sekitar 6,7 MiB supaya foto 5 MiB muat dalam base64.
-   - Sebelum body dibaca, token diperiksa di lapisan HTTP dan paling banyak 4 upload berjalan bersamaan. Connect membaca seluruh pesan sebelum interceptor auth berjalan.
+   - Sebelum body dibaca, token dan peran owner diperiksa di lapisan HTTP, dan paling banyak 4 upload berjalan bersamaan. Connect membaca seluruh pesan sebelum interceptor auth berjalan. Kalau peran baru dicek di service, setelah body dibaca, pelanggan yang mengirim body sangat lambat bisa memenuhi semua slot.
    - Go membuat path baru `<tenant_id>/<uuid>.<ext>`, lalu menyimpan foto ke Storage dengan secret key server.
    - Browser tidak pernah menulis ke Storage, dan tidak memegang kunci apa pun untuk Storage.
 2. **Dua bucket:**
@@ -65,5 +65,5 @@
   - architecture.md §3, §5, §6, §7 (termasuk baris `Unavailable` dan `Canceled` di tabel error), §9.9, §9.10, §14, §22, §27, §28;
   - `docs/screens.md` C2, C3, dan celah 5;
   - README "Storage";
-  - `docs/features/media.md`, `catalog.md`, `orders.md`, dan `payments.md`;
+  - `docs/features/media.md`, `catalog.md`, `orders.md`, `payments.md`, dan `identity.md`;
   - `.env.example`.

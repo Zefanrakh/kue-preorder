@@ -127,9 +127,10 @@ export const MediaService: GenService<{
    * metadata, such as where the photo was taken, which a public product
    * photo must not carry. The server stores the bytes as they are.
    *
-   * The token is checked before the body is read, and only a few uploads
-   * run at once: a busy server answers ResourceExhausted, so try again
-   * shortly.
+   * The token and the owner role are checked before the body is read, and
+   * only a few uploads run at once: a busy server answers Unavailable, so
+   * try again shortly. ResourceExhausted means the message itself was too
+   * big: shrink the photo.
    *
    * @generated from rpc kuepreorder.media.v1.MediaService.UploadImage
    */

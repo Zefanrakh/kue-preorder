@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +25,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/media/v1/mediav1connect"
 	ordersv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1/ordersv1connect"
+	"github.com/Zefanrakh/kue-preorder/internal/identity/identitytest"
 	"github.com/Zefanrakh/kue-preorder/internal/media"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
 )
@@ -169,7 +172,11 @@ func TestMedia_ProductPhoto(t *testing.T) {
 		// The token is checked before the body is read, so even a message
 		// over the limit is refused as unauthenticated.
 		"anonymous, far too big": {mediav1connect.NewMediaServiceClient(w.http, w.url), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(8 << 20), connect.CodeUnauthenticated, ""},
-		"a broken token":         {mediav1connect.NewMediaServiceClient(w.http, w.url, bearerHeader("Bearer not-a-jwt")), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(100), connect.CodeUnauthenticated, ""},
+		// The role too: a customer or the kitchen never reach the body, nor
+		// an upload slot.
+		"customer, far too big": {mediav1connect.NewMediaServiceClient(w.http, w.url, w.bearer(t, uuid.New(), "6281234567890")), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(8 << 20), connect.CodePermissionDenied, ""},
+		"kitchen, far too big":  {w.media(t, kitchen), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(8 << 20), connect.CodePermissionDenied, ""},
+		"a broken token":        {mediav1connect.NewMediaServiceClient(w.http, w.url, bearerHeader("Bearer not-a-jwt")), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(100), connect.CodeUnauthenticated, ""},
 	}
 	for name, tt := range refusals {
 		_, err := upload(t, tt.client, tt.purpose, tt.content)
@@ -294,8 +301,9 @@ func TestOrderAdmin_PaymentProofPhoto(t *testing.T) {
 }
 
 // Only a few uploads run at once: with 4 held in Storage, the next one is
-// turned away before its body is read, and a slot is free again once they
-// end.
+// turned away as Unavailable before its body is read, and a slot is free
+// again once they end. Customers never take a slot: the role is checked
+// first.
 func TestMedia_UploadsInFlightAreCapped(t *testing.T) {
 	w := newWired(t)
 	owner := uuid.New()
@@ -324,8 +332,8 @@ func TestMedia_UploadsInFlightAreCapped(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	_, err := photos.UploadImage(ctx, connect.NewRequest(&mediav1.UploadImageRequest{Purpose: mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, Content: jpeg(1000)}))
 	cancel()
-	if code(err) != connect.CodeResourceExhausted {
-		t.Errorf("upload number %d: code = %v, want ResourceExhausted", maxConcurrentUploads+1, code(err))
+	if code(err) != connect.CodeUnavailable {
+		t.Errorf("upload number %d: code = %v, want Unavailable", maxConcurrentUploads+1, code(err))
 	}
 	w.store.mu.Lock()
 	w.store.hold = nil
@@ -341,4 +349,56 @@ func TestMedia_UploadsInFlightAreCapped(t *testing.T) {
 	if _, err := upload(t, photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(1000)); err != nil {
 		t.Errorf("after the others ended: error = %v, want it stored", err)
 	}
+}
+
+// Customers who send their upload very slowly cannot starve the owner:
+// they are refused on their headers, before the body is read, so they never
+// hold an upload slot. If the role were checked only by the service, each
+// would wait on its body inside a slot and the owner's upload would be
+// turned away.
+func TestMedia_SlowCustomersTakeNoUploadSlot(t *testing.T) {
+	w := newWired(t)
+	owner := uuid.New()
+	dbtest.AddStaff(t, w.d, dbtest.DefaultTenantID, owner, "owner")
+
+	answers := make(chan int, maxConcurrentUploads)
+	for i := range maxConcurrentUploads {
+		body, never := io.Pipe() // the body never arrives
+		t.Cleanup(func() { _ = never.Close() })
+		claims := identitytest.Claims(uuid.New(), w.clock.Now())
+		claims["phone"] = fmt.Sprintf("62812000000%02d", i)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, w.url+mediav1connect.MediaServiceUploadImageProcedure, body)
+		noErr(t, err)
+		req.Header.Set("Content-Type", "application/proto")
+		req.Header.Set("Authorization", "Bearer "+w.issuer.Sign(t, claims))
+		go func() {
+			res, err := w.http.Do(req)
+			if err != nil {
+				answers <- 0
+				return
+			}
+			_ = res.Body.Close()
+			answers <- res.StatusCode
+		}()
+	}
+	for i := range maxConcurrentUploads {
+		select {
+		case status := <-answers:
+			if status != http.StatusForbidden {
+				t.Errorf("slow customer: HTTP %d, want 403 on the headers alone", status)
+			}
+		case <-t.Context().Done():
+			t.Fatal("test ended")
+		case <-afterSeconds(5):
+			t.Fatalf("slow customer %d: no answer after 5 s: the request is waiting on its body", i)
+		}
+	}
+	if _, err := upload(t, w.media(t, owner), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(1000)); err != nil {
+		t.Errorf("owner after the slow customers: error = %v, want it stored", err)
+	}
+}
+
+// afterSeconds is a timer for a wait that must not hang the test.
+func afterSeconds(n int) <-chan time.Time {
+	return time.NewTimer(time.Duration(n) * time.Second).C
 }
