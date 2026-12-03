@@ -70,6 +70,9 @@ import (
 const (
 	// maxRequestBytes bounds a single Connect request message.
 	maxRequestBytes = 1 << 20
+	// maxConcurrentUploads bounds the photo uploads in flight, and with them
+	// the memory that MediaService.UploadImage can take (§9.10).
+	maxConcurrentUploads = 4
 	// telemetryFlushTimeout bounds exporting the last spans and Sentry events.
 	telemetryFlushTimeout = 5 * time.Second
 )
@@ -314,8 +317,9 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create tracing interceptor: %w", err)
 	}
+	auth := identityrpc.NewAuthInterceptor(d.verifier, d.logger)
 	connectOpts := []connect.HandlerOption{
-		connect.WithInterceptors(tracing, d.limiter.Interceptor(), identityrpc.NewAuthInterceptor(d.verifier, d.logger)),
+		connect.WithInterceptors(tracing, d.limiter.Interceptor(), auth),
 		httpserver.ConnectRecover(d.logger),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
@@ -330,9 +334,12 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	mux.Handle(identityv1connect.NewIdentityServiceHandler(identityrpc.NewHandler(d.identity, d.logger), connectOpts...))
 	mux.Handle(identityv1connect.NewStaffServiceHandler(identityrpc.NewStaffHandler(d.staff, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewCatalogAdminServiceHandler(catalogrpc.NewHandler(d.catalog, d.logger), connectOpts...))
-	// Photos are the one request bigger than maxRequestBytes.
-	mux.Handle(mediav1connect.NewMediaServiceHandler(mediarpc.NewHandler(d.media, d.logger),
-		append(slices.Clip(connectOpts), connect.WithReadMaxBytes(mediarpc.MaxRequestBytes))...))
+	// Photos are the one request bigger than maxRequestBytes. Connect reads
+	// a whole message before any interceptor runs, so the token is checked
+	// and the uploads in flight are capped before the body is read.
+	mediaPath, mediaHandler := mediav1connect.NewMediaServiceHandler(mediarpc.NewHandler(d.media, d.logger),
+		append(slices.Clip(connectOpts), connect.WithReadMaxBytes(mediarpc.MaxRequestBytes))...)
+	mux.Handle(mediaPath, auth.RequireSignIn(httpserver.LimitConcurrent(maxConcurrentUploads, mediaHandler)))
 	mux.Handle(catalogv1connect.NewStorefrontServiceHandler(catalogrpc.NewStorefrontHandler(d.storefront, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(d.scheduling, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewShopScheduleServiceHandler(schedulingrpc.NewShopHandler(d.shopSchedule, d.logger), connectOpts...))

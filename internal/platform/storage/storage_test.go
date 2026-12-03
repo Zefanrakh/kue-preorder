@@ -39,7 +39,7 @@ func TestPut(t *testing.T) {
 	srv := f.server(t)
 	c := storage.New(storage.Config{URL: srv.URL + "/", Key: "sb_secret_abc"}, nil)
 
-	if err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", []byte("jpeg bytes")); err != nil {
+	if err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", "max-age=31536000", []byte("jpeg bytes")); err != nil {
 		t.Fatal(err)
 	}
 	r := f.got
@@ -70,7 +70,7 @@ func TestKeyHeaders(t *testing.T) {
 	for _, tt := range tests {
 		f := &fakeStorage{status: http.StatusOK, body: `{}`}
 		c := storage.New(storage.Config{URL: f.server(t).URL, Key: tt.key}, nil)
-		if err := c.Put(t.Context(), "products", "t/a.png", "image/png", []byte("x")); err != nil {
+		if err := c.Put(t.Context(), "products", "t/a.png", "image/png", "no-store", []byte("x")); err != nil {
 			t.Fatal(err)
 		}
 		if got := f.got.Header.Get("Authorization"); got != tt.wantAuth {
@@ -108,7 +108,7 @@ func TestErrors(t *testing.T) {
 	f := &fakeStorage{status: http.StatusBadRequest, body: `{"statusCode":"404","error":"Bucket not found","message":"Bucket not found"}`}
 	c := storage.New(storage.Config{URL: f.server(t).URL, Key: "sb_secret_abc"}, nil)
 
-	err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", []byte("x"))
+	err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", "no-store", []byte("x"))
 	var apiErr *storage.APIError
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest || apiErr.Code != "404" || !strings.Contains(apiErr.Message, "Bucket not found") {
 		t.Fatalf("error = %v, want an APIError with Storage's code and message", err)
@@ -118,7 +118,7 @@ func TestErrors(t *testing.T) {
 	}
 
 	f.status, f.body = http.StatusBadGateway, "<html>bad gateway</html>"
-	if err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", []byte("x")); !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadGateway {
+	if err := c.Put(t.Context(), "products", "t/a.jpg", "image/jpeg", "no-store", []byte("x")); !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadGateway {
 		t.Errorf("error = %v, want an APIError for a body that is not JSON", err)
 	}
 }

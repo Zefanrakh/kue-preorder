@@ -1,7 +1,8 @@
 // Compile-only check of the order CMS client as the kitchen's and the
 // owner's pages will use it: the day's list, a production step, a manual
-// payment with its proof, and a refund, with the Precondition message shown
-// as it is. Nothing here executes.
+// payment with its proof and its photo, the link to that photo, and a
+// refund, with the Precondition message shown as it is. Nothing here
+// executes.
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
@@ -47,8 +48,16 @@ export function markReady(accessToken: string, code: string): Promise<Outcome> {
   return attempt(() => cms.advanceOrder({ code, status: OrderStatus.READY }, auth(accessToken)));
 }
 
-export function recordTransfer(accessToken: string, code: string, amountIdr: bigint, reference: string, note: string): Promise<Outcome> {
-  return attempt(() => cms.recordManualPayment({ code, amountIdr, reference, note }, auth(accessToken)));
+// proofPath is "" without a photo, or the path MediaService.UploadImage
+// returned for a payment proof.
+export function recordTransfer(accessToken: string, code: string, amountIdr: bigint, reference: string, note: string, proofPath: string): Promise<Outcome> {
+  return attempt(() => cms.recordManualPayment({ code, amountIdr, reference, note, proofPath }, auth(accessToken)));
+}
+
+// "Lihat foto bukti": a link that works for 5 minutes; ask again after.
+export async function proofPhotoLink(accessToken: string, code: string, paymentId: string): Promise<{ url: string; expiresAt: Date | undefined }> {
+  const res = await cms.getPaymentProofUrl({ code, paymentId }, auth(accessToken));
+  return { url: res.url, expiresAt: res.expiresAt === undefined ? undefined : new Date(Number(res.expiresAt.seconds) * 1000) };
 }
 
 export function refund(accessToken: string, code: string, reason: string, refundReference: string): Promise<Outcome> {
@@ -56,5 +65,7 @@ export function refund(accessToken: string, code: string, reason: string, refund
 }
 
 export function proofs(order: Order): string[] {
-  return order.payments.flatMap((p) => (p.manual === undefined ? [] : [`${p.manual.reference}: ${p.manual.note}`]));
+  return order.payments.flatMap((p) =>
+    p.manual === undefined ? [] : [`${p.manual.reference}: ${p.manual.note}${p.manual.proofPath === "" ? "" : " (ada foto)"}`],
+  );
 }

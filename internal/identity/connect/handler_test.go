@@ -189,3 +189,49 @@ func TestWhoAmI_NeverLogsTheToken(t *testing.T) {
 		t.Error("logs contain the raw access token")
 	}
 }
+
+// RequireSignIn refuses a request without a valid token before anything
+// reads its body, and lets a signed-in one through.
+func TestRequireSignIn(t *testing.T) {
+	s := newTestServer(t)
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	keys, err := identity.NewJWKS(t.Context(), s.issuer.JWKSURL, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := identityrpc.NewAuthInterceptor(identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now)), logger)
+	var read bool
+	guarded := auth.RequireSignIn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		read = true
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	tests := []struct {
+		name, authorization string
+		want                int
+	}{
+		{"no header", "", http.StatusUnauthorized},
+		{"garbage token", "Bearer not-a-jwt", http.StatusUnauthorized},
+		{"basic auth", "Basic dXNlcjpwYXNz", http.StatusUnauthorized},
+		{"signed in", s.bearer(t, uuid.New()), http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			read = false
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/kuepreorder.media.v1.MediaService/UploadImage", strings.NewReader("{}"))
+			req.Header.Set("Content-Type", "application/json")
+			if tt.authorization != "" {
+				req.Header.Set("Authorization", tt.authorization)
+			}
+			rec := httptest.NewRecorder()
+			guarded.ServeHTTP(rec, req)
+			if rec.Code != tt.want || read != (tt.want == http.StatusOK) {
+				t.Errorf("status %d, handler ran %v; want %d", rec.Code, read, tt.want)
+			}
+			if tt.want == http.StatusUnauthorized && !strings.Contains(rec.Body.String(), "unauthenticated") {
+				t.Errorf("body = %s, want a Connect unauthenticated error", rec.Body)
+			}
+		})
+	}
+}

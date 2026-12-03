@@ -374,7 +374,6 @@ func (f *fakeProvider) calls() int {
 	return len(f.requests)
 }
 
-// fakeTx runs the unit of work directly; rollback is platform/db's to test.
 // fakeProofs stands in for media: the proofs uploaded to the tenant, and
 // the links it signed.
 type fakeProofs struct {
@@ -397,6 +396,7 @@ func (f *fakeProofs) PaymentProofURL(_ context.Context, tenantID uuid.UUID, path
 	return "https://storage.test/" + path + "?token=t", monday10.Add(5 * time.Minute), nil
 }
 
+// fakeTx runs the unit of work directly; rollback is platform/db's to test.
 type fakeTx struct{}
 
 func (fakeTx) Tx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }

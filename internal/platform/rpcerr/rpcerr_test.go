@@ -2,6 +2,7 @@ package rpcerr_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -90,6 +91,28 @@ func TestWrap_UnavailableIsLoggedAndHidden(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), `"level":"ERROR"`) || !strings.Contains(logs.String(), "HTTP 503") {
 		t.Errorf("log = %s, want the detail at ERROR", logs.String())
+	}
+}
+
+// A client that goes away, such as a tab closed during an upload, is not
+// an outage: Canceled, logged below ERROR, even when the cancel surfaced as
+// a failed call to Storage. A canceled call while the client is still there
+// stays an error.
+func TestWrap_ClientCanceled(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := rpcerr.Wrap(ctx, logger, fmt.Errorf("%w: store x: %w", apperr.ErrUnavailable, context.Canceled), nil)
+	if connect.CodeOf(err) != connect.CodeCanceled || strings.Contains(logs.String(), `"level":"ERROR"`) {
+		t.Errorf("client gone: %v, log %s; want Canceled below ERROR", err, logs.String())
+	}
+
+	logs.Reset()
+	err = rpcerr.Wrap(t.Context(), logger, fmt.Errorf("%w: store x: %w", apperr.ErrUnavailable, context.Canceled), nil)
+	if connect.CodeOf(err) != connect.CodeUnavailable || !strings.Contains(logs.String(), `"level":"ERROR"`) {
+		t.Errorf("client still there: %v, log %s; want Unavailable at ERROR", err, logs.String())
 	}
 }
 

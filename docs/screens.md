@@ -306,7 +306,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
 - **RPC**: `OrderAdminService` (semua), `MediaService.UploadImage` (owner).
 - **Keadaan**:
   - semua alasan `Precondition` (§13) ditampilkan apa adanya;
-  - upload `Unavailable` → "Foto belum bisa di-upload, coba lagi sebentar lagi." Pembayaran tetap bisa dicatat tanpa foto.
+  - upload `Unavailable` atau `ResourceExhausted` → "Foto belum bisa di-upload, coba lagi sebentar lagi." Pembayaran tetap bisa dicatat tanpa foto.
 
 ### C3 · Produk dan varian
 - **Tampil**:
@@ -315,7 +315,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
 - **Aksi** (owner):
   - tambah/ubah produk dan varian
   - **upload foto**:
-    - foto dikecilkan di browser, sekitar 1600 piksel di sisi terpanjang, JPEG atau WebP;
+    - foto dikecilkan dan di-encode ulang di browser (canvas), sekitar 1600 piksel di sisi terpanjang, JPEG atau WebP. Encode ulang juga membuang metadata kamera, misalnya lokasi foto;
     - lalu `MediaService.UploadImage` dengan tujuan `PRODUCT_PHOTO`;
     - path-nya dikirim sebagai `image_path` saat produk disimpan; kosong berarti tanpa foto;
     - pesan per field `content` atau `image_path` ditampilkan di bawah foto.

@@ -117,11 +117,19 @@ export const ImagePurposeSchema: GenEnum<ImagePurpose> = /*@__PURE__*/
 export const MediaService: GenService<{
   /**
    * UploadImage stores one photo and returns its path. The type is read
-   * from the bytes: JPEG, PNG, or WebP, at most 5 MiB (5242880 bytes).
-   * Shrink photos before uploading: a phone photo of about 1600 pixels on
-   * its long side is plenty. Anything else is InvalidArgument with
+   * from the bytes: JPEG, PNG, or WebP, at most 5 MiB (5242880 bytes), in
+   * the binary or the JSON codec. Anything else is InvalidArgument with
    * FieldErrors on `content` or `purpose`. Every call stores a new photo,
    * even for the same bytes.
+   *
+   * Shrink and re-encode photos in the browser before uploading (about 1600
+   * pixels on the long side is plenty): re-encoding also drops the camera's
+   * metadata, such as where the photo was taken, which a public product
+   * photo must not carry. The server stores the bytes as they are.
+   *
+   * The token is checked before the body is read, and only a few uploads
+   * run at once: a busy server answers ResourceExhausted, so try again
+   * shortly.
    *
    * @generated from rpc kuepreorder.media.v1.MediaService.UploadImage
    */

@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -44,6 +45,17 @@ const (
 	BucketPaymentProofs = "payment-proofs"
 )
 
+// cacheControl is how long a browser or CDN may keep a photo of purpose
+// p. Paths are never reused, so a product photo may be kept for a year. A
+// payment proof can show bank details and is opened on shared kitchen
+// devices, so it is never kept.
+func (p Purpose) cacheControl() string {
+	if p == PurposePaymentProof {
+		return "no-store"
+	}
+	return "max-age=31536000"
+}
+
 // Bucket is where photos of purpose p are kept.
 func (p Purpose) Bucket() string {
 	if p == PurposePaymentProof {
@@ -60,6 +72,8 @@ const (
 	MaxImageBytes = 5 << 20
 	// ProofURLTTL is how long a signed link to a payment proof works.
 	ProofURLTTL = 5 * time.Minute
+	// maxPathBytes is longer than any path Upload makes.
+	maxPathBytes = 100
 )
 
 // extensions are the accepted types, as http.DetectContentType names them,
@@ -93,8 +107,9 @@ type Upload struct {
 // Store holds the bytes: Supabase Storage in production
 // (platform/storage.Client).
 type Store interface {
-	// Put stores a new object; a path that exists already is an error.
-	Put(ctx context.Context, bucket, path, contentType string, body []byte) error
+	// Put stores a new object, served with cacheControl; a path that exists
+	// already is an error.
+	Put(ctx context.Context, bucket, path, contentType, cacheControl string, body []byte) error
 	// SignedURL returns a link that opens a private object for ttl.
 	SignedURL(ctx context.Context, bucket, path string, ttl time.Duration) (string, error)
 }
@@ -174,7 +189,7 @@ func (s *Service) Upload(ctx context.Context, purpose Purpose, content []byte) (
 		UploadedBy:  p.AuthUserID,
 		CreatedAt:   s.clock.Now(),
 	}
-	if err := s.store.Put(ctx, purpose.Bucket(), u.Path, contentType, content); err != nil {
+	if err := s.store.Put(ctx, purpose.Bucket(), u.Path, contentType, purpose.cacheControl(), content); err != nil {
 		return Upload{}, fmt.Errorf("%w: store %s/%s: %w", apperr.ErrUnavailable, purpose.Bucket(), u.Path, err)
 	}
 	if err := s.repo.AddUpload(ctx, p.TenantID, u); err != nil {
@@ -198,6 +213,10 @@ func (s *Service) CheckPaymentProof(ctx context.Context, tenantID uuid.UUID, pat
 }
 
 func (s *Service) check(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string) error {
+	if len(path) > maxPathBytes || !utf8.ValidString(path) || strings.ContainsRune(path, 0) {
+		// Postgres refuses NUL and invalid UTF-8 in text; no upload has them.
+		return ErrNotFound
+	}
 	ok, err := s.repo.UploadExists(ctx, tenantID, purpose, path)
 	if err != nil {
 		return fmt.Errorf("check upload %s: %w", path, err)

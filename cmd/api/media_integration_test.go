@@ -33,9 +33,19 @@ type memStore struct {
 	mu      sync.Mutex
 	objects map[string]string // content type
 	down    bool
+	// hold, when set, keeps every Put waiting until it is closed; each Put
+	// says so on entered first.
+	hold, entered chan struct{}
 }
 
-func (m *memStore) Put(_ context.Context, bucket, path, contentType string, _ []byte) error {
+func (m *memStore) Put(_ context.Context, bucket, path, contentType, _ string, _ []byte) error {
+	m.mu.Lock()
+	hold, entered := m.hold, m.entered
+	m.mu.Unlock()
+	if hold != nil {
+		entered <- struct{}{}
+		<-hold
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.down {
@@ -70,6 +80,16 @@ func (m *memStore) has(object, contentType string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.objects[object] == contentType
+}
+
+// bearerHeader sends authorization as it is.
+func bearerHeader(authorization string) connect.ClientOption {
+	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			req.Header().Set("Authorization", authorization)
+			return next(ctx, req)
+		}
+	}))
 }
 
 // jpeg is a JPEG as http.DetectContentType reads it, size bytes long.
@@ -145,7 +165,11 @@ func TestMedia_ProductPhoto(t *testing.T) {
 		"a GIF":             {photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, []byte("GIF89a\x01\x00\x01\x00"), connect.CodeInvalidArgument, "content"},
 		"no purpose":        {photos, mediav1.ImagePurpose_IMAGE_PURPOSE_UNSPECIFIED, jpeg(100), connect.CodeInvalidArgument, "purpose"},
 		"one byte too many": {photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(media.MaxImageBytes + 1), connect.CodeInvalidArgument, "content"},
-		"far too big":       {photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(6 << 20), connect.CodeResourceExhausted, ""},
+		"far too big":       {photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(8 << 20), connect.CodeResourceExhausted, ""},
+		// The token is checked before the body is read, so even a message
+		// over the limit is refused as unauthenticated.
+		"anonymous, far too big": {mediav1connect.NewMediaServiceClient(w.http, w.url), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(8 << 20), connect.CodeUnauthenticated, ""},
+		"a broken token":         {mediav1connect.NewMediaServiceClient(w.http, w.url, bearerHeader("Bearer not-a-jwt")), mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(100), connect.CodeUnauthenticated, ""},
 	}
 	for name, tt := range refusals {
 		_, err := upload(t, tt.client, tt.purpose, tt.content)
@@ -155,6 +179,16 @@ func TestMedia_ProductPhoto(t *testing.T) {
 	}
 	if _, err := upload(t, photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(media.MaxImageBytes)); err != nil {
 		t.Errorf("a photo of exactly 5 MiB: error = %v, want it stored", err)
+	}
+	// connect-web speaks JSON by default, where the bytes are base64 and a
+	// third larger: 5 MiB must fit there too, and one byte more is still a
+	// field error, not a refused message.
+	viaJSON := mediav1connect.NewMediaServiceClient(w.http, w.url, w.bearer(t, owner, ""), connect.WithProtoJSON())
+	if _, err := upload(t, viaJSON, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(media.MaxImageBytes)); err != nil {
+		t.Errorf("5 MiB over JSON: error = %v, want it stored", err)
+	}
+	if _, err := upload(t, viaJSON, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(media.MaxImageBytes+1)); code(err) != connect.CodeInvalidArgument || fieldError(err, "content") == "" {
+		t.Errorf("5 MiB + 1 over JSON: error = %v, want InvalidArgument on content", err)
 	}
 
 	// The bigger bound is the upload's alone.
@@ -175,8 +209,8 @@ func TestMedia_ProductPhoto(t *testing.T) {
 	}
 	var after int
 	noErr(t, w.d.Pool().QueryRow(ctx, "select count(*) from uploads").Scan(&after))
-	if before != 3 || after != before {
-		t.Errorf("uploads recorded: %d before, %d after Storage failed; want 3 and no change", before, after)
+	if before != 4 || after != before {
+		t.Errorf("uploads recorded: %d before, %d after Storage failed; want 4 and no change", before, after)
 	}
 }
 
@@ -256,5 +290,55 @@ func TestOrderAdmin_PaymentProofPhoto(t *testing.T) {
 		if _, err := tt.client.GetPaymentProofUrl(ctx, connect.NewRequest(tt.req)); code(err) != tt.code {
 			t.Errorf("%s: code = %v, want %v", name, code(err), tt.code)
 		}
+	}
+}
+
+// Only a few uploads run at once: with 4 held in Storage, the next one is
+// turned away before its body is read, and a slot is free again once they
+// end.
+func TestMedia_UploadsInFlightAreCapped(t *testing.T) {
+	w := newWired(t)
+	owner := uuid.New()
+	dbtest.AddStaff(t, w.d, dbtest.DefaultTenantID, owner, "owner")
+	photos := w.media(t, owner)
+	// entered has room for every upload, so a Put past the cap, if the cap
+	// is missing, does not block the server for good.
+	hold, entered := make(chan struct{}), make(chan struct{}, 2*maxConcurrentUploads)
+	w.store.mu.Lock()
+	w.store.hold, w.store.entered = hold, entered
+	w.store.mu.Unlock()
+
+	var wg sync.WaitGroup
+	errs := make(chan error, maxConcurrentUploads)
+	for range maxConcurrentUploads {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := upload(t, photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(1000))
+			errs <- err
+		}()
+		<-entered
+	}
+	// Turned away at once; without the cap it would wait in Storage, so a
+	// deadline keeps the test from hanging.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	_, err := photos.UploadImage(ctx, connect.NewRequest(&mediav1.UploadImageRequest{Purpose: mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, Content: jpeg(1000)}))
+	cancel()
+	if code(err) != connect.CodeResourceExhausted {
+		t.Errorf("upload number %d: code = %v, want ResourceExhausted", maxConcurrentUploads+1, code(err))
+	}
+	w.store.mu.Lock()
+	w.store.hold = nil
+	w.store.mu.Unlock()
+	close(hold)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("a held upload: error = %v, want it stored", err)
+		}
+	}
+	if _, err := upload(t, photos, mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, jpeg(1000)); err != nil {
+		t.Errorf("after the others ended: error = %v, want it stored", err)
 	}
 }

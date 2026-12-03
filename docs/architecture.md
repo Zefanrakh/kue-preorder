@@ -199,7 +199,7 @@ Tata letak:
 - `buf.gen.yaml` memakai managed mode untuk `go_package`. Plugin Go (`protoc-gen-go`, `protoc-gen-connect-go`) dijalankan lewat `go tool`, jadi versinya ikut `go.mod` dan selalu cocok dengan library runtime. Plugin TS (`buf.build/bufbuild/es`, protobuf-es v2) dikunci versinya di BSR; client memakai `@connectrpc/connect` v2.
 - Hasil generate (`api/gen/go`, `api/gen/ts`) di-commit.
 
-Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp), dan `kuepreorder.media.v1.MediaService` (`UploadImage`, owner, §9.10). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB. Pengecualiannya hanya `MediaService`: maksimal 5 MiB untuk foto, ditambah 4 KiB untuk field lainnya.
+Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp), dan `kuepreorder.media.v1.MediaService` (`UploadImage`, owner, §9.10). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB. Pengecualiannya hanya `MediaService`: foto maksimal 5 MiB, dan pesannya boleh sampai sekitar 6,7 MiB supaya foto 5 MiB tetap muat dalam JSON, yang mengirim bytes sebagai base64 (§9.10).
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
@@ -220,6 +220,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
   | `identity.ErrUnauthenticated` | `Unauthenticated` | — |
   | `apperr.PreconditionError` (permintaan benar, tapi ada yang harus terjadi dulu) | `FailedPrecondition` | `kuepreorder.validation.v1.Precondition`: `reason` yang stabil untuk client (`phone_required`, `too_many_unpaid`) dan `message` bahasa Indonesia |
   | `apperr.ErrUnavailable` (layanan yang dibutuhkan sedang mati atau belum disetel, misalnya Storage) | `Unavailable` | Pesan generik: coba lagi nanti. Detailnya di log ERROR (dan Sentry), karena seseorang perlu melihatnya |
+  | client membatalkan request (context request `Canceled`, misalnya tab ditutup saat upload) | `Canceled` | Dicatat di bawah ERROR, karena bukan gangguan |
   | lainnya | `Internal` | Pesan generik; detailnya hanya di log ERROR (dan Sentry) |
 
   Form di `web/` membaca detail lewat `ConnectError.findDetails(FieldErrorsSchema)` dan menandai setiap field yang disebut.
@@ -656,9 +657,12 @@ uploads (
   - `payment-proofs`: privat. Staf membukanya lewat `OrderAdminService.GetPaymentProofUrl`, yang membuat signed URL berlaku 5 menit.
 - **Upload** (`MediaService.UploadImage`, hanya owner, karena C2 dan C3 milik owner):
   - Jenis file dibaca dari isinya (`http.DetectContentType`), bukan dari nama atau header. Hanya JPEG, PNG, dan WebP yang diterima. SVG ditolak karena bisa membawa script.
-  - Ukuran paling besar 5 MiB. CMS memperkecil foto sebelum upload, sekitar 1600 piksel di sisi terpanjang.
-  - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa dan boleh di-cache setahun.
+  - Ukuran paling besar 5 MiB, lewat codec binary maupun JSON. Batas pesan `MediaService` dibuat cukup untuk foto 5 MiB dalam base64, dan foto yang lebih besar ditolak service dengan pesan per field.
+  - CMS memperkecil dan meng-encode ulang foto di browser sebelum upload (sekitar 1600 piksel di sisi terpanjang). Encode ulang juga membuang metadata kamera, misalnya lokasi foto, yang tidak boleh ikut di foto produk publik. Server menyimpan byte apa adanya.
+  - **Sebelum body dibaca:** token diperiksa di lapisan HTTP (`AuthInterceptor.RequireSignIn`), dan paling banyak 4 upload berjalan bersamaan (`httpserver.LimitConcurrent`). Connect membaca seluruh pesan sebelum interceptor berjalan, jadi tanpa dua pengaman ini siapa pun bisa membuat server membaca pesan besar dulu baru ditolak.
+  - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa. Foto produk boleh di-cache setahun. Foto bukti dikirim dengan `no-store`, karena bisa memuat data rekening dan dibuka di perangkat dapur bersama.
   - Urutannya: simpan di Storage dulu, lalu catat di `uploads`. Kalau pencatatan gagal, yang tersisa hanya file yatim, bukan path tercatat tanpa foto.
+  - **Tidak lewat `outbox`.** Byte foto datang bersama request, dan hasil upload adalah jawaban request itu sendiri. Tidak ada efek yang perlu diulang nanti. Kalau Storage gagal, owner langsung diminta mencoba lagi, dan tidak ada perubahan data yang perlu dibatalkan.
 - **Path hanya diterima kalau tercatat di `uploads`** untuk tenant dan tujuan yang sama:
   - `image_path` produk (`CreateProduct`, `UpdateProduct`; kosong berarti tanpa foto);
   - `proof_path` pembayaran manual (`RecordManualPayment`, opsional, §14).

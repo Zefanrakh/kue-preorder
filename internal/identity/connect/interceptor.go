@@ -67,6 +67,27 @@ func (i *AuthInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc
 	}
 }
 
+// RequireSignIn guards a route that takes large requests, such as photo
+// uploads (§9.10). Connect reads and decodes the whole message before any
+// interceptor runs, so this checks the bearer token first, at the HTTP
+// layer: a caller without a valid token is refused before the body is read.
+// The interceptor still authenticates the request, and the service still
+// authorizes it.
+func (i *AuthInterceptor) RequireSignIn(next http.Handler) http.Handler {
+	errs := connect.NewErrorWriter()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error = connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+		if r.Header.Get("Authorization") != "" {
+			_, err = i.authenticate(r.Context(), r.Header)
+		}
+		if err != nil {
+			_ = errs.Write(w, r, err)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (i *AuthInterceptor) authenticate(ctx context.Context, header http.Header) (context.Context, error) {
 	raw := header.Get("Authorization")
 	if raw == "" {

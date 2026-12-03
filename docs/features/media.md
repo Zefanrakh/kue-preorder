@@ -9,7 +9,8 @@
 - **Jebakan:**
   - Bucket dibuat di dashboard, bukan oleh kode (Traps 1).
   - Kunci `sb_secret_…` tidak boleh menjadi bearer token (Traps 2).
-  - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB (Traps 3).
+  - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB, dengan batas yang dihitung untuk JSON (Traps 3).
+  - Token dan jumlah upload dicek sebelum body dibaca (Traps 4).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -49,7 +50,8 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 - `kuepreorder.media.v1.MediaService.UploadImage`:
   - owner saja;
   - kitchen dan pelanggan mendapat `PermissionDenied`, tanpa login `Unauthenticated`;
-  - request maksimal `MaxRequestBytes` di `internal/media/connect` (5 MiB + 4 KiB).
+  - pesan maksimal `MaxRequestBytes` di `internal/media/connect`: foto 5 MiB dalam base64 ditambah 64 KiB, sekitar 6,7 MiB;
+  - sebelum body dibaca: token harus sah (`RequireSignIn`), dan paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`, lalu `ResourceExhausted`).
 - `CheckProductPhoto`, `CheckPaymentProof`, dan `PaymentProofURL` hanya dipanggil in-process oleh modul lain. Otorisasinya di modul pemanggil.
 
 ## Peta kode
@@ -60,7 +62,9 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `internal/media/postgres/` | `Repository` (sqlc, `db/queries/media.sql`), ikut transaksi lewat `db.Conn` |
 | `internal/media/connect/handler.go` | `Handler` (`UploadImage`), `MaxRequestBytes`, `purposeFromProto` |
 | `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, header kunci, `APIError` |
-| `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService` |
+| `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService`, `RequireSignIn` dan `LimitConcurrent` di route-nya |
+| `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireSignIn`: token diperiksa di lapisan HTTP |
+| `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
 
 **Dipakai oleh:**
 - `catalog`: port `Photos` (`CheckProductPhoto`);
@@ -90,7 +94,8 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 - `cmd/api/media_integration_test.go` (lewat HTTP):
   - upload lalu `image_path`;
   - foto bukti tidak bisa menjadi foto produk;
-  - 5 MiB lolos, 5 MiB + 1 ditolak per field, 6 MiB `ResourceExhausted`;
+  - 5 MiB lolos dan 5 MiB + 1 ditolak per field, lewat binary maupun JSON; 8 MiB `ResourceExhausted`;
+  - tanpa token atau dengan token rusak `Unauthenticated`, bahkan untuk 8 MiB, karena token diperiksa sebelum body;
   - request katalog 2 MiB tetap `ResourceExhausted`;
   - Storage mati → `Unavailable`;
   - foto bukti di pembayaran manual dan `GetPaymentProofUrl`.
@@ -98,7 +103,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 ## Celah
 
 - **Foto yang tidak terpakai tetap di Storage:** upload yang tidak pernah dipakai, foto produk lama setelah diganti, dan foto yang tersimpan saat pencatatannya gagal. Pembersihannya menyusul sebagai job worker yang menghapus upload tanpa rujukan setelah beberapa hari.
-- **Foto tidak diperkecil di server.** CMS memperkecilnya sebelum upload. Server hanya membatasi 5 MiB.
+- **Foto tidak diperkecil dan metadatanya tidak dibuang di server.** CMS meng-encode ulang foto sebelum upload, dan itu juga membuang lokasi dan data kamera. Client lain wajib melakukannya sendiri. Server hanya membatasi 5 MiB.
 - **Upload tidak dibatasi rate limit.** Hanya owner yang bisa memanggilnya.
 - **Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti.**
 
@@ -111,9 +116,11 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Kunci itu bukan JWT. Kalau ikut dikirim sebagai `Authorization: Bearer`, gateway Supabase menolaknya sebagai JWT tidak sah.
    - Kunci service_role lama justru JWT dan dikirim di keduanya, seperti client Supabase sendiri.
    - `storage.Client.do` memilih berdasarkan awalan kunci.
-3. **Batas request 5 MiB hanya untuk `MediaService`.**
+3. **Batas request besar hanya untuk `MediaService`.**
    - `cmd/api` memberi handler ini `connect.WithReadMaxBytes(MaxRequestBytes)` di atas opsi bersama, yang batasnya 1 MiB.
    - Opsi bersama di-`slices.Clip` dulu supaya `append` tidak menimpa slice milik handler lain.
+   - Batasnya dihitung untuk JSON, karena `connect-web` memakai JSON secara default dan bytes menjadi base64 (4/3). Batas `MaxImageBytes + sedikit` membuat foto di atas sekitar 3,75 MiB ditolak sebagai `ResourceExhausted` untuk client JSON.
+4. **Connect membaca seluruh pesan sebelum interceptor berjalan.** Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequireSignIn` dan `LimitConcurrent` di lapisan HTTP. Jangan memasang handler `MediaService` langsung ke mux.
 
 ## Changelog
 

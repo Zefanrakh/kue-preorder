@@ -18,7 +18,8 @@
 
 1. **Upload lewat API Go.** `MediaService.UploadImage(purpose, content)`, hanya untuk owner.
    - Go memeriksa jenis file dari isinya: JPEG, PNG, atau WebP.
-   - Ukurannya dibatasi 5 MiB. Hanya service ini yang boleh lebih besar dari 1 MiB.
+   - Ukurannya dibatasi 5 MiB, lewat codec binary maupun JSON. Hanya service ini yang boleh menerima pesan lebih dari 1 MiB, sampai sekitar 6,7 MiB supaya foto 5 MiB muat dalam base64.
+   - Sebelum body dibaca, token diperiksa di lapisan HTTP dan paling banyak 4 upload berjalan bersamaan. Connect membaca seluruh pesan sebelum interceptor auth berjalan.
    - Go membuat path baru `<tenant_id>/<uuid>.<ext>`, lalu menyimpan foto ke Storage dengan secret key server.
    - Browser tidak pernah menulis ke Storage, dan tidak memegang kunci apa pun untuk Storage.
 2. **Dua bucket:**
@@ -28,8 +29,10 @@
    - `image_path` produk dan `proof_path` pembayaran manual hanya diterima kalau path itu tercatat untuk tenant dan tujuan yang sama. Selain itu ditolak dengan pesan per field.
    - Pemeriksaannya lewat port: `catalog.Photos` dan `orders.Proofs`, yang diimplementasikan `media.Service`.
 4. **Simpan dulu, catat kemudian.** Kalau Storage gagal, tidak ada yang dicatat. Kalau pencatatan gagal, yang tersisa hanya file yatim di Storage.
-5. **Foto tidak pernah ditimpa** (`x-upsert: false`, path selalu baru), jadi boleh di-cache setahun.
-6. **Nama env menjadi `SUPABASE_SECRET_KEY`.** Sebelumnya nama yang direncanakan `SUPABASE_SERVICE_ROLE_KEY`; nama baru sesuai rencana pindah ke kunci baru `sb_secret_…` menjelang go-live (§8).
+5. **Foto tidak pernah ditimpa** (`x-upsert: false`, path selalu baru), jadi foto produk boleh di-cache setahun. Foto bukti memakai `no-store`.
+6. **Upload ke Storage tidak lewat `outbox`.** Aturan proyek meminta efek lintas sistem ditulis ke `outbox` dalam transaksi yang sama. Upload tidak termasuk, karena byte foto datang bersama request dan hasilnya adalah jawaban request itu. Tidak ada efek yang perlu diulang nanti, dan kalau Storage gagal tidak ada data yang perlu dibatalkan.
+7. **Metadata kamera dibuang di browser.** CMS meng-encode ulang foto sebelum upload, dan server menyimpan byte apa adanya.
+8. **Nama env menjadi `SUPABASE_SECRET_KEY`.** Sebelumnya nama yang direncanakan `SUPABASE_SERVICE_ROLE_KEY`; nama baru sesuai rencana pindah ke kunci baru `sb_secret_…` menjelang go-live (§8).
    - Kunci service_role lama tetap diterima sampai saat itu.
    - Kunci `sb_secret_…` dikirim di header `apikey` saja. Sebagai bearer token, gateway akan menolaknya karena bukan JWT.
    - Kunci publishable dan anon ditolak saat start.
@@ -52,13 +55,15 @@
   - Tidak ada kunci Storage di browser.
   - Foto toko lain dan path yang tidak pernah di-upload tidak bisa dipakai, karena database ikut menjaga tenant di path.
 - **Perlu dijaga:**
-  - **Bucket dibuat sekali di dashboard Supabase** (README "Storage"), dengan batas ukuran dan jenis file yang sama.
+  - **Bucket dibuat sekali di dashboard Supabase** (README "Storage"), dengan jenis file yang sama dan batas ukuran 6 MB. Batas itu hanya pengaman: Go sudah membatasi 5 MiB, sekitar 5,24 MB, jadi foto yang lolos Go tidak ditolak Storage.
+  - **Client lain selain CMS** wajib membuang metadata kamera sendiri sebelum upload foto produk. Server tidak melakukannya.
   - Production wajib punya `SUPABASE_SECRET_KEY`.
   - **Foto yang tidak terpakai** (di-upload lalu batal, atau diganti) tetap ada di Storage. Pembersihannya menyusul sebagai job worker.
   - **`image_path` lama** yang diisi teks bebas sebelum migrasi `00018` tidak tercatat di `uploads`. Menyimpan produk itu lagi meminta fotonya di-upload ulang. Toko belum live, jadi belum ada data seperti itu.
   - **Bandwidth foto lewat server Go.** Kalau suatu saat terasa, alternatif signed upload URL bisa dipakai tanpa mengubah tabel `uploads`.
 - **Dokumen yang diperbarui:**
-  - architecture.md §3, §5, §6, §7, §9.9, §9.10, §14, §22, §27, §28;
+  - architecture.md §3, §5, §6, §7 (termasuk baris `Unavailable` dan `Canceled` di tabel error), §9.9, §9.10, §14, §22, §27, §28;
   - `docs/screens.md` C2, C3, dan celah 5;
   - README "Storage";
-  - `docs/features/media.md`, `catalog.md`, dan `orders.md`.
+  - `docs/features/media.md`, `catalog.md`, `orders.md`, dan `payments.md`;
+  - `.env.example`.

@@ -35,8 +35,8 @@ func (s principals) Principal(context.Context) (identity.Principal, error) { ret
 
 // put is one object a fakeStore was given.
 type put struct {
-	bucket, path, contentType string
-	size                      int
+	bucket, path, contentType, cacheControl string
+	size                                    int
 }
 
 // fakeStore stands in for Supabase Storage; platform/storage tests the real
@@ -49,13 +49,13 @@ type fakeStore struct {
 	err    error
 }
 
-func (f *fakeStore) Put(_ context.Context, bucket, path, contentType string, body []byte) error {
+func (f *fakeStore) Put(_ context.Context, bucket, path, contentType, cacheControl string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
 		return f.err
 	}
-	f.puts = append(f.puts, put{bucket, path, contentType, len(body)})
+	f.puts = append(f.puts, put{bucket, path, contentType, cacheControl, len(body)})
 	return nil
 }
 
@@ -116,16 +116,19 @@ func TestUpload_StoresAndRecords(t *testing.T) {
 	svc := e.as(ownerID, e.tenant, identity.RoleOwner)
 	ctx := t.Context()
 
+	// Product photos may be cached for a year; proofs, which can show bank
+	// details on a shared device, never.
 	tests := []struct {
 		purpose  media.Purpose
 		head     []byte
 		bucket   string
 		wantType string
 		ext      string
+		cache    string
 	}{
-		{media.PurposeProductPhoto, jpegHead, "products", "image/jpeg", ".jpg"},
-		{media.PurposeProductPhoto, webpHead, "products", "image/webp", ".webp"},
-		{media.PurposePaymentProof, pngHead, "payment-proofs", "image/png", ".png"},
+		{media.PurposeProductPhoto, jpegHead, "products", "image/jpeg", ".jpg", "max-age=31536000"},
+		{media.PurposeProductPhoto, webpHead, "products", "image/webp", ".webp", "max-age=31536000"},
+		{media.PurposePaymentProof, pngHead, "payment-proofs", "image/png", ".png", "no-store"},
 	}
 	for i, tt := range tests {
 		u, err := svc.Upload(ctx, tt.purpose, image(tt.head, 2000))
@@ -136,8 +139,8 @@ func TestUpload_StoresAndRecords(t *testing.T) {
 			u.SizeBytes != 2000 || u.UploadedBy != ownerID || !u.CreatedAt.Equal(now) || u.Purpose != tt.purpose {
 			t.Errorf("Upload(%s %s) = %+v", tt.purpose, tt.wantType, u)
 		}
-		if got := e.store.puts[i]; got != (put{tt.bucket, u.Path, tt.wantType, 2000}) {
-			t.Errorf("stored %+v, want it in %s with its type", got, tt.bucket)
+		if got := e.store.puts[i]; got != (put{tt.bucket, u.Path, tt.wantType, tt.cache, 2000}) {
+			t.Errorf("stored %+v, want it in %s with its type and %q", got, tt.bucket, tt.cache)
 		}
 		var by uuid.UUID
 		var size int
@@ -266,6 +269,11 @@ func TestCheck(t *testing.T) {
 		"another shop's photo":         svc.CheckProductPhoto(ctx, e.tenant, theirs.Path),
 		"a photo asked for elsewhere":  svc.CheckProductPhoto(ctx, other, product.Path),
 		"a path that was not uploaded": svc.CheckProductPhoto(ctx, e.tenant, e.tenant.String()+"/"+uuid.NewString()+".jpg"),
+		// Postgres refuses NUL and invalid UTF-8 in text: these must not
+		// become internal errors.
+		"a path with NUL":          svc.CheckPaymentProof(ctx, e.tenant, proof.Path+"\x00"),
+		"a path in invalid UTF-8":  svc.CheckProductPhoto(ctx, e.tenant, "\xff\xfe"),
+		"a path of 10,000 letters": svc.CheckProductPhoto(ctx, e.tenant, strings.Repeat("a", 10000)),
 	} {
 		if !errors.Is(check, media.ErrNotFound) {
 			t.Errorf("%s: %v, want ErrNotFound", name, check)

@@ -21,11 +21,6 @@ import (
 // Storage takes well under this.
 const Timeout = 30 * time.Second
 
-// cacheControl is sent with every upload. Objects are never overwritten
-// (x-upsert is false and every path is new), so browsers and the CDN may
-// keep them for a year.
-const cacheControl = "max-age=31536000"
-
 // Config says which project to talk to and with which key.
 type Config struct {
 	// URL is the project URL, such as https://<ref>.supabase.co.
@@ -61,9 +56,9 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("storage: HTTP %d (%s): %s", e.Status, e.Code, e.Message)
 }
 
-// Put stores body at path in bucket. A path that exists already is an
-// error, never an overwrite.
-func (c *Client) Put(ctx context.Context, bucket, path, contentType string, body []byte) error {
+// Put stores body at path in bucket, served later with cacheControl. A path
+// that exists already is an error, never an overwrite.
+func (c *Client) Put(ctx context.Context, bucket, path, contentType, cacheControl string, body []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/object/"+objectPath(bucket, path), bytes.NewReader(body))
 	if err != nil {
 		return err

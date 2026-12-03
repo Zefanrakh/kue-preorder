@@ -112,7 +112,7 @@ Foto produk dan foto bukti pembayaran disimpan di Supabase Storage lewat API Go 
 
 1. **Storage → New bucket `products`**, dengan setelan:
    - Public bucket: **on**;
-   - file size limit **5 MB**;
+   - file size limit **6 MB**: hanya pengaman di atas batas Go (5 MiB, sekitar 5,24 MB), supaya foto yang lolos Go tidak ditolak Storage;
    - allowed MIME types `image/jpeg, image/png, image/webp`.
 2. **Bucket `payment-proofs`**: setelan sama, tetapi Public bucket **off**.
 3. **Project Settings → API Keys**: salin secret key (`sb_secret_…`) ke env `SUPABASE_SECRET_KEY` di server.
