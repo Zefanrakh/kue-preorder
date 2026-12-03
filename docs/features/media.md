@@ -62,7 +62,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `internal/media/postgres/` | `Repository` (sqlc, `db/queries/media.sql`), ikut transaksi lewat `db.Conn` |
 | `internal/media/connect/handler.go` | `Handler` (`UploadImage`), `MaxRequestBytes`, `purposeFromProto` |
 | `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, header kunci, `APIError` |
-| `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService`, `RequireSignIn` dan `LimitConcurrent` di route-nya |
+| `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService`, `RequireRole` (owner) dan `LimitConcurrent` di route-nya |
 | `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireRole`: token dan peran diperiksa di lapisan HTTP |
 | `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
 
