@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package kuepreorder.orders.v1;
 
+import "google/protobuf/timestamp.proto";
 import "kuepreorder/orders/v1/orders.proto";
 
 // OrderAdminService is the CMS's side of orders (docs/architecture.md §13,
@@ -40,6 +41,13 @@ service OrderAdminService {
   rpc RecordManualPayment(RecordManualPaymentRequest) returns (RecordManualPaymentResponse);
   // CancelOrder ends an order early. Audited. Owner only.
   rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
+  // GetPaymentProofUrl returns a link that opens the photo of a manual
+  // payment's proof for 5 minutes; ask again once it expires. A payment
+  // without a photo, or not of this order, is NotFound. When Storage is
+  // down or not set up, Unavailable.
+  rpc GetPaymentProofUrl(GetPaymentProofUrlRequest) returns (GetPaymentProofUrlResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // StaffOrderSummary is an order as the staff's list shows it.
@@ -95,6 +103,11 @@ message RecordManualPaymentRequest {
   string reference = 3;
   // Required, up to 500 characters: what happened. It is the audit reason.
   string note = 4;
+  // Optional: a photo of the proof, such as a screenshot of the transfer,
+  // uploaded first with MediaService.UploadImage (IMAGE_PURPOSE_PAYMENT_PROOF).
+  // A path that was not uploaded there by this shop is InvalidArgument with
+  // FieldErrors on `proof_path`.
+  string proof_path = 5;
 }
 
 message RecordManualPaymentResponse {
@@ -126,4 +139,15 @@ message CancelOrderRequest {
 
 message CancelOrderResponse {
   Order order = 1;
+}
+
+message GetPaymentProofUrlRequest {
+  string code = 1;
+  // A manual payment of that order (Payment.id).
+  string payment_id = 2;
+}
+
+message GetPaymentProofUrlResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
 }

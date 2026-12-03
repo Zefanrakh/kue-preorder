@@ -48,6 +48,9 @@ const (
 	// OrderAdminServiceCancelOrderProcedure is the fully-qualified name of the OrderAdminService's
 	// CancelOrder RPC.
 	OrderAdminServiceCancelOrderProcedure = "/kuepreorder.orders.v1.OrderAdminService/CancelOrder"
+	// OrderAdminServiceGetPaymentProofUrlProcedure is the fully-qualified name of the
+	// OrderAdminService's GetPaymentProofUrl RPC.
+	OrderAdminServiceGetPaymentProofUrlProcedure = "/kuepreorder.orders.v1.OrderAdminService/GetPaymentProofUrl"
 )
 
 // OrderAdminServiceClient is a client for the kuepreorder.orders.v1.OrderAdminService service.
@@ -70,6 +73,11 @@ type OrderAdminServiceClient interface {
 	RecordManualPayment(context.Context, *connect.Request[v1.RecordManualPaymentRequest]) (*connect.Response[v1.RecordManualPaymentResponse], error)
 	// CancelOrder ends an order early. Audited. Owner only.
 	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
+	// GetPaymentProofUrl returns a link that opens the photo of a manual
+	// payment's proof for 5 minutes; ask again once it expires. A payment
+	// without a photo, or not of this order, is NotFound. When Storage is
+	// down or not set up, Unavailable.
+	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
 }
 
 // NewOrderAdminServiceClient constructs a client for the kuepreorder.orders.v1.OrderAdminService
@@ -116,6 +124,13 @@ func NewOrderAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(orderAdminServiceMethods.ByName("CancelOrder")),
 			connect.WithClientOptions(opts...),
 		),
+		getPaymentProofUrl: connect.NewClient[v1.GetPaymentProofUrlRequest, v1.GetPaymentProofUrlResponse](
+			httpClient,
+			baseURL+OrderAdminServiceGetPaymentProofUrlProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("GetPaymentProofUrl")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -126,6 +141,7 @@ type orderAdminServiceClient struct {
 	advanceOrder        *connect.Client[v1.AdvanceOrderRequest, v1.AdvanceOrderResponse]
 	recordManualPayment *connect.Client[v1.RecordManualPaymentRequest, v1.RecordManualPaymentResponse]
 	cancelOrder         *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
+	getPaymentProofUrl  *connect.Client[v1.GetPaymentProofUrlRequest, v1.GetPaymentProofUrlResponse]
 }
 
 // ListOrders calls kuepreorder.orders.v1.OrderAdminService.ListOrders.
@@ -153,6 +169,11 @@ func (c *orderAdminServiceClient) CancelOrder(ctx context.Context, req *connect.
 	return c.cancelOrder.CallUnary(ctx, req)
 }
 
+// GetPaymentProofUrl calls kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl.
+func (c *orderAdminServiceClient) GetPaymentProofUrl(ctx context.Context, req *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error) {
+	return c.getPaymentProofUrl.CallUnary(ctx, req)
+}
+
 // OrderAdminServiceHandler is an implementation of the kuepreorder.orders.v1.OrderAdminService
 // service.
 type OrderAdminServiceHandler interface {
@@ -174,6 +195,11 @@ type OrderAdminServiceHandler interface {
 	RecordManualPayment(context.Context, *connect.Request[v1.RecordManualPaymentRequest]) (*connect.Response[v1.RecordManualPaymentResponse], error)
 	// CancelOrder ends an order early. Audited. Owner only.
 	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
+	// GetPaymentProofUrl returns a link that opens the photo of a manual
+	// payment's proof for 5 minutes; ask again once it expires. A payment
+	// without a photo, or not of this order, is NotFound. When Storage is
+	// down or not set up, Unavailable.
+	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
 }
 
 // NewOrderAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -216,6 +242,13 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 		connect.WithSchema(orderAdminServiceMethods.ByName("CancelOrder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderAdminServiceGetPaymentProofUrlHandler := connect.NewUnaryHandler(
+		OrderAdminServiceGetPaymentProofUrlProcedure,
+		svc.GetPaymentProofUrl,
+		connect.WithSchema(orderAdminServiceMethods.ByName("GetPaymentProofUrl")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.orders.v1.OrderAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderAdminServiceListOrdersProcedure:
@@ -228,6 +261,8 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 			orderAdminServiceRecordManualPaymentHandler.ServeHTTP(w, r)
 		case OrderAdminServiceCancelOrderProcedure:
 			orderAdminServiceCancelOrderHandler.ServeHTTP(w, r)
+		case OrderAdminServiceGetPaymentProofUrlProcedure:
+			orderAdminServiceGetPaymentProofUrlHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -255,4 +290,8 @@ func (UnimplementedOrderAdminServiceHandler) RecordManualPayment(context.Context
 
 func (UnimplementedOrderAdminServiceHandler) CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.CancelOrder is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl is not implemented"))
 }

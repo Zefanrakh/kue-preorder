@@ -44,7 +44,7 @@ func TestStorefront_ShowsOnlyWhatIsOnSale(t *testing.T) {
 	boss := owner(dbtest.DefaultTenantID).service(d)
 	ctx := t.Context()
 
-	donut, dv := forSale(t, boss, catalog.ProductInput{Name: "Donut", Slug: "donut", Description: "Empuk", ImagePath: "products/donut.jpg", Active: true},
+	donut, dv := forSale(t, boss, catalog.ProductInput{Name: "Donut", Slug: "donut", Description: "Empuk", ImagePath: photo(dbtest.DefaultTenantID, "donut.jpg"), Active: true},
 		map[string]int64{"Coklat": 8000, "Gula": 5000, "-Lama": 1000})
 	forSale(t, boss, catalog.ProductInput{Name: "Lapis", Slug: "lapis", Active: true}, map[string]int64{"-Legit": 300000})
 	forSale(t, boss, catalog.ProductInput{Name: "Bolu", Slug: "bolu", Active: false}, map[string]int64{"Pandan": 60000})
@@ -60,7 +60,7 @@ func TestStorefront_ShowsOnlyWhatIsOnSale(t *testing.T) {
 		t.Fatalf("Products() = %+v, want only the donut: active, with an active variant, of this tenant", products)
 	}
 	p := products[0]
-	if p.Name != "Donut" || p.Slug != "donut" || p.Description != "Empuk" || p.ImagePath != "products/donut.jpg" {
+	if p.Name != "Donut" || p.Slug != "donut" || p.Description != "Empuk" || p.ImagePath != photo(dbtest.DefaultTenantID, "donut.jpg") {
 		t.Errorf("product = %+v", p)
 	}
 	if len(p.Variants) != 2 || p.Variants[0].ID != dv["Gula"].ID || p.Variants[1].ID != dv["Coklat"].ID {

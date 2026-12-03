@@ -375,6 +375,28 @@ func (f *fakeProvider) calls() int {
 }
 
 // fakeTx runs the unit of work directly; rollback is platform/db's to test.
+// fakeProofs stands in for media: the proofs uploaded to the tenant, and
+// the links it signed.
+type fakeProofs struct {
+	uploaded map[string]bool
+	signed   []string
+}
+
+func (f *fakeProofs) CheckPaymentProof(_ context.Context, tenantID uuid.UUID, path string) error {
+	if tenantID != tenant || !f.uploaded[path] {
+		return apperr.ErrNotFound
+	}
+	return nil
+}
+
+func (f *fakeProofs) PaymentProofURL(_ context.Context, tenantID uuid.UUID, path string) (string, time.Time, error) {
+	if tenantID != tenant {
+		return "", time.Time{}, apperr.ErrNotFound
+	}
+	f.signed = append(f.signed, path)
+	return "https://storage.test/" + path + "?token=t", monday10.Add(5 * time.Minute), nil
+}
+
 type fakeTx struct{}
 
 func (fakeTx) Tx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }

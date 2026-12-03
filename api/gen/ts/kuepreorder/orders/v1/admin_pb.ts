@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Order, OrderStatus, OrderSummary } from "./orders_pb";
 import { file_kuepreorder_orders_v1_orders } from "./orders_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kuepreorder/orders/v1/admin.proto.
  */
 export const file_kuepreorder_orders_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIiXwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJIkoKG1JlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlciJ9ChJDYW5jZWxPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIvCgRtb2RlGAIgASgOMiEua3VlcHJlb3JkZXIub3JkZXJzLnYxLkNhbmNlbE1vZGUSDgoGcmVhc29uGAMgASgJEhgKEHJlZnVuZF9yZWZlcmVuY2UYBCABKAkiQgoTQ2FuY2VsT3JkZXJSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlcipyCgpDYW5jZWxNb2RlEhsKF0NBTkNFTF9NT0RFX1VOU1BFQ0lGSUVEEAASFgoSQ0FOQ0VMX01PREVfVU5QQUlEEAESFwoTQ0FOQ0VMX01PREVfRk9SRkVJVBACEhYKEkNBTkNFTF9NT0RFX1JFRlVORBADMq8EChFPcmRlckFkbWluU2VydmljZRJmCgpMaXN0T3JkZXJzEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXNwb25zZSIDkAIBEmAKCEdldE9yZGVyEiYua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVxdWVzdBonLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRPcmRlclJlc3BvbnNlIgOQAgESbAoMQWR2YW5jZU9yZGVyEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkFkdmFuY2VPcmRlclJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVzcG9uc2UiA5ACAhJ8ChNSZWNvcmRNYW51YWxQYXltZW50EjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXF1ZXN0GjIua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRJkCgtDYW5jZWxPcmRlchIpLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlcXVlc3QaKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsT3JkZXJSZXNwb25zZULqAQoZY29tLmt1ZXByZW9yZGVyLm9yZGVycy52MUIKQWRtaW5Qcm90b1ABWktnaXRodWIuY29tL1plZmFucmFraC9rdWUtcHJlb3JkZXIvYXBpL2dlbi9nby9rdWVwcmVvcmRlci9vcmRlcnMvdjE7b3JkZXJzdjGiAgNLT1iqAhVLdWVwcmVvcmRlci5PcmRlcnMuVjHKAhVLdWVwcmVvcmRlclxPcmRlcnNcVjHiAiFLdWVwcmVvcmRlclxPcmRlcnNcVjFcR1BCTWV0YWRhdGHqAhdLdWVwcmVvcmRlcjo6T3JkZXJzOjpWMWIGcHJvdG8z", [file_kuepreorder_orders_v1_orders]);
+  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIicwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJEhIKCnByb29mX3BhdGgYBSABKAkiSgobUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIn0KEkNhbmNlbE9yZGVyUmVxdWVzdBIMCgRjb2RlGAEgASgJEi8KBG1vZGUYAiABKA4yIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsTW9kZRIOCgZyZWFzb24YAyABKAkSGAoQcmVmdW5kX3JlZmVyZW5jZRgEIAEoCSJCChNDYW5jZWxPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIj0KGUdldFBheW1lbnRQcm9vZlVybFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJIlkKGkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCpyCgpDYW5jZWxNb2RlEhsKF0NBTkNFTF9NT0RFX1VOU1BFQ0lGSUVEEAASFgoSQ0FOQ0VMX01PREVfVU5QQUlEEAESFwoTQ0FOQ0VMX01PREVfRk9SRkVJVBACEhYKEkNBTkNFTF9NT0RFX1JFRlVORBADMq8FChFPcmRlckFkbWluU2VydmljZRJmCgpMaXN0T3JkZXJzEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXNwb25zZSIDkAIBEmAKCEdldE9yZGVyEiYua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVxdWVzdBonLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRPcmRlclJlc3BvbnNlIgOQAgESbAoMQWR2YW5jZU9yZGVyEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkFkdmFuY2VPcmRlclJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVzcG9uc2UiA5ACAhJ8ChNSZWNvcmRNYW51YWxQYXltZW50EjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXF1ZXN0GjIua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRJkCgtDYW5jZWxPcmRlchIpLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlcXVlc3QaKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsT3JkZXJSZXNwb25zZRJ+ChJHZXRQYXltZW50UHJvb2ZVcmwSMC5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0UGF5bWVudFByb29mVXJsUmVxdWVzdBoxLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRQYXltZW50UHJvb2ZVcmxSZXNwb25zZSIDkAIBQuoBChljb20ua3VlcHJlb3JkZXIub3JkZXJzLnYxQgpBZG1pblByb3RvUAFaS2dpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL29yZGVycy92MTtvcmRlcnN2MaICA0tPWKoCFUt1ZXByZW9yZGVyLk9yZGVycy5WMcoCFUt1ZXByZW9yZGVyXE9yZGVyc1xWMeICIUt1ZXByZW9yZGVyXE9yZGVyc1xWMVxHUEJNZXRhZGF0YeoCF0t1ZXByZW9yZGVyOjpPcmRlcnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_orders]);
 
 /**
  * StaffOrderSummary is an order as the staff's list shows it.
@@ -214,6 +216,16 @@ export type RecordManualPaymentRequest = Message<"kuepreorder.orders.v1.RecordMa
    * @generated from field: string note = 4;
    */
   note: string;
+
+  /**
+   * Optional: a photo of the proof, such as a screenshot of the transfer,
+   * uploaded first with MediaService.UploadImage (IMAGE_PURPOSE_PAYMENT_PROOF).
+   * A path that was not uploaded there by this shop is InvalidArgument with
+   * FieldErrors on `proof_path`.
+   *
+   * @generated from field: string proof_path = 5;
+   */
+  proofPath: string;
 };
 
 /**
@@ -293,6 +305,52 @@ export type CancelOrderResponse = Message<"kuepreorder.orders.v1.CancelOrderResp
  */
 export const CancelOrderResponseSchema: GenMessage<CancelOrderResponse> = /*@__PURE__*/
   messageDesc(file_kuepreorder_orders_v1_admin, 10);
+
+/**
+ * @generated from message kuepreorder.orders.v1.GetPaymentProofUrlRequest
+ */
+export type GetPaymentProofUrlRequest = Message<"kuepreorder.orders.v1.GetPaymentProofUrlRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * A manual payment of that order (Payment.id).
+   *
+   * @generated from field: string payment_id = 2;
+   */
+  paymentId: string;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.GetPaymentProofUrlRequest.
+ * Use `create(GetPaymentProofUrlRequestSchema)` to create a new message.
+ */
+export const GetPaymentProofUrlRequestSchema: GenMessage<GetPaymentProofUrlRequest> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 11);
+
+/**
+ * @generated from message kuepreorder.orders.v1.GetPaymentProofUrlResponse
+ */
+export type GetPaymentProofUrlResponse = Message<"kuepreorder.orders.v1.GetPaymentProofUrlResponse"> & {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.GetPaymentProofUrlResponse.
+ * Use `create(GetPaymentProofUrlResponseSchema)` to create a new message.
+ */
+export const GetPaymentProofUrlResponseSchema: GenMessage<GetPaymentProofUrlResponse> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 12);
 
 /**
  * CancelMode is how an order ends early.
@@ -408,6 +466,19 @@ export const OrderAdminService: GenService<{
     methodKind: "unary";
     input: typeof CancelOrderRequestSchema;
     output: typeof CancelOrderResponseSchema;
+  },
+  /**
+   * GetPaymentProofUrl returns a link that opens the photo of a manual
+   * payment's proof for 5 minutes; ask again once it expires. A payment
+   * without a photo, or not of this order, is NotFound. When Storage is
+   * down or not set up, Unavailable.
+   *
+   * @generated from rpc kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl
+   */
+  getPaymentProofUrl: {
+    methodKind: "unary";
+    input: typeof GetPaymentProofUrlRequestSchema;
+    output: typeof GetPaymentProofUrlResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kuepreorder_orders_v1_admin, 0);

@@ -28,6 +28,7 @@ func TestWrap_Codes(t *testing.T) {
 		{"wrapped not found", fmt.Errorf("load: %w", apperr.ErrNotFound), connect.CodeNotFound},
 		{"forbidden", apperr.ErrForbidden, connect.CodePermissionDenied},
 		{"unauthenticated", apperr.ErrUnauthenticated, connect.CodeUnauthenticated},
+		{"wrapped unavailable", fmt.Errorf("%w: store photo: timeout", apperr.ErrUnavailable), connect.CodeUnavailable},
 		{"anything else", errors.New("boom"), connect.CodeInternal},
 	}
 	for _, tt := range tests {
@@ -72,6 +73,22 @@ func TestWrap_HidesAndLogsUnexpectedErrors(t *testing.T) {
 		t.Errorf("client sees %q, want no detail", err)
 	}
 	if !strings.Contains(logs.String(), `"level":"ERROR"`) || !strings.Contains(logs.String(), `relation \"products\" does not exist`) {
+		t.Errorf("log = %s, want the detail at ERROR", logs.String())
+	}
+}
+
+// A dependency that is down hides its detail from the client too, and is
+// logged at ERROR so someone looks.
+func TestWrap_UnavailableIsLoggedAndHidden(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+
+	err := rpcerr.Wrap(t.Context(), logger, fmt.Errorf("%w: store products/x.jpg: HTTP 503 at abc.supabase.co", apperr.ErrUnavailable), nil)
+
+	if connect.CodeOf(err) != connect.CodeUnavailable || strings.Contains(err.Error(), "supabase") {
+		t.Errorf("client sees %v, want Unavailable without detail", err)
+	}
+	if !strings.Contains(logs.String(), `"level":"ERROR"`) || !strings.Contains(logs.String(), "HTTP 503") {
 		t.Errorf("log = %s, want the detail at ERROR", logs.String())
 	}
 }

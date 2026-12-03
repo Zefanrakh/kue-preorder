@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package kuepreorder.media.v1;
+
+// MediaService stores the shop's photos in Supabase Storage
+// (docs/architecture.md §9.10). The CMS uploads a photo here first, then
+// puts the returned path in a product's image_path or a manual payment's
+// proof_path. Those fields accept only paths uploaded here, by the same
+// shop, for the fitting purpose.
+//
+// Owners only: kitchen staff and customers get PermissionDenied, and a
+// request without a token gets Unauthenticated. When Storage is down or not
+// set up on the server, Unavailable: try again later.
+service MediaService {
+  // UploadImage stores one photo and returns its path. The type is read
+  // from the bytes: JPEG, PNG, or WebP, at most 5 MiB (5242880 bytes).
+  // Shrink photos before uploading: a phone photo of about 1600 pixels on
+  // its long side is plenty. Anything else is InvalidArgument with
+  // FieldErrors on `content` or `purpose`. Every call stores a new photo,
+  // even for the same bytes.
+  rpc UploadImage(UploadImageRequest) returns (UploadImageResponse);
+}
+
+// ImagePurpose says what a photo is for, and so who can see it.
+enum ImagePurpose {
+  IMAGE_PURPOSE_UNSPECIFIED = 0;
+  // A product photo on the storefront, readable by anyone at
+  // <SUPABASE_URL>/storage/v1/object/public/products/<path>.
+  IMAGE_PURPOSE_PRODUCT_PHOTO = 1;
+  // A photo of a manual payment's proof. Private: staff open it through
+  // OrderAdminService.GetPaymentProofUrl.
+  IMAGE_PURPOSE_PAYMENT_PROOF = 2;
+}
+
+message UploadImageRequest {
+  ImagePurpose purpose = 1;
+  // The photo's bytes, as they are.
+  bytes content = 2;
+}
+
+message UploadImageResponse {
+  // Such as "<tenant id>/<uuid>.jpg", in the purpose's bucket.
+  string path = 1;
+  // Read from the bytes: "image/jpeg", "image/png", or "image/webp".
+  string content_type = 2;
+  int64 size_bytes = 3;
+}

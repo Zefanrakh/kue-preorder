@@ -123,7 +123,8 @@ type ShopProduct struct {
 	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Slug        string                 `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	// Supabase Storage path of the photo; empty when there is none.
+	// Path of the photo in the public bucket "products"; empty when there is
+	// none. Shown from <SUPABASE_URL>/storage/v1/object/public/products/<path>.
 	ImagePath string `protobuf:"bytes,5,opt,name=image_path,json=imagePath,proto3" json:"image_path,omitempty"`
 	// Cheapest first; never empty.
 	Variants      []*ShopVariant `protobuf:"bytes,6,rep,name=variants,proto3" json:"variants,omitempty"`

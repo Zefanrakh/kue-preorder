@@ -235,7 +235,7 @@ func TestLedger_ManualPaymentsAndExpiry(t *testing.T) {
 	}
 	staff := uuid.New()
 	dp := payments.Payment{ID: uuid.New(), OrderID: order, Kind: payments.KindDP, AmountIDR: 8000,
-		Manual: &payments.ManualProof{Reference: "BCA 0412", Note: "Transfer langsung", RecordedBy: staff}}
+		Manual: &payments.ManualProof{Reference: "BCA 0412", Note: "Transfer langsung", RecordedBy: staff, ProofPath: tenant.String() + "/bukti.png"}}
 	refund := payments.Payment{ID: uuid.New(), OrderID: order, Kind: payments.KindRefund, AmountIDR: -8000,
 		Manual: &payments.ManualProof{Reference: "BCA balik", Note: "Oven rusak", RecordedBy: staff}}
 	// Each step at its own time: the ledger lists payments by when they were made.

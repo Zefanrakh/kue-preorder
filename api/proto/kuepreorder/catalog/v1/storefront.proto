@@ -53,7 +53,8 @@ message ShopProduct {
   string name = 2;
   string slug = 3;
   string description = 4;
-  // Supabase Storage path of the photo; empty when there is none.
+  // Path of the photo in the public bucket "products"; empty when there is
+  // none. Shown from <SUPABASE_URL>/storage/v1/object/public/products/<path>.
   string image_path = 5;
   // Cheapest first; never empty.
   repeated ShopVariant variants = 6;

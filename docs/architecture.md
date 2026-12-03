@@ -52,7 +52,7 @@ pelanggan, dan pengiriman lewat Biteship.
 | Migrasi | **goose** | Forward-only, versi jelas, tanpa auto-migrate |
 | Job queue | **River** | Antrean job berbasis Postgres. Enqueue bisa ikut transaksi data |
 | Rumus dari user | **expr-lang/expr** | Evaluator ekspresi yang bisa di-sandbox |
-| Database, Auth, Storage | **Supabase** | Postgres + Auth (JWT) + Storage foto produk |
+| Database, Auth, Storage | **Supabase** | Postgres + Auth (JWT) + Storage foto produk dan bukti bayar (§9.10) |
 | Pembayaran | **Midtrans** (Snap), lewat klien HTTP tipis di balik port `payments.Provider` (diputuskan 2026-09-27, §27.2) | Tagihan DP dan pelunasan; QRIS, VA, e-wallet, minimarket |
 | Pengiriman | **Biteship API** | Ongkir multi-kurir, draft order, kurir instan, tracking |
 | Email | Resend (REST) | Struk, tagihan, notifikasi |
@@ -133,6 +133,7 @@ Alur utama: pelanggan bayar DP → webhook Midtrans masuk ke `api` → order jad
   /channels            # port Adapter + web + tokopedia
   /notifications       # template + kirim email/WA
   /identity            # verifikasi JWT, customers, resolusi tenant
+  /media               # foto di Supabase Storage: upload, path yang sah, tautan bukti bayar
   /platform            # db, jobs, outbox, idempotency, config, log, telemetry, clock
 /api
   /proto               # file .proto (buf), sumber kontrak
@@ -182,7 +183,8 @@ Alur utama: pelanggan bayar DP → webhook Midtrans masuk ke `api` → order jad
 | `procurement` | Kirim PO ke supplier, lacak status | `Adapter` (manual / whatsapp) |
 | `channels` | Normalisasi order dari channel luar | `Adapter` (web / tokopedia) |
 | `notifications` | Template dan pengiriman email/WA | `Notifier` |
-| `platform` | db, jobs, outbox, idempotency, clock, config, log, telemetry (OpenTelemetry + Sentry) | — |
+| `media` | Foto produk dan foto bukti pembayaran di Supabase Storage (§9.10) | `Service`: `Upload` (owner), `CheckProductPhoto` dan `CheckPaymentProof` (dipakai `catalog` dan `orders`), `PaymentProofURL` |
+| `platform` | db, jobs, outbox, idempotency, clock, config, log, telemetry (OpenTelemetry + Sentry), storage (client Supabase Storage) | — |
 
 ---
 
@@ -197,7 +199,7 @@ Tata letak:
 - `buf.gen.yaml` memakai managed mode untuk `go_package`. Plugin Go (`protoc-gen-go`, `protoc-gen-connect-go`) dijalankan lewat `go tool`, jadi versinya ikut `go.mod` dan selalu cocok dengan library runtime. Plugin TS (`buf.build/bufbuild/es`, protobuf-es v2) dikunci versinya di BSR; client memakai `@connectrpc/connect` v2.
 - Hasil generate (`api/gen/go`, `api/gen/ts`) di-commit.
 
-Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), dan `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB.
+Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp), dan `kuepreorder.media.v1.MediaService` (`UploadImage`, owner, §9.10). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → auth → handler, panic menjadi `Internal`, request maksimal 1 MiB. Pengecualiannya hanya `MediaService`: maksimal 5 MiB untuk foto, ditambah 4 KiB untuk field lainnya.
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
@@ -217,6 +219,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
   | `ErrForbidden` | `PermissionDenied` | — |
   | `identity.ErrUnauthenticated` | `Unauthenticated` | — |
   | `apperr.PreconditionError` (permintaan benar, tapi ada yang harus terjadi dulu) | `FailedPrecondition` | `kuepreorder.validation.v1.Precondition`: `reason` yang stabil untuk client (`phone_required`, `too_many_unpaid`) dan `message` bahasa Indonesia |
+  | `apperr.ErrUnavailable` (layanan yang dibutuhkan sedang mati atau belum disetel, misalnya Storage) | `Unavailable` | Pesan generik: coba lagi nanti. Detailnya di log ERROR (dan Sentry), karena seseorang perlu melihatnya |
   | lainnya | `Internal` | Pesan generik; detailnya hanya di log ERROR (dan Sentry) |
 
   Form di `web/` membaca detail lewat `ConnectError.findDetails(FieldErrorsSchema)` dan menandai setiap field yang disebut.
@@ -633,11 +636,42 @@ shipments (
 )
 ```
 
+### 9.10 Foto (Storage)
+
+Sejak M5.7 (ADR 0002). Foto disimpan di **Supabase Storage**, dan selalu di-upload **lewat API Go**, tidak pernah langsung dari browser ke Storage:
+
+```sql
+uploads (
+  tenant_id, purpose,                  -- 'product_photo' | 'payment_proof'
+  path,                                -- <tenant_id>/<uuid>.<jpg|png|webp>, dibuat server
+  content_type,                        -- dibaca dari isi file: image/jpeg | image/png | image/webp
+  size_bytes,                          -- 1 sampai 5 MiB
+  uploaded_by, created_at,
+  primary key (tenant_id, purpose, path)
+)
+```
+
+- **Dua bucket**, keduanya dibuat sekali di dashboard (README "Storage"):
+  - `products`: publik. Storefront menampilkan foto dari `<SUPABASE_URL>/storage/v1/object/public/products/<image_path>`.
+  - `payment-proofs`: privat. Staf membukanya lewat `OrderAdminService.GetPaymentProofUrl`, yang membuat signed URL berlaku 5 menit.
+- **Upload** (`MediaService.UploadImage`, hanya owner, karena C2 dan C3 milik owner):
+  - Jenis file dibaca dari isinya (`http.DetectContentType`), bukan dari nama atau header. Hanya JPEG, PNG, dan WebP yang diterima. SVG ditolak karena bisa membawa script.
+  - Ukuran paling besar 5 MiB. CMS memperkecil foto sebelum upload, sekitar 1600 piksel di sisi terpanjang.
+  - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa dan boleh di-cache setahun.
+  - Urutannya: simpan di Storage dulu, lalu catat di `uploads`. Kalau pencatatan gagal, yang tersisa hanya file yatim, bukan path tercatat tanpa foto.
+- **Path hanya diterima kalau tercatat di `uploads`** untuk tenant dan tujuan yang sama:
+  - `image_path` produk (`CreateProduct`, `UpdateProduct`; kosong berarti tanpa foto);
+  - `proof_path` pembayaran manual (`RecordManualPayment`, opsional, §14).
+
+  Path lain ditolak dengan pesan per field. Dengan begitu tidak ada yang bisa menunjuk foto toko lain atau path yang tidak pernah di-upload. Database ikut menjaga: path wajib diawali `tenant_id` pemiliknya, dan ekstensinya harus cocok dengan jenis file.
+- **Kunci Storage:** `SUPABASE_SECRET_KEY` (§28) hanya ada di server. Kunci ini melewati RLS Storage, jadi browser tidak pernah memegangnya. Kunci `sb_secret_…` dikirim di header `apikey` saja; kunci service_role lama juga dikirim di `Authorization`. Tanpa kunci, upload dan tautan bukti mendapat `Unavailable`. Di production kunci ini wajib.
+- **Belum dibersihkan:** foto yang di-upload tapi tidak pernah dipakai, dan foto lama setelah diganti, tetap ada di Storage. Pembersihannya menyusul sebagai job worker. Untuk satu toko, ukurannya kecil.
+
 **Otorisasi:** backend Go memakai satu koneksi DB. Otorisasi ditegakkan di service setiap modul, dan setiap query di-scope dengan `tenant_id` (serta `customer_id` untuk data milik pelanggan).
 
 **Row level security:** setiap tabel di schema `public` (termasuk `goose_db_version`) mengaktifkan RLS **tanpa policy**. Supabase membuka schema `public` lewat Data API dan anon key ikut terkirim ke browser, jadi tanpa RLS siapa pun bisa membaca tabel langsung. Go terhubung sebagai pemilik tabel sehingga tidak terpengaruh. Setiap migrasi yang membuat tabel wajib menyertakan `enable row level security`; integration test skema gagal kalau ada yang lupa. Kalau suatu saat Go memakai role DB terpisah (bukan pemilik tabel), role itu butuh `BYPASSRLS` atau policy eksplisit.
 
-Di project Supabase, **Data API dimatikan** dan "Automatically expose new tables" mati, sementara "automatic RLS" menyala. Frontend tidak pernah mengakses tabel; supabase-js hanya dipakai untuk Auth dan Storage, yang tidak bergantung pada Data API. Jadi ada tiga lapis: Data API mati, tabel tidak dibuka otomatis, dan RLS aktif.
+Di project Supabase, **Data API dimatikan** dan "Automatically expose new tables" mati, sementara "automatic RLS" menyala. Frontend tidak pernah mengakses tabel; supabase-js hanya dipakai untuk Auth, yang tidak bergantung pada Data API. Foto di-upload lewat API Go (§9.10), dan storefront hanya membaca bucket publik `products`. Jadi ada tiga lapis: Data API mati, tabel tidak dibuka otomatis, dan RLS aktif.
 
 ---
 
@@ -1033,8 +1067,9 @@ stateDiagram-v2
 - Property test aksi staf (§13) ikut menjalankan langkah-langkah worker secara acak, dan invariantnya tetap berlaku.
 
 **Pembayaran manual** (`RecordManualPayment`, sejak M2.8a, hanya owner). Ini jalur pengecualian, bukan jalur utama, misalnya pelanggan transfer langsung ke rekening toko:
-- **Isian wajib**: nominal, **nomor referensi** sebagai bukti (maksimal 100 karakter), dan **catatan** (menjadi alasan audit). Foto bukti menyusul bersama Storage di M5.
-- **Cara dicatat**: masuk ledger dengan `provider = manual`, langsung `paid`, tanpa biaya admin. Buktinya (referensi, catatan, dan siapa yang mencatat) disimpan di kolom `raw` pembayaran itu dan hanya tampil untuk staf. Pelanggan melihat pembayarannya, tapi tidak melihat catatan toko.
+- **Isian wajib**: nominal, **nomor referensi** sebagai bukti (maksimal 100 karakter), dan **catatan** (menjadi alasan audit).
+- **Foto bukti** (opsional, sejak M5.7): owner meng-upload fotonya dulu (`UploadImage` dengan tujuan `payment_proof`), lalu mengirim path-nya sebagai `proof_path`. Path yang bukan hasil upload bukti toko itu ditolak (§9.10). Staf membuka fotonya lewat `GetPaymentProofUrl`.
+- **Cara dicatat**: masuk ledger dengan `provider = manual`, langsung `paid`, tanpa biaya admin. Buktinya (referensi, catatan, siapa yang mencatat, dan path foto kalau ada) disimpan di kolom `raw` pembayaran itu dan hanya tampil untuk staf. Pelanggan melihat pembayarannya, tapi tidak melihat catatan toko.
 - **Nominal yang diterima**:
   - Order `awaiting_dp` wajib menerima **minimal sebesar DP**, lalu otomatis `confirmed`. Jenisnya `dp`, atau `full` kalau langsung lunas.
   - Order `confirmed` menerima pelunasan (`balance`), utuh atau sebagian.
@@ -1294,7 +1329,7 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
   - `platform/audit.Record` wajib dipanggil **di dalam transaksi yang sama** dengan perubahannya, sehingga perubahan dan entrinya tersimpan atau batal bersama. Alasan wajib diisi; `action` berformat titik huruf kecil (`catalog.variant.price_changed`).
   - Yang sudah diaudit:
     - **Perubahan harga varian** (harga yang dibayar pelanggan), dengan harga lama, harga baru, dan alasan. Harga di luar `ChangeVariantPrice` tidak bisa diubah. Menyimpan harga yang sama tidak dicatat. Harga kemasan dari supplier tidak diaudit karena hanya perkiraan biaya belanja.
-    - **Pembayaran manual** (`orders.payment.recorded_manually`, sejak M2.8a): status sebelum dan sesudah, jumlah terbayar, jenis, nominal, dan nomor referensi. Alasannya adalah catatan pembayaran.
+    - **Pembayaran manual** (`orders.payment.recorded_manually`, sejak M2.8a): status sebelum dan sesudah, jumlah terbayar, jenis, nominal, nomor referensi, dan path foto bukti (sejak M5.7). Alasannya adalah catatan pembayaran.
     - **Pembatalan order** (`orders.order.cancelled`, sejak M2.8a): caranya (`unpaid`, `forfeit`, atau `refund`), status sebelum dan sesudah, serta nominal dan referensi refund.
     - **Stok** (sejak M3.2):
       - belanja masuk (`inventory.stock.received`, alasannya catatan atau "Belanja masuk");
@@ -1433,6 +1468,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Pembulatan bahan | Per komponen: `g`/`ml` ke terdekat, `pcs` ke atas (§10) |
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
 | Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
+| Foto | Di-upload lewat API Go ke Supabase Storage dengan secret key server; bucket `products` publik dan `payment-proofs` privat; path dicatat di `uploads` (2026-12-03, ADR 0002, §9.10) |
 
 ### Default yang dipakai (bisa diubah di CMS)
 
@@ -1468,7 +1504,7 @@ Diputuskan 2026-09-28:
 | Topik | Keputusan |
 |---|---|
 | Operasional order | Ibu (`kitchen`) melihat order dan mengubah status produksi. Urusan uang (pembayaran manual, pembatalan, DP hangus, refund) hanya owner (§8, §13) |
-| Bukti pembayaran manual | Nomor referensi dan catatan dulu; foto bukti bersama Storage di M5 (§14) |
+| Bukti pembayaran manual | Nomor referensi dan catatan wajib; foto bukti opsional sejak M5.7 (ADR 0002, §14) |
 | DP hangus | Hanya setelah tenggat pelunasan lewat. Pembatalan sebelum tenggat, termasuk atas permintaan pelanggan, berarti refund penuh (§13, §14) |
 | Cara bayar pelunasan | Otomatis sama dengan metode yang dipilih saat checkout; QRIS kalau metode itu sudah dimatikan. Tombol "ganti cara bayar" menyusul (M2.6b atau M5) (§14) |
 | Pemecahan M2.7 | M2.7a mesin worker dan tenggat; M2.7b notifikasi dan pengingat; M2.7c rekonsiliasi Midtrans (§26) |
@@ -1630,7 +1666,7 @@ APP_ENV=                         # development | staging | production
 PORT=                            # opsional, default 8080
 SUPABASE_URL=                    # wajib; issuer token = <SUPABASE_URL>/auth/v1
 SUPABASE_JWKS_URL=               # opsional; default <SUPABASE_URL>/auth/v1/.well-known/jwks.json
-SUPABASE_SERVICE_ROLE_KEY=       # hanya server, untuk Storage (M5; akan memakai secret key sb_secret_…)
+SUPABASE_SECRET_KEY=             # wajib di production; hanya server, untuk Storage (§9.10). sb_secret_…, atau kunci service_role lama
 CLIENT_IP_HEADER=                # wajib di production: header IP klien dari proxy, mis. CF-Connecting-IP (§22)
 MIDTRANS_SERVER_KEY=             # M2.6b; hanya server. Juga kunci verifikasi signature webhook
 MIDTRANS_ENVIRONMENT=            # M2.6b; sandbox | production

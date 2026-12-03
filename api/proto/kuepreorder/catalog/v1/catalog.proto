@@ -95,7 +95,8 @@ message Product {
   string name = 2;
   string slug = 3;
   string description = 4;
-  // Supabase Storage path of the photo; empty when there is none.
+  // Path of the photo in the public bucket "products"; empty when there is
+  // none. Shown from <SUPABASE_URL>/storage/v1/object/public/products/<path>.
   string image_path = 5;
   bool active = 6;
   google.protobuf.Timestamp updated_at = 7;
@@ -268,6 +269,9 @@ message CreateProductRequest {
   // Kebab-case, such as "kue-lapis".
   string slug = 2;
   string description = 3;
+  // Empty, or a photo uploaded with MediaService.UploadImage
+  // (IMAGE_PURPOSE_PRODUCT_PHOTO) by this shop. Any other path is
+  // InvalidArgument with FieldErrors on `image_path`.
   string image_path = 4;
   bool active = 5;
 }
@@ -281,6 +285,7 @@ message UpdateProductRequest {
   string name = 2;
   string slug = 3;
   string description = 4;
+  // As in CreateProductRequest: empty removes the photo.
   string image_path = 5;
   bool active = 6;
 }

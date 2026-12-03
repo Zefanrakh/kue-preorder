@@ -63,6 +63,9 @@ type ManualProof struct {
 	Reference  string    `json:"reference"` // such as the transfer's reference number
 	Note       string    `json:"note"`
 	RecordedBy uuid.UUID `json:"recorded_by"` // the staff member's auth user id
+	// ProofPath is a photo of the proof in the private bucket
+	// "payment-proofs" (§9.10); empty without one.
+	ProofPath string `json:"proof_path,omitempty"`
 }
 
 // Paid is what an order has paid over its ledger: the paid amounts, refunds

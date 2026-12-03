@@ -25,6 +25,17 @@ type Principals interface {
 	Principal(ctx context.Context) (identity.Principal, error)
 }
 
+// Proofs keeps the photos of manual payments' proofs (§9.10);
+// media.Service implements it.
+type Proofs interface {
+	// CheckPaymentProof returns nil when path is a payment proof uploaded to
+	// tenantID, and apperr.ErrNotFound otherwise.
+	CheckPaymentProof(ctx context.Context, tenantID uuid.UUID, path string) error
+	// PaymentProofURL returns a short-lived link that opens the photo, and
+	// when it stops working.
+	PaymentProofURL(ctx context.Context, tenantID uuid.UUID, path string) (string, time.Time, error)
+}
+
 // Who may do what (§8): the kitchen sees the orders and moves them through
 // production; money (manual payments, forfeits, refunds) is the owner's.
 var (
@@ -109,6 +120,9 @@ type ManualPayment struct {
 	AmountIDR int64
 	// Reference is the proof, such as the transfer's reference number.
 	Reference string
+	// ProofPath is an optional photo of the proof, uploaded first as a
+	// payment proof (media).
+	ProofPath string
 	// Note says what happened; it is the audit entry's reason.
 	Note string
 }
@@ -145,6 +159,7 @@ type AdminDeps struct {
 	Repo       Repository
 	Ledger     Ledger
 	Principals Principals
+	Proofs     Proofs
 	Tx         Transactor
 	Clock      clock.Clock
 }
@@ -158,13 +173,14 @@ type Admin struct {
 	repo       Repository
 	ledger     Ledger
 	principals Principals
+	proofs     Proofs
 	tx         Transactor
 	clock      clock.Clock
 }
 
 // NewAdmin returns an Admin over d.
 func NewAdmin(d AdminDeps) *Admin {
-	return &Admin{repo: d.Repo, ledger: d.Ledger, principals: d.Principals, tx: d.Tx, clock: d.Clock}
+	return &Admin{repo: d.Repo, ledger: d.Ledger, principals: d.Principals, proofs: d.Proofs, tx: d.Tx, clock: d.Clock}
 }
 
 func (a *Admin) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {
@@ -233,6 +249,26 @@ func (a *Admin) Get(ctx context.Context, code string) (Order, error) {
 	return a.load(ctx, p.TenantID, code)
 }
 
+// PaymentProofURL returns a short-lived link that opens the photo of the
+// proof of a manual payment of the order with that code, and when it stops
+// working. A payment without a photo, or not of that order, is ErrNotFound.
+// Staff only, like the proof itself (Get).
+func (a *Admin) PaymentProofURL(ctx context.Context, code string, paymentID uuid.UUID) (string, time.Time, error) {
+	p, err := a.authorize(ctx, staff)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	o, err := a.load(ctx, p.TenantID, code)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	i := slices.IndexFunc(o.Payments, func(pay payments.Payment) bool { return pay.ID == paymentID })
+	if i < 0 || o.Payments[i].Manual == nil || o.Payments[i].Manual.ProofPath == "" {
+		return "", time.Time{}, apperr.ErrNotFound
+	}
+	return a.proofs.PaymentProofURL(ctx, p.TenantID, o.Payments[i].Manual.ProofPath)
+}
+
 // Advance moves an order through production: in_production, ready, then
 // completed when the customer picks it up. Transition refuses a step the
 // lifecycle does not have, and every one of these needs the order paid in
@@ -279,13 +315,24 @@ func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment
 	if err != nil {
 		return Order{}, err
 	}
-	in.Reference, in.Note = strings.TrimSpace(in.Reference), strings.TrimSpace(in.Note)
+	in.Reference, in.Note, in.ProofPath = strings.TrimSpace(in.Reference), strings.TrimSpace(in.Note), strings.TrimSpace(in.ProofPath)
 	v := apperr.Fields{}
 	v.Check(in.AmountIDR > 0 && in.AmountIDR <= payments.MaxOrderTotalIDR, "amount_idr", "Isi nominal yang diterima.")
 	checkReference(v, "reference", in.Reference, "Isi nomor referensi atau bukti transfer.")
 	checkReason(v, "note", in.Note, "Isi catatan pembayaran.")
 	if err := v.Err(); err != nil {
 		return Order{}, err
+	}
+	if in.ProofPath != "" {
+		// Only a photo this shop uploaded as a proof: anything else would
+		// open another shop's photo, or nothing.
+		err := a.proofs.CheckPaymentProof(ctx, p.TenantID, in.ProofPath)
+		if errors.Is(err, apperr.ErrNotFound) {
+			return Order{}, &apperr.ValidationError{Fields: map[string]string{"proof_path": "Foto bukti tidak ditemukan. Upload ulang fotonya."}}
+		}
+		if err != nil {
+			return Order{}, err
+		}
 	}
 	now := a.clock.Now()
 	err = a.tx.Tx(ctx, func(ctx context.Context) error {
@@ -304,7 +351,7 @@ func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment
 		}
 		payment := payments.Payment{
 			ID: uuid.New(), OrderID: o.ID, Kind: kind, AmountIDR: in.AmountIDR,
-			Manual: &payments.ManualProof{Reference: in.Reference, Note: in.Note, RecordedBy: p.AuthUserID},
+			Manual: &payments.ManualProof{Reference: in.Reference, Note: in.Note, RecordedBy: p.AuthUserID, ProofPath: in.ProofPath},
 		}
 		pay, err := payments.Settle(o.Payment, payments.Amounts{TotalIDR: o.TotalIDR, DPRequiredIDR: o.DPRequiredIDR, PaidIDR: paid + in.AmountIDR})
 		if err != nil {
@@ -330,6 +377,7 @@ func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment
 			After: map[string]any{
 				"status": status, "payment_status": pay, "paid_idr": paid + in.AmountIDR,
 				"payment_id": payment.ID, "kind": kind, "amount_idr": in.AmountIDR, "reference": in.Reference,
+				"proof_path": in.ProofPath,
 			},
 		}); err != nil {
 			return err

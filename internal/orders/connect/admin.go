@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	ordersv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1/ordersv1connect"
@@ -80,12 +81,26 @@ func (h *AdminHandler) AdvanceOrder(ctx context.Context, req *connect.Request[or
 func (h *AdminHandler) RecordManualPayment(ctx context.Context, req *connect.Request[ordersv1.RecordManualPaymentRequest]) (*connect.Response[ordersv1.RecordManualPaymentResponse], error) {
 	m := req.Msg
 	o, err := h.admin.RecordPayment(ctx, m.GetCode(), orders.ManualPayment{
-		AmountIDR: m.GetAmountIdr(), Reference: m.GetReference(), Note: m.GetNote(),
+		AmountIDR: m.GetAmountIdr(), Reference: m.GetReference(), Note: m.GetNote(), ProofPath: m.GetProofPath(),
 	})
 	if err != nil {
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
 	return connect.NewResponse(&ordersv1.RecordManualPaymentResponse{Order: staffOrderToProto(o)}), nil
+}
+
+// GetPaymentProofUrl implements ordersv1connect.OrderAdminServiceHandler.
+func (h *AdminHandler) GetPaymentProofUrl(ctx context.Context, req *connect.Request[ordersv1.GetPaymentProofUrlRequest]) (*connect.Response[ordersv1.GetPaymentProofUrlResponse], error) {
+	var ids rpcerr.IDs
+	paymentID := ids.Parse("payment_id", req.Msg.GetPaymentId())
+	if err := ids.Err(); err != nil {
+		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
+	}
+	url, expires, err := h.admin.PaymentProofURL(ctx, req.Msg.GetCode(), paymentID)
+	if err != nil {
+		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
+	}
+	return connect.NewResponse(&ordersv1.GetPaymentProofUrlResponse{Url: url, ExpiresAt: timestamppb.New(expires)}), nil
 }
 
 // CancelOrder implements ordersv1connect.OrderAdminServiceHandler.
@@ -126,6 +141,7 @@ func staffOrderToProto(o orders.Order) *ordersv1.Order {
 		if p.Manual != nil {
 			out.Payments[i].Manual = &ordersv1.ManualProof{
 				Reference: p.Manual.Reference, Note: p.Manual.Note, RecordedBy: p.Manual.RecordedBy.String(),
+				ProofPath: p.Manual.ProofPath,
 			}
 		}
 	}

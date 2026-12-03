@@ -56,7 +56,7 @@ func TestShopProfile(t *testing.T) {
 	later := now.Add(time.Hour)
 	bossLater := catalog.NewService(postgres.NewRepository(d), principals{p: identity.Principal{
 		AuthUserID: uuid.New(), TenantID: tenant, Roles: []identity.Role{identity.RoleOwner},
-	}}, clock.NewFake(later))
+	}}, photos{}, clock.NewFake(later))
 	again, err := bossLater.UpdateShopProfile(ctx, catalog.ShopProfileInput{Story: "Cerita baru."})
 	noErr(t, err)
 	if !again.UpdatedAt.Equal(later) || again.MapsURL != "" {

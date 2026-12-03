@@ -7,6 +7,8 @@
 package config
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -69,7 +71,15 @@ type Config struct {
 	WhatsAppToken         string
 	WhatsAppPhoneNumberID string
 	WhatsAppOTPTemplate   string
+	// SupabaseSecretKey lets the server store photos in Supabase Storage
+	// (§9.10): the project's secret key (sb_secret_...) or, until the project
+	// moves to the new keys, the legacy service_role key. Required in
+	// production; without it uploads are Unavailable.
+	SupabaseSecretKey string
 }
+
+// HasStorage reports whether Supabase Storage is configured.
+func (c Config) HasStorage() bool { return c.SupabaseSecretKey != "" }
 
 // HasWhatsApp reports whether WhatsApp is configured.
 func (c Config) HasWhatsApp() bool { return c.WhatsAppToken != "" }
@@ -202,6 +212,17 @@ func Load(getenv func(string) string) (Config, error) {
 		missing = append(missing, "WHATSAPP_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_OTP_TEMPLATE")
 	}
 
+	if raw := strings.TrimSpace(getenv("SUPABASE_SECRET_KEY")); raw != "" {
+		// The key stays out of error messages.
+		if err := checkSecretKey(raw); err != nil {
+			errs = append(errs, fmt.Errorf("SUPABASE_SECRET_KEY: %w", err))
+		} else {
+			cfg.SupabaseSecretKey = raw
+		}
+	} else if cfg.AppEnv == EnvProduction {
+		missing = append(missing, "SUPABASE_SECRET_KEY")
+	}
+
 	if len(missing) > 0 {
 		errs = append([]error{fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))}, errs...)
 	}
@@ -209,6 +230,32 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("invalid configuration:\n%w", err)
 	}
 	return cfg, nil
+}
+
+// checkSecretKey accepts a Supabase secret key (sb_secret_...) or a legacy
+// JWT key whose role is service_role. The publishable and anon keys are
+// refused: Storage would turn every upload down. Its errors never echo the
+// key.
+func checkSecretKey(key string) error {
+	const want = "must be the project's secret key (sb_secret_...) or its legacy service_role key"
+	if strings.HasPrefix(key, "sb_secret_") {
+		return nil
+	}
+	parts := strings.Split(key, ".")
+	if len(parts) != 3 {
+		return errors.New(want)
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return errors.New(want)
+	}
+	var claims struct {
+		Role string `json:"role"`
+	}
+	if json.Unmarshal(payload, &claims) != nil || claims.Role != "service_role" {
+		return errors.New(want)
+	}
+	return nil
 }
 
 // checkURL accepts an absolute https URL. Plain http is allowed in development

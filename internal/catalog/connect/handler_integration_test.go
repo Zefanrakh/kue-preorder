@@ -36,6 +36,13 @@ func TestMain(m *testing.M) { dbtest.Main(m) }
 
 var now = time.Date(2026, 9, 25, 9, 0, 0, 0, time.UTC)
 
+// noPhotos stands in for media with nothing uploaded.
+type noPhotos struct{}
+
+func (noPhotos) CheckProductPhoto(context.Context, uuid.UUID, string) error {
+	return catalog.ErrNotFound
+}
+
 type server struct {
 	url    string
 	http   *http.Client
@@ -63,7 +70,7 @@ func newServer(t *testing.T) *server {
 	}
 	verifier := identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now))
 	repo := postgres.NewRepository(dbtest.New(t))
-	svc := catalog.NewService(repo, identity.NewService(roles, tenants), clock.NewFake(now))
+	svc := catalog.NewService(repo, identity.NewService(roles, tenants), noPhotos{}, clock.NewFake(now))
 	auth := connect.WithInterceptors(identityrpc.NewAuthInterceptor(verifier, logger))
 
 	mux := http.NewServeMux()

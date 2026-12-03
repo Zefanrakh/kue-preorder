@@ -189,7 +189,7 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
 - **Tampil**:
   - Logo, satu paragraf cerita toko dengan huruf awal besar (`StorefrontService.GetShopProfile`, `story`; diisi owner di C7). Cerita kosong → bagian ini tidak ditampilkan.
   - Kartu produk:
-    - foto (`image_path`), atau ilustrasi pengganti bertulisan "Foto menyusul"
+    - foto (`image_path`, dari `<SUPABASE_URL>/storage/v1/object/public/products/<image_path>`), atau ilustrasi pengganti bertulisan "Foto menyusul"
     - nama
     - "mulai Rp25.000" (varian termurah; Go sudah mengurutkan termurah dulu)
     - "Pesan paling lambat 2 hari sebelumnya" (`min_notice_hours` varian termurah)
@@ -289,19 +289,24 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - isi pesanan
     - catatan pelanggan
     - jadwal: ambil, produksi, batas DP, batas pelunasan
-    - **riwayat pembayaran** (ledger), termasuk bukti manual: referensi, catatan, siapa
+    - **riwayat pembayaran** (ledger), termasuk bukti manual: referensi, catatan, siapa, dan tombol "Lihat foto bukti" kalau ada foto (`GetPaymentProofUrl`, tautan berlaku 5 menit; minta lagi setelah habis)
 - **Aksi**:
   - Semua staf: langkah produksi (`AdvanceOrder`).
   - **Hanya owner**:
-    - **Catat pembayaran manual**: nominal (paling banyak sisa tagihan), nomor referensi (wajib), catatan (wajib) → `RecordManualPayment`. Foto bukti → **CELAH 5**.
+    - **Catat pembayaran manual**:
+      - isian: nominal (paling banyak sisa tagihan), nomor referensi (wajib), catatan (wajib), foto bukti (opsional);
+      - foto bukti dikecilkan di browser lalu di-upload dulu (`MediaService.UploadImage`, tujuan `PAYMENT_PROOF`), dan path-nya dikirim sebagai `proof_path`;
+      - simpan → `RecordManualPayment`.
     - **Batalkan pesanan**: pilih cara, dengan penjelasan masing-masing.
       - "Belum bayar" (`UNPAID`)
       - "DP hangus" (`FORFEIT`, hanya setelah tenggat pelunasan lewat)
       - "Refund" (`REFUND`, transfer dulu, lalu isi referensi transfer balik)
 
       Alasan wajib → `CancelOrder`.
-- **RPC**: `OrderAdminService` (semua).
-- **Keadaan**: semua alasan `Precondition` (§13) ditampilkan apa adanya.
+- **RPC**: `OrderAdminService` (semua), `MediaService.UploadImage` (owner).
+- **Keadaan**:
+  - semua alasan `Precondition` (§13) ditampilkan apa adanya;
+  - upload `Unavailable` → "Foto belum bisa di-upload, coba lagi sebentar lagi." Pembayaran tetap bisa dicatat tanpa foto.
 
 ### C3 · Produk dan varian
 - **Tampil**:
@@ -309,9 +314,13 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - **Varian**: nama, pilihan (rasa / ukuran), SKU, harga, menit produksi, waktu pesan minimal (jam), aktif.
 - **Aksi** (owner):
   - tambah/ubah produk dan varian
-  - upload foto (**CELAH 5**)
+  - **upload foto**:
+    - foto dikecilkan di browser, sekitar 1600 piksel di sisi terpanjang, JPEG atau WebP;
+    - lalu `MediaService.UploadImage` dengan tujuan `PRODUCT_PHOTO`;
+    - path-nya dikirim sebagai `image_path` saat produk disimpan; kosong berarti tanpa foto;
+    - pesan per field `content` atau `image_path` ditampilkan di bawah foto.
   - **Ubah harga** → dialog berisi harga lama, harga baru, dan alasan (wajib) → `ChangeVariantPrice`
-- **RPC**: `CatalogAdminService` (`ListProducts`, `CreateProduct`, `UpdateProduct`, `ListVariants`, `CreateVariant`, `UpdateVariant`, `ChangeVariantPrice`).
+- **RPC**: `CatalogAdminService` (`ListProducts`, `CreateProduct`, `UpdateProduct`, `ListVariants`, `CreateVariant`, `UpdateVariant`, `ChangeVariantPrice`), `MediaService.UploadImage`.
 - **Kitchen**: hanya melihat.
 
 ### C4 · Resep
@@ -399,7 +408,7 @@ Setiap celah di bawah dipastikan dengan membaca `api/proto` (Oktober 2026). Penu
 | 2 | ~~**Jadwal publik.**~~ **Selesai (M5.4, #59).** Jam ambil dan tanggal libur hanya bisa dibaca staf (`ScheduleAdminService`), jadi kalender storefront tidak bisa meredupkan hari libur sejak awal. | B3 | `ShopScheduleService.GetShopSchedule` (modul scheduling, bukan `StorefrontService` katalog): jam ambil, hari ini, dan hari yang tidak bisa dipesan (libur beserta labelnya, pesanan ditutup, terlalu jauh), dalam rentang tanggal. "Penuh" karena kapasitas menunggu model loyang dan oven (§27) |
 | 3 | ~~**Profil toko publik**~~ **Selesai (M5.5, #62)**: cerita toko, alamat, tautan peta, nomor WhatsApp toko. | B1, B7 | Setelan profil toko (owner, di C7: `CatalogAdminService.UpdateShopProfileSettings`) dan `StorefrontService.GetShopProfile` |
 | 4 | ~~**Staf**~~ **Selesai (M5.6, #65).** Cara masuk staf belum ditetapkan; belum ada RPC untuk kelola staf (§8: "owner mengelola staf lewat CMS (M5)"). | A1, C8 | Staf masuk dengan email dan kata sandi Supabase (tidak bergantung template WhatsApp) dan ditambah lewat tautan undangan (ADR 0001). `StaffService`: `ListStaff`, `InviteStaff`, `RevokeStaffInvite`, `AcceptStaffInvite`, `SetStaffRole`, `RemoveStaff`, dengan pengaman owner terakhir |
-| 5 | **Foto.** `image_path` sudah ada di produk, tetapi bucket Storage dan aturan siapa boleh meng-upload belum ada. Foto bukti pembayaran manual belum punya tempat di `RecordManualPayment` (§14). | C2, C3 | Bucket `products` (publik baca, staf tulis) dan `payment-proofs` (privat); kolom `proof_path` di pembayaran manual |
+| 5 | ~~**Foto.**~~ **Selesai (M5.7, #68).** `image_path` sudah ada di produk, tetapi bucket Storage dan aturan siapa boleh meng-upload belum ada. Foto bukti pembayaran manual belum punya tempat di `RecordManualPayment` (§14). | C2, C3 | Foto di-upload lewat Go (`MediaService.UploadImage`, owner) ke bucket `products` (publik) dan `payment-proofs` (privat), dan hanya path yang tercatat yang diterima `image_path` dan `proof_path`; staf membuka foto bukti lewat `GetPaymentProofUrl` (ADR 0002, §9.10) |
 | 6 | ~~**Kirim ulang dari antrean offline.**~~ **Selesai (M5.1, #45).** `ReceiveStock` tidak punya kunci idempotensi, jadi belanja masuk yang terkirim dua kali menjadi dua lot. `CountStock` yang terkirim dua kali mencatat dua audit. | A4, A5 | `idempotency_key` di `ReceiveStockRequest` dan `CountStockRequest`, seperti `PlaceOrderRequest` |
 | 7 | ~~**Kurva grafik fit.**~~ **Selesai (M5.2, #50).** `FitPreview` mengembalikan parameter dan selisih per titik, tetapi tidak ada titik kurva. Frontend tidak boleh menghitung rumus sendiri. | C4 | `curve` (titik `units`, `amount`) di `FitResult`: rentang `recipe.Validate`, diteruskan sampai melewati titik ukur terjauh |
 | 8 | **Ganti cara bayar pelunasan** (§27: M2.6b atau M5). | B7 | Bersama M2.6b |

@@ -390,7 +390,10 @@ type ManualProof struct {
 	Reference string `protobuf:"bytes,1,opt,name=reference,proto3" json:"reference,omitempty"`
 	Note      string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
 	// The Supabase Auth user id of the staff member who recorded it.
-	RecordedBy    string `protobuf:"bytes,3,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	RecordedBy string `protobuf:"bytes,3,opt,name=recorded_by,json=recordedBy,proto3" json:"recorded_by,omitempty"`
+	// The path of a photo of the proof; empty without one. Open it with
+	// OrderAdminService.GetPaymentProofUrl.
+	ProofPath     string `protobuf:"bytes,4,opt,name=proof_path,json=proofPath,proto3" json:"proof_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -442,6 +445,13 @@ func (x *ManualProof) GetNote() string {
 func (x *ManualProof) GetRecordedBy() string {
 	if x != nil {
 		return x.RecordedBy
+	}
+	return ""
+}
+
+func (x *ManualProof) GetProofPath() string {
+	if x != nil {
+		return x.ProofPath
 	}
 	return ""
 }
@@ -1072,12 +1082,14 @@ const file_kuepreorder_orders_v1_orders_proto_rawDesc = "" +
 	"\apaid_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06paidAt\x12<\n" +
 	"\x06method\x18\t \x01(\x0e2$.kuepreorder.orders.v1.PaymentMethodR\x06method\x12:\n" +
 	"\x06manual\x18\n" +
-	" \x01(\v2\".kuepreorder.orders.v1.ManualProofR\x06manual\"`\n" +
+	" \x01(\v2\".kuepreorder.orders.v1.ManualProofR\x06manual\"\x7f\n" +
 	"\vManualProof\x12\x1c\n" +
 	"\treference\x18\x01 \x01(\tR\treference\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1f\n" +
 	"\vrecorded_by\x18\x03 \x01(\tR\n" +
-	"recordedBy\"\xab\x05\n" +
+	"recordedBy\x12\x1d\n" +
+	"\n" +
+	"proof_path\x18\x04 \x01(\tR\tproofPath\"\xab\x05\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12:\n" +
