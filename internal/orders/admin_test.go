@@ -19,18 +19,19 @@ import (
 // through orders.Admin.
 type office struct {
 	*shop
-	staff *fakeCustomers
-	admin *orders.Admin
-	auto  *orders.Automation
-	order orders.Order // placed for Wednesday: 99,000, a DP of 49,500
+	staff  *fakeCustomers
+	proofs *fakeProofs
+	admin  *orders.Admin
+	auto   *orders.Automation
+	order  orders.Order // placed for Wednesday: 99,000, a DP of 49,500
 }
 
 func newOffice(t *testing.T, roles ...identity.Role) *office {
 	t.Helper()
 	s := newShop()
-	o := &office{shop: s, staff: &fakeCustomers{roles: roles, user: uuid.New()}}
+	o := &office{shop: s, staff: &fakeCustomers{roles: roles, user: uuid.New()}, proofs: &fakeProofs{uploaded: map[string]bool{"t/proof.png": true}}}
 	o.admin = orders.NewAdmin(orders.AdminDeps{
-		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Tx: fakeTx{}, Clock: s.clock,
+		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Proofs: o.proofs, Tx: fakeTx{}, Clock: s.clock,
 	})
 	o.auto = orders.NewAutomation(orders.AutomationDeps{
 		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Policies: s.policies, Provider: s.provider, Tx: fakeTx{}, Clock: s.clock,
@@ -45,6 +46,20 @@ func (o *office) pay(t *testing.T, amount int64) orders.Order {
 	if err != nil {
 		t.Fatalf("RecordPayment(%d) error = %v", amount, err)
 	}
+	return got
+}
+
+// payWithProof records the DP with a photo of its proof, and keeps the
+// order as it is after.
+func (o *office) payWithProof(t *testing.T) orders.Order {
+	t.Helper()
+	got, err := o.admin.RecordPayment(t.Context(), o.order.Code, orders.ManualPayment{
+		AmountIDR: 49500, Reference: "BCA 0412", Note: "Transfer langsung", ProofPath: " t/proof.png ",
+	})
+	if err != nil {
+		t.Fatalf("RecordPayment(with proof) error = %v", err)
+	}
+	o.order = got
 	return got
 }
 
@@ -103,6 +118,10 @@ func TestAdmin_Roles(t *testing.T) {
 		}},
 		{"Cancel", true, nil, func(t *testing.T, o *office) error {
 			_, err := o.admin.Cancel(t.Context(), o.order.Code, orders.CancelRequest{Mode: orders.CancelUnpaid, Reason: "Pelanggan batal"})
+			return err
+		}},
+		{"PaymentProofURL", false, func(t *testing.T, o *office) { o.payWithProof(t) }, func(t *testing.T, o *office) error {
+			_, _, err := o.admin.PaymentProofURL(t.Context(), o.order.Code, o.order.Payments[1].ID)
 			return err
 		}},
 	}
@@ -510,4 +529,45 @@ func TestAdmin_Invariants(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A photo of the proof goes with the payment and into the audit entry, and
+// staff open it through a short link; it must be a proof this shop uploaded.
+func TestAdmin_PaymentProofPhoto(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+
+	_, err := o.admin.RecordPayment(t.Context(), o.order.Code, orders.ManualPayment{
+		AmountIDR: 49500, Reference: "BCA 0412", Note: "Transfer langsung", ProofPath: "t/unknown.png",
+	})
+	if fieldError(err, "proof_path") == "" {
+		t.Errorf("unknown proof: error = %v, want a field error on proof_path", err)
+	}
+	if p, a, e := o.written(); p != 1 || a != 0 || e != 0 {
+		t.Errorf("an unknown proof wrote %d payments, %d audit entries, %d events; want only the invoice", p, a, e)
+	}
+
+	got := o.payWithProof(t)
+	if len(got.Payments) != 2 || got.Payments[1].Manual == nil || got.Payments[1].Manual.ProofPath != "t/proof.png" {
+		t.Fatalf("payments = %+v, want the DP with its photo", got.Payments)
+	}
+	if after, _ := o.repo.audits[0].After.(map[string]any); after["proof_path"] != "t/proof.png" {
+		t.Errorf("audit after = %v, want the proof's path", after)
+	}
+
+	o.staff.roles = []identity.Role{identity.RoleKitchen}
+	url, expires, err := o.admin.PaymentProofURL(t.Context(), o.order.Code, got.Payments[1].ID)
+	if err != nil || url != "https://storage.test/t/proof.png?token=t" || !expires.Equal(monday10.Add(5*time.Minute)) {
+		t.Errorf("PaymentProofURL() = %q, %v, %v; want the photo's link", url, expires, err)
+	}
+	for name, id := range map[string]uuid.UUID{"the invoice, without a photo": got.Payments[0].ID, "an unknown payment": uuid.New()} {
+		if _, _, err := o.admin.PaymentProofURL(t.Context(), o.order.Code, id); !errors.Is(err, apperr.ErrNotFound) {
+			t.Errorf("%s: error = %v, want ErrNotFound", name, err)
+		}
+	}
+	if _, _, err := o.admin.PaymentProofURL(t.Context(), "KUE-0000", got.Payments[1].ID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("another order's code: error = %v, want ErrNotFound", err)
+	}
+	if !slices.Equal(o.proofs.signed, []string{"t/proof.png"}) {
+		t.Errorf("signed %v, want only the proof asked for", o.proofs.signed)
+	}
 }

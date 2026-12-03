@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/catalog"
 	"github.com/Zefanrakh/kue-preorder/internal/catalog/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/clock"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
@@ -30,6 +32,29 @@ type principals struct {
 
 func (s principals) Principal(context.Context) (identity.Principal, error) { return s.p, s.err }
 
+// photos stands in for media: a tenant's product photos are the paths under
+// its id, as media makes them. Media's own tests check the real records.
+type photos struct{}
+
+func (photos) CheckProductPhoto(_ context.Context, tenant uuid.UUID, path string) error {
+	if strings.HasPrefix(path, tenant.String()+"/") {
+		return nil
+	}
+	return apperr.ErrNotFound
+}
+
+// fieldError returns the message err has for field, or "".
+func fieldError(err error, field string) string {
+	var v *catalog.ValidationError
+	if errors.As(err, &v) {
+		return v.Fields[field]
+	}
+	return ""
+}
+
+// photo is a product photo uploaded to tenant.
+func photo(tenant uuid.UUID, name string) string { return tenant.String() + "/" + name }
+
 // caller is a staff member (or customer) of a tenant.
 type caller struct {
 	tenant uuid.UUID
@@ -39,11 +64,11 @@ type caller struct {
 
 func (c caller) service(d *db.DB) *catalog.Service {
 	p := identity.Principal{AuthUserID: c.user, TenantID: c.tenant, Roles: c.roles}
-	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{}, clock.NewFake(now))
 }
 
 func anonymous(d *db.DB) *catalog.Service {
-	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, photos{}, clock.NewFake(now))
 }
 
 func owner(tenant uuid.UUID) caller {
@@ -435,11 +460,12 @@ func TestService_UpdatesRoundTrip(t *testing.T) {
 	s := seedShop(t, svc)
 	ctx := t.Context()
 
+	donut := photo(dbtest.DefaultTenantID, "donut.jpg")
 	product, err := svc.UpdateProduct(ctx, s.product.ID, catalog.ProductInput{
-		Name: "Donut Kentang", Slug: "donut-kentang", Description: "Empuk", ImagePath: "products/donut.jpg",
+		Name: "Donut Kentang", Slug: "donut-kentang", Description: "Empuk", ImagePath: donut,
 	})
 	noErr(t, err)
-	if product.Slug != "donut-kentang" || product.ImagePath != "products/donut.jpg" || product.Active {
+	if product.Slug != "donut-kentang" || product.ImagePath != donut || product.Active {
 		t.Errorf("UpdateProduct() = %+v", product)
 	}
 
@@ -592,5 +618,47 @@ func TestService_ListVariantsReportsCorruptOptions(t *testing.T) {
 
 	if _, err := svc.ListVariants(t.Context(), s.product.ID); err == nil {
 		t.Error("ListVariants() error = nil, want an error naming the bad options")
+	}
+}
+
+// A product's photo is either none or one uploaded to the same shop for a
+// product (§9.10): a made-up path, or another shop's photo, is refused on
+// create and on update, and changes nothing.
+func TestService_ProductPhotoMustBeUploaded(t *testing.T) {
+	d := dbtest.New(t)
+	other := dbtest.CreateTenant(t, d, "Toko Lain")
+	svc := owner(dbtest.DefaultTenantID).service(d)
+	ctx := t.Context()
+
+	mine := photo(dbtest.DefaultTenantID, "a.jpg")
+	p, err := svc.CreateProduct(ctx, catalog.ProductInput{Name: "Donut", Slug: "donut", ImagePath: " " + mine + " "})
+	noErr(t, err)
+	if p.ImagePath != mine {
+		t.Errorf("CreateProduct() image = %q, want %q", p.ImagePath, mine)
+	}
+
+	for name, path := range map[string]string{
+		"made up":      "products/donut.jpg",
+		"other shop's": photo(other, "a.jpg"),
+	} {
+		_, err := svc.CreateProduct(ctx, catalog.ProductInput{Name: "Bolu", Slug: "bolu", ImagePath: path})
+		if fieldError(err, "image_path") == "" {
+			t.Errorf("CreateProduct(%s photo) error = %v, want a field error on image_path", name, err)
+		}
+		_, err = svc.UpdateProduct(ctx, p.ID, catalog.ProductInput{Name: "Donut", Slug: "donut", ImagePath: path})
+		if fieldError(err, "image_path") == "" {
+			t.Errorf("UpdateProduct(%s photo) error = %v, want a field error on image_path", name, err)
+		}
+	}
+	products, err := svc.ListProducts(ctx)
+	noErr(t, err)
+	if len(products) != 1 || products[0].ImagePath != mine {
+		t.Errorf("ListProducts() = %+v, want only the donut with its photo", products)
+	}
+
+	p, err = svc.UpdateProduct(ctx, p.ID, catalog.ProductInput{Name: "Donut", Slug: "donut"})
+	noErr(t, err)
+	if p.ImagePath != "" {
+		t.Errorf("UpdateProduct(no photo) image = %q, want it removed", p.ImagePath)
 	}
 }

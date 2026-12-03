@@ -96,6 +96,9 @@ message ManualProof {
   string note = 2;
   // The Supabase Auth user id of the staff member who recorded it.
   string recorded_by = 3;
+  // The path of a photo of the proof; empty without one. Open it with
+  // OrderAdminService.GetPaymentProofUrl.
+  string proof_path = 4;
 }
 
 message Order {

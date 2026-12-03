@@ -189,3 +189,71 @@ func TestWhoAmI_NeverLogsTheToken(t *testing.T) {
 		t.Error("logs contain the raw access token")
 	}
 }
+
+// RequireRole refuses a request without a valid token, or without the role,
+// before anything reads its body, and lets an owner through.
+func TestRequireRole(t *testing.T) {
+	s := newTestServer(t)
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	keys, err := identity.NewJWKS(t.Context(), s.issuer.JWKSURL, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenants, err := identity.ResolveSingleTenant(t.Context(), s.repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := identityrpc.NewAuthInterceptor(identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now)), logger)
+	var read bool
+	guarded := auth.RequireRole(identity.NewService(s.repo, tenants), identity.RoleOwner, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		read = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	owner, kitchen := uuid.New(), uuid.New()
+	s.repo.Grant(s.tenant, owner, identity.RoleOwner)
+	s.repo.Grant(s.tenant, kitchen, identity.RoleKitchen)
+
+	tests := []struct {
+		name, authorization string
+		want                int
+		code                string
+	}{
+		{"no header", "", http.StatusUnauthorized, "unauthenticated"},
+		{"garbage token", "Bearer not-a-jwt", http.StatusUnauthorized, "unauthenticated"},
+		{"basic auth", "Basic dXNlcjpwYXNz", http.StatusUnauthorized, "unauthenticated"},
+		{"customer", s.bearer(t, uuid.New()), http.StatusForbidden, "permission_denied"},
+		{"kitchen", s.bearer(t, kitchen), http.StatusForbidden, "permission_denied"},
+		{"owner", s.bearer(t, owner), http.StatusOK, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			read = false
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/kuepreorder.media.v1.MediaService/UploadImage", strings.NewReader("{}"))
+			req.Header.Set("Content-Type", "application/json")
+			if tt.authorization != "" {
+				req.Header.Set("Authorization", tt.authorization)
+			}
+			rec := httptest.NewRecorder()
+			guarded.ServeHTTP(rec, req)
+			if rec.Code != tt.want || read != (tt.want == http.StatusOK) {
+				t.Errorf("status %d, handler ran %v; want %d", rec.Code, read, tt.want)
+			}
+			if tt.code != "" && !strings.Contains(rec.Body.String(), `"`+tt.code+`"`) {
+				t.Errorf("body = %s, want a Connect %s error", rec.Body, tt.code)
+			}
+		})
+	}
+
+	// A failing role lookup is an internal error, logged, and still refused.
+	s.repo.FailWith(errors.New("database down"))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/kuepreorder.media.v1.MediaService/UploadImage", strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", s.bearer(t, owner))
+	rec := httptest.NewRecorder()
+	read = false
+	guarded.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError || read || !strings.Contains(logs.String(), "database down") {
+		t.Errorf("role lookup failing: status %d, handler ran %v, log %s; want 500, not run, logged", rec.Code, read, logs.String())
+	}
+}

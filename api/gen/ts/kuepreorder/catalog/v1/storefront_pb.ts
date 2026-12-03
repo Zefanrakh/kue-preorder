@@ -100,7 +100,8 @@ export type ShopProduct = Message<"kuepreorder.catalog.v1.ShopProduct"> & {
   description: string;
 
   /**
-   * Supabase Storage path of the photo; empty when there is none.
+   * Path of the photo in the public bucket "products"; empty when there is
+   * none. Shown from <SUPABASE_URL>/storage/v1/object/public/products/<path>.
    *
    * @generated from field: string image_path = 5;
    */

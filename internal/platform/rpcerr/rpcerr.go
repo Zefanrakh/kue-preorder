@@ -55,6 +55,14 @@ func Wrap(ctx context.Context, logger *slog.Logger, err error, rename map[string
 		return connect.NewError(connect.CodePermissionDenied, errors.New("your role may not do this"))
 	case errors.Is(err, apperr.ErrUnauthenticated):
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
+	case errors.Is(ctx.Err(), context.Canceled) && errors.Is(err, context.Canceled):
+		// The client went away, such as a closed tab during an upload.
+		logger.InfoContext(ctx, "request canceled by the client", slog.Any("error", err))
+		return connect.NewError(connect.CodeCanceled, errors.New("request canceled"))
+	case errors.Is(err, apperr.ErrUnavailable):
+		// A service we depend on is down or not set up: someone must look.
+		logger.ErrorContext(ctx, "request failed: dependency unavailable", slog.Any("error", err))
+		return connect.NewError(connect.CodeUnavailable, errors.New("temporarily unavailable, try again later"))
 	default:
 		logger.ErrorContext(ctx, "request failed", slog.Any("error", err))
 		return connect.NewError(connect.CodeInternal, errors.New("internal error"))

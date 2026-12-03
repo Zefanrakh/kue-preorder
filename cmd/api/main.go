@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1/catalogv1connect"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/identity/v1/identityv1connect"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/inventory/v1/inventoryv1connect"
+	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/media/v1/mediav1connect"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1/ordersv1connect"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/payments/v1/paymentsv1connect"
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/procurement/v1/procurementv1connect"
@@ -38,6 +40,9 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	inventoryrpc "github.com/Zefanrakh/kue-preorder/internal/inventory/connect"
 	inventorypg "github.com/Zefanrakh/kue-preorder/internal/inventory/postgres"
+	"github.com/Zefanrakh/kue-preorder/internal/media"
+	mediarpc "github.com/Zefanrakh/kue-preorder/internal/media/connect"
+	mediapg "github.com/Zefanrakh/kue-preorder/internal/media/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	ordersrpc "github.com/Zefanrakh/kue-preorder/internal/orders/connect"
 	orderspg "github.com/Zefanrakh/kue-preorder/internal/orders/postgres"
@@ -50,6 +55,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/httpserver"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/log"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/ratelimit"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/storage"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/telemetry"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/webhook"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/whatsapp"
@@ -64,6 +70,9 @@ import (
 const (
 	// maxRequestBytes bounds a single Connect request message.
 	maxRequestBytes = 1 << 20
+	// maxConcurrentUploads bounds the photo uploads in flight, and with them
+	// the memory that MediaService.UploadImage can take (§9.10).
+	maxConcurrentUploads = 4
 	// telemetryFlushTimeout bounds exporting the last spans and Sentry events.
 	telemetryFlushTimeout = 5 * time.Second
 )
@@ -132,7 +141,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger, tel *tel
 	if err != nil {
 		return err
 	}
-	deps := wire(database, identity.NewService(identityRepo, tenants), tenants, provider, clock.Real{}, logger)
+	deps := wire(database, identity.NewService(identityRepo, tenants), tenants, provider, photoStore(cfg), clock.Real{}, logger)
 	deps.tracerProvider = tel.TracerProvider()
 	deps.verifier = identity.NewTokenVerifier(keys, cfg.AuthIssuer(), clock.Real{})
 	deps.limiter = ratelimit.New(clock.Real{}, rateLimits)
@@ -160,8 +169,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger, tel *tel
 // wire assembles every module over database as production runs them: this
 // is the one place allowed to join a module to another's postgres package
 // (§5). The caller adds tracing, token verification, and rate limits.
-func wire(database *db.DB, identitySvc *identity.Service, tenants identity.TenantResolver, provider payments.Provider, clk clock.Clock, logger *slog.Logger) handlerDeps {
+func wire(database *db.DB, identitySvc *identity.Service, tenants identity.TenantResolver, provider payments.Provider, store media.Store, clk clock.Clock, logger *slog.Logger) handlerDeps {
 	catalogRepo := catalogpg.NewRepository(database)
+	photos := media.NewService(media.Deps{Repo: mediapg.NewRepository(database), Store: store, Principals: identitySvc, Clock: clk})
 	schedulingRepo := schedulingpg.NewRepository(database)
 	ordersRepo := orderspg.NewRepository(database)
 	paymentsRepo := paymentspg.NewRepository(database)
@@ -179,7 +189,8 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		staff: identity.NewStaffService(identity.StaffDeps{
 			Repo: identitypg.NewStaffRepository(database), Identity: identitySvc, Tx: database, Clock: clk,
 		}),
-		catalog:      catalog.NewService(catalogRepo, identitySvc, clk),
+		catalog:      catalog.NewService(catalogRepo, identitySvc, photos, clk),
+		media:        photos,
 		storefront:   catalog.NewStorefront(catalogRepo, tenants),
 		scheduling:   scheduling.NewService(schedulingRepo, identitySvc, orders.NewReader(ordersRepo), clk),
 		shopSchedule: scheduling.NewShop(schedulingRepo, orders.NewReader(ordersRepo), tenants, clk),
@@ -190,7 +201,7 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 			Tenants: tenants, Clock: clk, Logger: logger,
 		}),
 		orderAdmin: orders.NewAdmin(orders.AdminDeps{
-			Repo: ordersRepo, Ledger: ledger, Principals: identitySvc, Tx: database, Clock: clk,
+			Repo: ordersRepo, Ledger: ledger, Principals: identitySvc, Proofs: photos, Tx: database, Clock: clk,
 		}),
 		paymentSettings: payments.NewSettings(payments.SettingsDeps{
 			Repo: paymentsRepo, Principals: identitySvc, Tx: database, Clock: clk,
@@ -209,6 +220,16 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		}),
 		db: database,
 	}
+}
+
+// photoStore is Supabase Storage when its key is set (§9.10). Without it,
+// uploads and proof links are Unavailable; config.Load requires the key in
+// production.
+func photoStore(cfg config.Config) media.Store {
+	if !cfg.HasStorage() {
+		return nil
+	}
+	return storage.New(storage.Config{URL: cfg.SupabaseURL, Key: cfg.SupabaseSecretKey}, nil)
 }
 
 // sendSMSHook serves Supabase Auth's Send SMS hook when its secret is set
@@ -244,6 +265,7 @@ type handlerDeps struct {
 	identity        *identity.Service
 	staff           *identity.StaffService
 	catalog         *catalog.Service
+	media           *media.Service
 	storefront      *catalog.Storefront
 	scheduling      *scheduling.Service
 	shopSchedule    *scheduling.Shop
@@ -295,8 +317,9 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create tracing interceptor: %w", err)
 	}
+	auth := identityrpc.NewAuthInterceptor(d.verifier, d.logger)
 	connectOpts := []connect.HandlerOption{
-		connect.WithInterceptors(tracing, d.limiter.Interceptor(), identityrpc.NewAuthInterceptor(d.verifier, d.logger)),
+		connect.WithInterceptors(tracing, d.limiter.Interceptor(), auth),
 		httpserver.ConnectRecover(d.logger),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
@@ -311,6 +334,13 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	mux.Handle(identityv1connect.NewIdentityServiceHandler(identityrpc.NewHandler(d.identity, d.logger), connectOpts...))
 	mux.Handle(identityv1connect.NewStaffServiceHandler(identityrpc.NewStaffHandler(d.staff, d.logger), connectOpts...))
 	mux.Handle(catalogv1connect.NewCatalogAdminServiceHandler(catalogrpc.NewHandler(d.catalog, d.logger), connectOpts...))
+	// Photos are the one request bigger than maxRequestBytes. Connect reads
+	// a whole message before any interceptor runs, so the token and the
+	// owner role are checked, and the uploads in flight capped, before the
+	// body is read: nobody else can take an upload slot.
+	mediaPath, mediaHandler := mediav1connect.NewMediaServiceHandler(mediarpc.NewHandler(d.media, d.logger),
+		append(slices.Clip(connectOpts), connect.WithReadMaxBytes(mediarpc.MaxRequestBytes))...)
+	mux.Handle(mediaPath, auth.RequireRole(d.identity, identity.RoleOwner, httpserver.LimitConcurrent(maxConcurrentUploads, mediaHandler)))
 	mux.Handle(catalogv1connect.NewStorefrontServiceHandler(catalogrpc.NewStorefrontHandler(d.storefront, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewScheduleAdminServiceHandler(schedulingrpc.NewHandler(d.scheduling, d.logger), connectOpts...))
 	mux.Handle(schedulingv1connect.NewShopScheduleServiceHandler(schedulingrpc.NewShopHandler(d.shopSchedule, d.logger), connectOpts...))

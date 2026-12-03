@@ -21,6 +21,9 @@ var (
 	// ErrFailedPrecondition means the request is fine but the state does not
 	// allow it yet; a *PreconditionError says which state and what to do.
 	ErrFailedPrecondition = errors.New("failed precondition")
+	// ErrUnavailable means a service the request needs, such as Storage, is
+	// down or not set up. Trying again later may work.
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // PreconditionError refuses a request until something else happens first,

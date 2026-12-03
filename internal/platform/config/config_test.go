@@ -10,8 +10,18 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/config"
 )
 
-// testToken stands in for a WhatsApp access token.
-var testToken = strings.Repeat("t", 24)
+// testToken stands in for a WhatsApp access token, and testSecretKey for a
+// Supabase secret key.
+var (
+	testToken     = strings.Repeat("t", 24)
+	testSecretKey = "sb_secret_" + strings.Repeat("k", 24)
+)
+
+// legacyKey is a JWT in the shape of Supabase's legacy keys, with role.
+func legacyKey(role string) string {
+	enc := base64.RawURLEncoding.EncodeToString
+	return enc([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc([]byte(`{"iss":"supabase","role":"`+role+`"}`)) + ".c2lnbmF0dXJl"
+}
 
 func env(vars map[string]string) func(string) string {
 	return func(key string) string { return vars[key] }
@@ -29,6 +39,7 @@ func valid(overrides map[string]string) map[string]string {
 		"WHATSAPP_API_TOKEN":            testToken,
 		"WHATSAPP_PHONE_NUMBER_ID":      "1234567890",
 		"WHATSAPP_OTP_TEMPLATE":         "kode_masuk",
+		"SUPABASE_SECRET_KEY":           testSecretKey,
 	}
 	maps.Copy(vars, overrides)
 	return vars
@@ -314,6 +325,45 @@ func TestLoad_SignInCodes(t *testing.T) {
 			}
 			if err != nil && (strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), testToken)) {
 				t.Errorf("error leaks a secret: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoad_StorageKey(t *testing.T) {
+	cfg, err := config.Load(env(valid(nil)))
+	if err != nil || !cfg.HasStorage() || cfg.SupabaseSecretKey != testSecretKey {
+		t.Fatalf("Load() = %+v, %v; want the secret key", cfg, err)
+	}
+	legacy := legacyKey("service_role")
+	if cfg, err := config.Load(env(valid(map[string]string{"SUPABASE_SECRET_KEY": legacy}))); err != nil || cfg.SupabaseSecretKey != legacy {
+		t.Errorf("Load(legacy service_role key) = %+v, %v; want it accepted", cfg, err)
+	}
+	// Outside production Storage is optional: uploads are Unavailable.
+	dev := valid(map[string]string{"APP_ENV": "staging"})
+	delete(dev, "SUPABASE_SECRET_KEY")
+	if cfg, err := config.Load(env(dev)); err != nil || cfg.HasStorage() {
+		t.Errorf("Load(staging without the key) = %+v, %v; want no Storage, no error", cfg, err)
+	}
+
+	anon := legacyKey("anon")
+	tests := map[string]struct {
+		vars map[string]string
+		leak string
+	}{
+		"production without the key": {func() map[string]string { v := valid(nil); delete(v, "SUPABASE_SECRET_KEY"); return v }(), ""},
+		"publishable key":            {valid(map[string]string{"SUPABASE_SECRET_KEY": "sb_publishable_abcdef"}), "sb_publishable_abcdef"},
+		"legacy anon key":            {valid(map[string]string{"SUPABASE_SECRET_KEY": anon}), anon},
+		"not a key":                  {valid(map[string]string{"SUPABASE_SECRET_KEY": "hunter2.hunter2.hunter2"}), "hunter2"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := config.Load(env(tt.vars))
+			if err == nil || !strings.Contains(err.Error(), "SUPABASE_SECRET_KEY") {
+				t.Fatalf("Load() error = %v, want it to mention SUPABASE_SECRET_KEY", err)
+			}
+			if tt.leak != "" && strings.Contains(err.Error(), tt.leak) {
+				t.Errorf("error leaks the key: %v", err)
 			}
 		})
 	}

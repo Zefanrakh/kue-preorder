@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/google/uuid"
@@ -16,6 +17,13 @@ type PrincipalSource interface {
 	Principal(ctx context.Context) (identity.Principal, error)
 }
 
+// Photos vouches for a product photo's path; media.Service implements it.
+type Photos interface {
+	// CheckProductPhoto returns nil when path is a product photo uploaded to
+	// tenantID, and apperr.ErrNotFound otherwise.
+	CheckProductPhoto(ctx context.Context, tenantID uuid.UUID, path string) error
+}
+
 // Who may do what (§8).
 var (
 	owners = []identity.Role{identity.RoleOwner}
@@ -27,12 +35,13 @@ var (
 type Service struct {
 	repo       Repository
 	principals PrincipalSource
+	photos     Photos
 	clock      clock.Clock
 }
 
 // NewService returns a Service storing through repo.
-func NewService(repo Repository, principals PrincipalSource, clk clock.Clock) *Service {
-	return &Service{repo: repo, principals: principals, clock: clk}
+func NewService(repo Repository, principals PrincipalSource, photos Photos, clk clock.Clock) *Service {
+	return &Service{repo: repo, principals: principals, photos: photos, clock: clk}
 }
 
 // authorize returns the caller if they hold one of roles. It returns
@@ -68,6 +77,9 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 	if err := in.validate(); err != nil {
 		return Product{}, err
 	}
+	if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
+		return Product{}, err
+	}
 	return s.repo.CreateProduct(ctx, p.TenantID, in, s.clock.Now())
 }
 
@@ -81,7 +93,23 @@ func (s *Service) UpdateProduct(ctx context.Context, id uuid.UUID, in ProductInp
 	if err := in.validate(); err != nil {
 		return Product{}, err
 	}
+	if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
+		return Product{}, err
+	}
 	return s.repo.UpdateProduct(ctx, p.TenantID, id, in, s.clock.Now())
+}
+
+// checkPhoto accepts no photo, or a product photo uploaded to the tenant
+// (§9.10). Anything else would show another shop's photo, or none at all.
+func (s *Service) checkPhoto(ctx context.Context, tenantID uuid.UUID, path string) error {
+	if path == "" {
+		return nil
+	}
+	err := s.photos.CheckProductPhoto(ctx, tenantID, path)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return &apperr.ValidationError{Fields: map[string]string{"image_path": "Foto tidak ditemukan. Upload ulang fotonya."}}
+	}
+	return err
 }
 
 // ListVariants returns the variants of a product. Staff only.

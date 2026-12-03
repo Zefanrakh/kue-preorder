@@ -41,7 +41,8 @@ export type Product = Message<"kuepreorder.catalog.v1.Product"> & {
   description: string;
 
   /**
-   * Supabase Storage path of the photo; empty when there is none.
+   * Path of the photo in the public bucket "products"; empty when there is
+   * none. Shown from <SUPABASE_URL>/storage/v1/object/public/products/<path>.
    *
    * @generated from field: string image_path = 5;
    */
@@ -576,6 +577,10 @@ export type CreateProductRequest = Message<"kuepreorder.catalog.v1.CreateProduct
   description: string;
 
   /**
+   * Empty, or a photo uploaded with MediaService.UploadImage
+   * (IMAGE_PURPOSE_PRODUCT_PHOTO) by this shop. Any other path is
+   * InvalidArgument with FieldErrors on `image_path`.
+   *
    * @generated from field: string image_path = 4;
    */
   imagePath: string;
@@ -635,6 +640,8 @@ export type UpdateProductRequest = Message<"kuepreorder.catalog.v1.UpdateProduct
   description: string;
 
   /**
+   * As in CreateProductRequest: empty removes the photo.
+   *
    * @generated from field: string image_path = 5;
    */
   imagePath: string;

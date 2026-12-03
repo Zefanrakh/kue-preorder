@@ -106,6 +106,22 @@ from auth.users u
 where u.id = m.auth_user_id and m.email = '';
 ```
 
+## Storage
+
+Foto produk dan foto bukti pembayaran disimpan di Supabase Storage lewat API Go (§9.10 `docs/architecture.md`, ADR 0002). Siapkan sekali per project, di dashboard Supabase:
+
+1. **Storage → New bucket `products`**, dengan setelan:
+   - Public bucket: **on**;
+   - file size limit **6 MB**: hanya pengaman di atas batas Go (5 MiB, sekitar 5,24 MB), supaya foto yang lolos Go tidak ditolak Storage;
+   - allowed MIME types `image/jpeg, image/png, image/webp`.
+2. **Bucket `payment-proofs`**: setelan sama, tetapi Public bucket **off**.
+3. **Project Settings → API Keys**: salin secret key (`sb_secret_…`) ke env `SUPABASE_SECRET_KEY` di server.
+   - Kunci ini wajib di production.
+   - Kunci ini tidak boleh sampai ke browser atau ke `web/`.
+   - Selama project masih memakai kunci lama, kunci `service_role` juga diterima.
+
+Tanpa bucket, setiap upload gagal dengan `Unavailable`, dan log ERROR menyebut "Bucket not found". Tanpa kunci, upload juga `Unavailable`. Selain foto, semua fitur lain tetap jalan.
+
 ## Database
 
 ```sh

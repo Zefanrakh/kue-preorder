@@ -9,6 +9,7 @@ package ordersv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -461,7 +462,12 @@ type RecordManualPaymentRequest struct {
 	// reference number.
 	Reference string `protobuf:"bytes,3,opt,name=reference,proto3" json:"reference,omitempty"`
 	// Required, up to 500 characters: what happened. It is the audit reason.
-	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// Optional: a photo of the proof, such as a screenshot of the transfer,
+	// uploaded first with MediaService.UploadImage (IMAGE_PURPOSE_PAYMENT_PROOF).
+	// A path that was not uploaded there by this shop is InvalidArgument with
+	// FieldErrors on `proof_path`.
+	ProofPath     string `protobuf:"bytes,5,opt,name=proof_path,json=proofPath,proto3" json:"proof_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -520,6 +526,13 @@ func (x *RecordManualPaymentRequest) GetReference() string {
 func (x *RecordManualPaymentRequest) GetNote() string {
 	if x != nil {
 		return x.Note
+	}
+	return ""
+}
+
+func (x *RecordManualPaymentRequest) GetProofPath() string {
+	if x != nil {
+		return x.ProofPath
 	}
 	return ""
 }
@@ -683,11 +696,116 @@ func (x *CancelOrderResponse) GetOrder() *Order {
 	return nil
 }
 
+type GetPaymentProofUrlRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// A manual payment of that order (Payment.id).
+	PaymentId     string `protobuf:"bytes,2,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPaymentProofUrlRequest) Reset() {
+	*x = GetPaymentProofUrlRequest{}
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPaymentProofUrlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPaymentProofUrlRequest) ProtoMessage() {}
+
+func (x *GetPaymentProofUrlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPaymentProofUrlRequest.ProtoReflect.Descriptor instead.
+func (*GetPaymentProofUrlRequest) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_orders_v1_admin_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetPaymentProofUrlRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *GetPaymentProofUrlRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+type GetPaymentProofUrlResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPaymentProofUrlResponse) Reset() {
+	*x = GetPaymentProofUrlResponse{}
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPaymentProofUrlResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPaymentProofUrlResponse) ProtoMessage() {}
+
+func (x *GetPaymentProofUrlResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPaymentProofUrlResponse.ProtoReflect.Descriptor instead.
+func (*GetPaymentProofUrlResponse) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_orders_v1_admin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetPaymentProofUrlResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *GetPaymentProofUrlResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 var File_kuepreorder_orders_v1_admin_proto protoreflect.FileDescriptor
 
 const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"!kuepreorder/orders/v1/admin.proto\x12\x15kuepreorder.orders.v1\x1a\"kuepreorder/orders/v1/orders.proto\"\xc7\x01\n" +
+	"!kuepreorder/orders/v1/admin.proto\x12\x15kuepreorder.orders.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"kuepreorder/orders/v1/orders.proto\"\xc7\x01\n" +
 	"\x11StaffOrderSummary\x12=\n" +
 	"\asummary\x18\x01 \x01(\v2#.kuepreorder.orders.v1.OrderSummaryR\asummary\x12'\n" +
 	"\x0fproduction_date\x18\x02 \x01(\tR\x0eproductionDate\x12#\n" +
@@ -708,13 +826,15 @@ const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12:\n" +
 	"\x06status\x18\x02 \x01(\x0e2\".kuepreorder.orders.v1.OrderStatusR\x06status\"J\n" +
 	"\x14AdvanceOrderResponse\x122\n" +
-	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"\x81\x01\n" +
+	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"\xa0\x01\n" +
 	"\x1aRecordManualPaymentRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1d\n" +
 	"\n" +
 	"amount_idr\x18\x02 \x01(\x03R\tamountIdr\x12\x1c\n" +
 	"\treference\x18\x03 \x01(\tR\treference\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\"Q\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12\x1d\n" +
+	"\n" +
+	"proof_path\x18\x05 \x01(\tR\tproofPath\"Q\n" +
 	"\x1bRecordManualPaymentResponse\x122\n" +
 	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"\xa2\x01\n" +
 	"\x12CancelOrderRequest\x12\x12\n" +
@@ -723,20 +843,29 @@ const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12)\n" +
 	"\x10refund_reference\x18\x04 \x01(\tR\x0frefundReference\"I\n" +
 	"\x13CancelOrderResponse\x122\n" +
-	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order*r\n" +
+	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"N\n" +
+	"\x19GetPaymentProofUrlRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x02 \x01(\tR\tpaymentId\"i\n" +
+	"\x1aGetPaymentProofUrlResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt*r\n" +
 	"\n" +
 	"CancelMode\x12\x1b\n" +
 	"\x17CANCEL_MODE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CANCEL_MODE_UNPAID\x10\x01\x12\x17\n" +
 	"\x13CANCEL_MODE_FORFEIT\x10\x02\x12\x16\n" +
-	"\x12CANCEL_MODE_REFUND\x10\x032\xaf\x04\n" +
+	"\x12CANCEL_MODE_REFUND\x10\x032\xaf\x05\n" +
 	"\x11OrderAdminService\x12f\n" +
 	"\n" +
 	"ListOrders\x12(.kuepreorder.orders.v1.ListOrdersRequest\x1a).kuepreorder.orders.v1.ListOrdersResponse\"\x03\x90\x02\x01\x12`\n" +
 	"\bGetOrder\x12&.kuepreorder.orders.v1.GetOrderRequest\x1a'.kuepreorder.orders.v1.GetOrderResponse\"\x03\x90\x02\x01\x12l\n" +
 	"\fAdvanceOrder\x12*.kuepreorder.orders.v1.AdvanceOrderRequest\x1a+.kuepreorder.orders.v1.AdvanceOrderResponse\"\x03\x90\x02\x02\x12|\n" +
 	"\x13RecordManualPayment\x121.kuepreorder.orders.v1.RecordManualPaymentRequest\x1a2.kuepreorder.orders.v1.RecordManualPaymentResponse\x12d\n" +
-	"\vCancelOrder\x12).kuepreorder.orders.v1.CancelOrderRequest\x1a*.kuepreorder.orders.v1.CancelOrderResponseB\xea\x01\n" +
+	"\vCancelOrder\x12).kuepreorder.orders.v1.CancelOrderRequest\x1a*.kuepreorder.orders.v1.CancelOrderResponse\x12~\n" +
+	"\x12GetPaymentProofUrl\x120.kuepreorder.orders.v1.GetPaymentProofUrlRequest\x1a1.kuepreorder.orders.v1.GetPaymentProofUrlResponse\"\x03\x90\x02\x01B\xea\x01\n" +
 	"\x19com.kuepreorder.orders.v1B\n" +
 	"AdminProtoP\x01ZKgithub.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1;ordersv1\xa2\x02\x03KOX\xaa\x02\x15Kuepreorder.Orders.V1\xca\x02\x15Kuepreorder\\Orders\\V1\xe2\x02!Kuepreorder\\Orders\\V1\\GPBMetadata\xea\x02\x17Kuepreorder::Orders::V1b\x06proto3"
 
@@ -753,7 +882,7 @@ func file_kuepreorder_orders_v1_admin_proto_rawDescGZIP() []byte {
 }
 
 var file_kuepreorder_orders_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_kuepreorder_orders_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_kuepreorder_orders_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_kuepreorder_orders_v1_admin_proto_goTypes = []any{
 	(CancelMode)(0),                     // 0: kuepreorder.orders.v1.CancelMode
 	(*StaffOrderSummary)(nil),           // 1: kuepreorder.orders.v1.StaffOrderSummary
@@ -767,35 +896,41 @@ var file_kuepreorder_orders_v1_admin_proto_goTypes = []any{
 	(*RecordManualPaymentResponse)(nil), // 9: kuepreorder.orders.v1.RecordManualPaymentResponse
 	(*CancelOrderRequest)(nil),          // 10: kuepreorder.orders.v1.CancelOrderRequest
 	(*CancelOrderResponse)(nil),         // 11: kuepreorder.orders.v1.CancelOrderResponse
-	(*OrderSummary)(nil),                // 12: kuepreorder.orders.v1.OrderSummary
-	(OrderStatus)(0),                    // 13: kuepreorder.orders.v1.OrderStatus
-	(*Order)(nil),                       // 14: kuepreorder.orders.v1.Order
+	(*GetPaymentProofUrlRequest)(nil),   // 12: kuepreorder.orders.v1.GetPaymentProofUrlRequest
+	(*GetPaymentProofUrlResponse)(nil),  // 13: kuepreorder.orders.v1.GetPaymentProofUrlResponse
+	(*OrderSummary)(nil),                // 14: kuepreorder.orders.v1.OrderSummary
+	(OrderStatus)(0),                    // 15: kuepreorder.orders.v1.OrderStatus
+	(*Order)(nil),                       // 16: kuepreorder.orders.v1.Order
+	(*timestamppb.Timestamp)(nil),       // 17: google.protobuf.Timestamp
 }
 var file_kuepreorder_orders_v1_admin_proto_depIdxs = []int32{
-	12, // 0: kuepreorder.orders.v1.StaffOrderSummary.summary:type_name -> kuepreorder.orders.v1.OrderSummary
-	13, // 1: kuepreorder.orders.v1.ListOrdersRequest.statuses:type_name -> kuepreorder.orders.v1.OrderStatus
+	14, // 0: kuepreorder.orders.v1.StaffOrderSummary.summary:type_name -> kuepreorder.orders.v1.OrderSummary
+	15, // 1: kuepreorder.orders.v1.ListOrdersRequest.statuses:type_name -> kuepreorder.orders.v1.OrderStatus
 	1,  // 2: kuepreorder.orders.v1.ListOrdersResponse.orders:type_name -> kuepreorder.orders.v1.StaffOrderSummary
-	14, // 3: kuepreorder.orders.v1.GetOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	13, // 4: kuepreorder.orders.v1.AdvanceOrderRequest.status:type_name -> kuepreorder.orders.v1.OrderStatus
-	14, // 5: kuepreorder.orders.v1.AdvanceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	14, // 6: kuepreorder.orders.v1.RecordManualPaymentResponse.order:type_name -> kuepreorder.orders.v1.Order
+	16, // 3: kuepreorder.orders.v1.GetOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	15, // 4: kuepreorder.orders.v1.AdvanceOrderRequest.status:type_name -> kuepreorder.orders.v1.OrderStatus
+	16, // 5: kuepreorder.orders.v1.AdvanceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	16, // 6: kuepreorder.orders.v1.RecordManualPaymentResponse.order:type_name -> kuepreorder.orders.v1.Order
 	0,  // 7: kuepreorder.orders.v1.CancelOrderRequest.mode:type_name -> kuepreorder.orders.v1.CancelMode
-	14, // 8: kuepreorder.orders.v1.CancelOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	2,  // 9: kuepreorder.orders.v1.OrderAdminService.ListOrders:input_type -> kuepreorder.orders.v1.ListOrdersRequest
-	4,  // 10: kuepreorder.orders.v1.OrderAdminService.GetOrder:input_type -> kuepreorder.orders.v1.GetOrderRequest
-	6,  // 11: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:input_type -> kuepreorder.orders.v1.AdvanceOrderRequest
-	8,  // 12: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:input_type -> kuepreorder.orders.v1.RecordManualPaymentRequest
-	10, // 13: kuepreorder.orders.v1.OrderAdminService.CancelOrder:input_type -> kuepreorder.orders.v1.CancelOrderRequest
-	3,  // 14: kuepreorder.orders.v1.OrderAdminService.ListOrders:output_type -> kuepreorder.orders.v1.ListOrdersResponse
-	5,  // 15: kuepreorder.orders.v1.OrderAdminService.GetOrder:output_type -> kuepreorder.orders.v1.GetOrderResponse
-	7,  // 16: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:output_type -> kuepreorder.orders.v1.AdvanceOrderResponse
-	9,  // 17: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:output_type -> kuepreorder.orders.v1.RecordManualPaymentResponse
-	11, // 18: kuepreorder.orders.v1.OrderAdminService.CancelOrder:output_type -> kuepreorder.orders.v1.CancelOrderResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 8: kuepreorder.orders.v1.CancelOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	17, // 9: kuepreorder.orders.v1.GetPaymentProofUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 10: kuepreorder.orders.v1.OrderAdminService.ListOrders:input_type -> kuepreorder.orders.v1.ListOrdersRequest
+	4,  // 11: kuepreorder.orders.v1.OrderAdminService.GetOrder:input_type -> kuepreorder.orders.v1.GetOrderRequest
+	6,  // 12: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:input_type -> kuepreorder.orders.v1.AdvanceOrderRequest
+	8,  // 13: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:input_type -> kuepreorder.orders.v1.RecordManualPaymentRequest
+	10, // 14: kuepreorder.orders.v1.OrderAdminService.CancelOrder:input_type -> kuepreorder.orders.v1.CancelOrderRequest
+	12, // 15: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:input_type -> kuepreorder.orders.v1.GetPaymentProofUrlRequest
+	3,  // 16: kuepreorder.orders.v1.OrderAdminService.ListOrders:output_type -> kuepreorder.orders.v1.ListOrdersResponse
+	5,  // 17: kuepreorder.orders.v1.OrderAdminService.GetOrder:output_type -> kuepreorder.orders.v1.GetOrderResponse
+	7,  // 18: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:output_type -> kuepreorder.orders.v1.AdvanceOrderResponse
+	9,  // 19: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:output_type -> kuepreorder.orders.v1.RecordManualPaymentResponse
+	11, // 20: kuepreorder.orders.v1.OrderAdminService.CancelOrder:output_type -> kuepreorder.orders.v1.CancelOrderResponse
+	13, // 21: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:output_type -> kuepreorder.orders.v1.GetPaymentProofUrlResponse
+	16, // [16:22] is the sub-list for method output_type
+	10, // [10:16] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_orders_v1_admin_proto_init() }
@@ -810,7 +945,7 @@ func file_kuepreorder_orders_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kuepreorder_orders_v1_admin_proto_rawDesc), len(file_kuepreorder_orders_v1_admin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

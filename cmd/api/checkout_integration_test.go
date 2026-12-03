@@ -53,6 +53,7 @@ type wired struct {
 	d      *db.DB
 	donut  catalog.Variant
 	clock  *clock.Fake
+	store  *memStore // Supabase Storage
 }
 
 func wiredCheckout(t *testing.T, opts ...connect.ClientOption) (ordersv1connect.CheckoutServiceClient, catalog.Variant) {
@@ -83,7 +84,7 @@ func newWired(t *testing.T) *wired {
 	clk := clock.NewFake(wib(5, 10, 0))
 	logger := slog.New(slog.DiscardHandler)
 
-	cms := catalog.NewService(catalogpg.NewRepository(d), ownerOf(dbtest.DefaultTenantID), clk)
+	cms := catalog.NewService(catalogpg.NewRepository(d), ownerOf(dbtest.DefaultTenantID), nil, clk)
 	product, err := cms.CreateProduct(ctx, catalog.ProductInput{Name: "Donut", Slug: "donut", Active: true})
 	noErr(t, err)
 	donut, err := cms.CreateVariant(ctx, product.ID, catalog.VariantInput{SKU: "DNT", Name: "Coklat", ProductionMinutes: 90, MinNoticeHours: 12, Active: true}, 8000)
@@ -98,7 +99,8 @@ func newWired(t *testing.T) *wired {
 	keys, err := identity.NewJWKS(ctx, issuer.JWKSURL, logger)
 	noErr(t, err)
 
-	deps := wire(d, identity.NewService(identityRepo, tenants), tenants, payments.DevProvider{}, clk, logger)
+	store := &memStore{}
+	deps := wire(d, identity.NewService(identityRepo, tenants), tenants, payments.DevProvider{}, store, clk, logger)
 	deps.tracerProvider = sdktrace.NewTracerProvider()
 	deps.verifier = identity.NewTokenVerifier(keys, identitytest.Issuer, clk)
 	deps.limiter = ratelimit.New(clk, rateLimits)
@@ -106,7 +108,7 @@ func newWired(t *testing.T) *wired {
 	noErr(t, err)
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return &wired{url: srv.URL, http: srv.Client(), issuer: issuer, d: d, donut: donut, clock: clk}
+	return &wired{url: srv.URL, http: srv.Client(), issuer: issuer, d: d, donut: donut, clock: clk, store: store}
 }
 
 func noErr(t *testing.T, err error) {

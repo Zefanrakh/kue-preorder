@@ -2,9 +2,9 @@
 
 ## Handoff
 
-- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53). Profil toko: owner mengisinya di CMS, storefront membacanya (M5.5, #63).
-- **Berikutnya:** celah API 5 (foto produk dan bukti bayar, `docs/screens.md`), belum ada issue. Layar CMS C2–C4 (M5, menunggu desain disetujui).
-- **Jebakan:** `version` resep hanya naik pada perubahan nyata (Traps 1). Varian nonaktif tetap dibaca agregasi (Traps 2). `FitPreview` tidak gagal hanya karena tidak ada model yang cocok (Traps 3). Tautan peta di profil harus lolos aturan Go dan database (Traps 4).
+- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53). Profil toko: owner mengisinya di CMS, storefront membacanya (M5.5, #63). `image_path` produk hanya menerima foto yang di-upload toko itu lewat `media` (M5.7, #69, ADR 0002).
+- **Berikutnya:** layar CMS C2–C4 (M5, menunggu desain disetujui).
+- **Jebakan:** `version` resep hanya naik pada perubahan nyata (Traps 1). Varian nonaktif tetap dibaca agregasi (Traps 2). `FitPreview` tidak gagal hanya karena tidak ada model yang cocok (Traps 3). Tautan peta di profil harus lolos aturan Go dan database (Traps 4). `image_path` bukan teks bebas (Traps 5).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -20,6 +20,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 - Perubahan harga varian dicatat di `audit_log` (`catalog.variant.price_changed`, alasan wajib, §22).
 - Setiap perubahan resep menulis `catalog.recipe_changed` ke `outbox` di transaksi yang sama (§9.3, "Aturan menyimpan resep").
 - `shop_profiles` (migrasi `00016_shop_profiles.sql`): satu baris per tenant, string kosong untuk field yang belum diisi; tidak ada baris = profil kosong.
+- `products.image_path`: kosong, atau path foto produk yang tercatat di `uploads` milik tenant yang sama (§9.10). Dicek lewat port `Photos` (`media.Service.CheckProductPhoto`) saat `CreateProduct` dan `UpdateProduct`.
 
 ## Alur
 
@@ -40,7 +41,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 | File | Isi |
 |---|---|
 | `internal/catalog/domain.go` | tipe katalog dan `…Input` beserta validasinya, `BaseUnit.Rounding`, `LeftoverPolicy`, `PriceChange` |
-| `internal/catalog/service.go` | `Service`, `authorize` (tabel peran §8), CRUD produk sampai kemasan, `ChangeVariantPrice` |
+| `internal/catalog/service.go` | `Service`, `authorize` (tabel peran §8), CRUD produk sampai kemasan, `ChangeVariantPrice`, port `Photos` dan `checkPhoto` |
 | `internal/catalog/recipes.go` | `VariantComponent`, `RecipeLine`, `RecipeLineInput.resolve`, `ExplainRecipeError` |
 | `internal/catalog/service_recipes.go` | komposisi varian, baris resep, `FitPreview` |
 | `internal/catalog/reader.go` | `Reader` untuk modul lain: `ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`, `Variants`, `IngredientCosts`; `BrokenRecipeError` |
@@ -63,7 +64,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 ```
 
 - `domain_test.go`: validasi input dan pesan per field.
-- `service_integration_test.go`: tabel peran §8, data tenant lain tidak terlihat, harga yang diaudit.
+- `service_integration_test.go`: tabel peran §8, data tenant lain tidak terlihat, harga yang diaudit, `image_path` yang bukan foto produk toko itu ditolak (`TestService_ProductPhotoMustBeUploaded`, dengan `media` palsu; `media` menguji pencatatan aslinya).
 - `recipes_integration_test.go`: versi resep hanya naik pada perubahan nyata (dan event `outbox`-nya), resep tidak menyeberang tenant, `FitPreview`, `Reader` (termasuk `BrokenRecipeError` dan `IngredientCosts`).
 - `postgres/catalog_integration_test.go`: constraint skema dan query baca agregasi.
 - `storefront_integration_test.go` dan `connect/storefront_integration_test.go`: hanya yang aktif tampil, lewat service dan lewat API.
@@ -74,7 +75,6 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 ## Celah
 
 - `ListRecipeLines` tidak membawa kurva untuk baris yang sudah tersimpan; belum ada layar yang memintanya. Kalau dibutuhkan, panggil `recipe.Curve` dengan model hasil `Build` di sana juga.
-- Foto produk: `image_path` ada, tetapi bucket Storage dan aturan upload belum ada (celah API 5).
 - Perubahan profil toko tidak diaudit (seperti setelan jadwal); hanya `updated_at` yang tercatat.
 - Karakter NUL hanya dibuang di profil toko (`plainText`). Field teks katalog lain masih gagal sebagai error internal kalau berisi NUL (#64).
 
@@ -85,8 +85,11 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 3. **`FitPreview` tidak gagal hanya karena tidak ada model yang cocok.** Alasan gagal ada per model (`FitResult.error`, berbahasa Indonesia); error RPC hanya untuk otorisasi. Kurva kosong pada model yang gagal.
 4. **Tautan peta diperiksa dua kali, dan aturannya harus sama.** Go menerima hanya teks yang diawali `https://` persis (huruf kecil), punya nama host (`u.Hostname()`, bukan `u.Host`, yang berisi `:443` untuk `https://:443`), dan tanpa nama pengguna. Database memeriksa `like 'https://%'`. `url.Parse` menerima `HTTPS://` (skemanya dikecilkan), jadi kalau Go memakai `u.Scheme`, tautan huruf besar lolos service lalu ditolak database sebagai error internal.
 
+5. **`image_path` bukan teks bebas lagi** (sejak `00018`). Nilai yang diisi sebelum migrasi itu tidak tercatat di `uploads`, jadi `UpdateProduct` produk itu ditolak sampai fotonya di-upload ulang atau dikosongkan. Test yang menyimpan foto memakai path di bawah `tenant_id` dengan port `Photos` palsu.
+
 ## Changelog
 
+- 2026-12-03 · #69 · `image_path` hanya menerima foto produk yang di-upload toko itu (port `Photos`, celah API 5, ADR 0002).
 - 2026-12-02 · #63 · Profil toko: `CatalogAdminService.Get/UpdateShopProfileSettings`, `StorefrontService.GetShopProfile`, tabel `shop_profiles` (celah API 3).
 - 2026-12-02 · #58 · `Reader.Variants` juga dipakai `aggregation` untuk nama di jumlah per varian.
 - 2026-11-26 · #53 · `FitResult.curve`: titik kurva setiap model yang cocok, dihitung `recipe.Curve` (celah API 7). Dokumen modul ini dibuat.

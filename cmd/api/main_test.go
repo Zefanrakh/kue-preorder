@@ -113,7 +113,7 @@ func newAPIServer(t *testing.T, db httpserver.Pinger) *apiServer {
 		identity:       identitySvc,
 		// No catalog repository: these tests never reach the database.
 		// internal/catalog/connect tests the catalog over a real one.
-		catalog:    catalog.NewService(nil, identitySvc, clock.NewFake(now)),
+		catalog:    catalog.NewService(nil, identitySvc, nil, clock.NewFake(now)),
 		storefront: catalog.NewStorefront(emptyShop{}, tenants),
 		scheduling: scheduling.NewService(nil, identitySvc, nil, clock.NewFake(now)),
 		// No readers: the quotes these tests send fail validation first.
