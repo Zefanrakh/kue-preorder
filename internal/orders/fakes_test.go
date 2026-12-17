@@ -3,6 +3,7 @@ package orders_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -36,6 +37,7 @@ type fakeRepo struct {
 	events         []outbox.Event
 	lockErr        map[uuid.UUID]error // LockByID fails for these orders
 	without        []uuid.UUID         // the orders BatchCutoffs last left out
+	holds          map[uuid.UUID]bool  // orders whose own cutoff BatchCutoffs counts
 	moves          []orders.RescheduleRecord
 	moved          map[uuid.UUID][]orders.RescheduledOrder // by idempotency key
 }
@@ -48,7 +50,17 @@ func (f *fakeRepo) BatchCutoffs(_ context.Context, _ uuid.UUID, _, _ clock.Date,
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.statuses, f.without = statuses, except
-	return f.cutoffs, nil
+	out := maps.Clone(f.cutoffs)
+	if out == nil {
+		out = map[clock.Date]time.Time{}
+	}
+	for id := range f.holds {
+		o := f.orders[id]
+		if c, ok := out[o.ProductionDate]; !slices.Contains(except, id) && (!ok || o.ShoppingCutoffAt.Before(c)) {
+			out[o.ProductionDate] = o.ShoppingCutoffAt
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeRepo) LockCustomer(_ context.Context, customerID uuid.UUID) error {

@@ -61,7 +61,7 @@ service OrderAdminService {
   // RescheduleOrders moves orders to a later day: all of them, or none when
   // any cannot move ("cannot_reschedule") or has moved since the preview
   // ("order_changed"). The balance deadline moves with production. Sent
-  // again with the same key, it moves nothing twice and answers the same.
+  // again with the same key, it moves nothing twice and answers what it did.
   // Audited. Owner only.
   rpc RescheduleOrders(RescheduleOrdersRequest) returns (RescheduleOrdersResponse) {
     option idempotency_level = IDEMPOTENT;
@@ -195,13 +195,14 @@ enum RescheduleReason {
 message RescheduleProblem {
   // Stable, for the CMS: "not_movable" (in production or ended),
   // "not_later", "closed", "cutoff_passed", "outside_window", "too_far",
-  // "too_soon", or "full".
+  // "too_soon", or "balance_overdue".
   string reason = 1;
   // In Indonesian, to show as it is.
   string message = 2;
 }
 
-// RescheduledOrder is an order and where a move takes it.
+// RescheduledOrder is an order and where a move takes it. Its status and
+// paid_idr are as they are now, also when a request is sent again.
 message RescheduledOrder {
   string code = 1;
   string customer_name = 2;

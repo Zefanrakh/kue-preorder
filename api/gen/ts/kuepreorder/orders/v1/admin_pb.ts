@@ -396,7 +396,7 @@ export type RescheduleProblem = Message<"kuepreorder.orders.v1.RescheduleProblem
   /**
    * Stable, for the CMS: "not_movable" (in production or ended),
    * "not_later", "closed", "cutoff_passed", "outside_window", "too_far",
-   * "too_soon", or "full".
+   * "too_soon", or "balance_overdue".
    *
    * @generated from field: string reason = 1;
    */
@@ -418,7 +418,8 @@ export const RescheduleProblemSchema: GenMessage<RescheduleProblem> = /*@__PURE_
   messageDesc(file_kuepreorder_orders_v1_admin, 14);
 
 /**
- * RescheduledOrder is an order and where a move takes it.
+ * RescheduledOrder is an order and where a move takes it. Its status and
+ * paid_idr are as they are now, also when a request is sent again.
  *
  * @generated from message kuepreorder.orders.v1.RescheduledOrder
  */
@@ -861,7 +862,7 @@ export const OrderAdminService: GenService<{
    * RescheduleOrders moves orders to a later day: all of them, or none when
    * any cannot move ("cannot_reschedule") or has moved since the preview
    * ("order_changed"). The balance deadline moves with production. Sent
-   * again with the same key, it moves nothing twice and answers the same.
+   * again with the same key, it moves nothing twice and answers what it did.
    * Audited. Owner only.
    *
    * @generated from rpc kuepreorder.orders.v1.OrderAdminService.RescheduleOrders

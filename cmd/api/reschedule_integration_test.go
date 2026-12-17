@@ -95,6 +95,9 @@ func TestReschedule_PreviewThenMove(t *testing.T) {
 		"idempotency_key": {IdempotencyKey: "x", Orders: req.GetOrders(), Move: shift(1), Reason: req.GetReason()},
 		"move":            {IdempotencyKey: uuid.NewString(), Orders: req.GetOrders(), Move: toDate("besok"), Reason: req.GetReason()},
 		"reason":          {IdempotencyKey: uuid.NewString(), Orders: req.GetOrders(), Move: shift(1)},
+		"orders": {IdempotencyKey: uuid.NewString(), Move: shift(1), Reason: req.GetReason(), Orders: []*ordersv1.RescheduleItem{
+			{Code: friday.GetCode(), PickupAt: &timestamppb.Timestamp{Seconds: 1 << 50}}, // no such year
+		}},
 	} {
 		if _, err := owner.RescheduleOrders(ctx, connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument || fieldError(err, name) == "" {
 			t.Errorf("bad %s: error = %v", name, err)
@@ -135,12 +138,14 @@ func TestReschedule_RetriesAtOnceMoveOnce(t *testing.T) {
 		for i, k := range keys {
 			wg.Go(func() { _, errs[i] = owner.RescheduleOrders(ctx, connect.NewRequest(req(k))) })
 		}
+		// Asked on the connection that holds the order: the waiting requests
+		// may have all the others.
 		for waiting, tries := 0, 0; waiting < len(keys); tries++ {
 			if tries == 200 {
 				t.Fatalf("%d of %d requests wait for a lock", waiting, len(keys))
 			}
 			time.Sleep(25 * time.Millisecond)
-			noErr(t, w.d.Pool().QueryRow(ctx, "select count(distinct pid) from pg_locks where not granted").Scan(&waiting))
+			noErr(t, hold.QueryRow(ctx, "select count(distinct pid) from pg_locks where not granted").Scan(&waiting))
 		}
 		noErr(t, hold.Rollback(ctx))
 		wg.Wait()

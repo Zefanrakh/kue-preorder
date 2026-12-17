@@ -130,8 +130,15 @@ func TestReschedule_Invoices(t *testing.T) {
 	if err != nil || !got.PickupAt.Equal(wib(11, 10, 0)) || !got.DPDueAt.Equal(waiting.DPDueAt) || got.Payments[0].State != payments.StatePending {
 		t.Errorf("order waiting for its DP = %+v, %v; want it moved with its DP invoice open", got, err)
 	}
-	if e := o.lastEvent(); e["code"] == waiting.Code && e["counts_for_production"] != false {
-		t.Errorf("event %v says an unpaid order counts for production", e)
+	counts := map[any]any{}
+	for _, e := range o.repo.events {
+		if e.Type == "order.rescheduled" {
+			p := e.Payload.(map[string]any)
+			counts[p["code"]] = p["counts_for_production"]
+		}
+	}
+	if counts[waiting.Code] != false || counts[o.order.Code] != true || len(counts) != 2 {
+		t.Errorf("counts for production = %v, want only the order with its DP in", counts)
 	}
 }
 
@@ -367,4 +374,77 @@ func TestReschedule_Invariants(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Everything one day later, after the shopping for tomorrow is done: the
+// orders that leave a day do not hold its cutoff. One that cannot leave does,
+// and then nobody joins it, in the preview as when asked.
+func TestReschedule_OneDayLater(t *testing.T) {
+	setup := func(t *testing.T) (o *office, wednesday, thursday orders.Order) {
+		o = newOffice(t, identity.RoleOwner)
+		wednesday = o.pay(t, 49500)
+		thursday = o.also(t, wib(8, 9, 0))
+		early := o.repo.orders[thursday.ID]
+		early.ShoppingCutoffAt = monday10.Add(-time.Hour) // another order of that day was made early
+		o.repo.orders[thursday.ID] = early
+		o.repo.holds = map[uuid.UUID]bool{wednesday.ID: true, thursday.ID: true}
+		return o, wednesday, thursday
+	}
+
+	t.Run("all leave", func(t *testing.T) {
+		o, wednesday, thursday := setup(t)
+		moved := o.reschedule(t, o.later(1, wednesday, thursday))
+		if moved[0].NewProductionDate != date(8) || moved[1].NewProductionDate != date(9) {
+			t.Errorf("moved = %+v", moved)
+		}
+	})
+	t.Run("one stays", func(t *testing.T) {
+		o, wednesday, thursday := setup(t)
+		o.schedules.closed = map[clock.Date]string{date(9): "Libur"}
+		got, err := o.admin.PreviewReschedule(t.Context(), []string{wednesday.Code, thursday.Code}, orders.Move{ShiftDays: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := got.Orders[1].Problem; p == nil || p.Reason != "closed" {
+			t.Errorf("Thursday's order: problem = %+v, want closed", p)
+		}
+		if p := got.Orders[0].Problem; p == nil || p.Reason != "cutoff_passed" {
+			t.Errorf("Wednesday's order: problem = %+v, want cutoff_passed: Thursday's stays and its shopping is done", p)
+		}
+	})
+}
+
+// An order overdue for days, with nothing to end it, would still be overdue
+// a day later and lose its DP for it. Paid in full, it has nothing due.
+func TestReschedule_BalanceStillOverdue(t *testing.T) {
+	for name, tt := range map[string]struct {
+		paid int64
+		want string
+	}{"DP only": {49500, "balance_overdue"}, "paid in full": {99000, ""}} {
+		t.Run(name, func(t *testing.T) {
+			o := newOffice(t, identity.RoleOwner)
+			seen := o.pay(t, tt.paid)
+			late := o.repo.orders[seen.ID]
+			late.BalanceDueAt = late.ProductionStart.Add(-100 * time.Hour)
+			o.repo.orders[seen.ID] = late
+
+			got, err := o.admin.PreviewReschedule(t.Context(), []string{seen.Code}, orders.Move{ShiftDays: 1})
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p := got.Orders[0].Problem; (p == nil) != (tt.want == "") || (p != nil && p.Reason != tt.want) {
+				t.Errorf("problem = %+v, want %q", p, tt.want)
+			}
+		})
+	}
+}
+
+// The furthest one action moves orders: 60 days.
+func TestReschedule_SixtyDays(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	moved := o.reschedule(t, o.later(60, o.pay(t, 49500)))
+	if want := wib(7, 9, 0).AddDate(0, 0, 60); !moved[0].NewPickupAt.Equal(want) {
+		t.Errorf("new pickup = %v, want %v", moved[0].NewPickupAt, want)
+	}
 }

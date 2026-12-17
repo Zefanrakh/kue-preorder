@@ -21,7 +21,7 @@ Tabel di §9.7 (migrasi `00011_aggregation.sql`, `00015_batch_variant_totals.sql
 
 ## Alur
 
-1. **Pemicu** (worker, `aggregation/worker`): `order.confirmed`/`order.cancelled` → `Engine.RecomputeFrom` tanggal itu; `order.rescheduled` (M6.1) → satu job untuk tanggal yang ditinggalkan dan satu untuk tanggal tujuan, kecuali order yang masih menunggu DP; `catalog.recipe_changed`/`inventory.stock_changed` → `Engine.RecomputeUpcoming`. Tombol "Hitung ulang" → `Service.Recompute`.
+1. **Pemicu** (worker, `aggregation/worker`): `order.confirmed`/`order.cancelled` → `Engine.RecomputeFrom` tanggal itu; `order.rescheduled` (M6.1) → satu job `RecomputeFrom(lama, tujuan)`, kecuali order yang masih menunggu DP; `catalog.recipe_changed`/`inventory.stock_changed` → `Engine.RecomputeUpcoming`. Tombol "Hitung ulang" → `Service.Recompute`.
 2. **`Engine.Recompute`** dalam satu transaksi dengan baris batch dikunci (batch `done` dilewati, tidak diubah):
    - `orders.CommittedItems` → `VariantTotals` (jumlah per varian);
    - `catalog.ComponentUses` + `RecipeModels` → `Totals` (tingkat 1 dan 2);
@@ -79,7 +79,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Changelog
 
-- 2026-12-17 · #79 · Dua job hitung ulang untuk `order.rescheduled` (M6.1).
+- 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1).
 - 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).
 - 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1); tampilan dibaca dalam satu transaksi; batch `done` tidak dihitung ulang. Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · `Purchasing` untuk procurement: `qty_ordered`/`qty_received` (M4.1).

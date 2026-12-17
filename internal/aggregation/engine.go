@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -297,18 +298,19 @@ func (e *Engine) describe(ctx context.Context, tenant uuid.UUID, re *RecipeError
 
 // RecomputeFrom computes the batch of date again, then every later batch
 // that is not done, in date order: stock is allocated by date, so a change
-// to one batch can change what the later ones may count on. It returns how
-// many it computed and every failure; one failing batch does not stop the
-// others.
-func (e *Engine) RecomputeFrom(ctx context.Context, tenant uuid.UUID, date clock.Date) (int, error) {
+// to one batch can change what the later ones may count on. The dates in
+// also, on or after date, are computed in their turn even when they have no
+// batch yet: an order that moves there must not count on stock its old batch
+// still claims. It returns how many it computed and every failure; one
+// failing batch does not stop the others.
+func (e *Engine) RecomputeFrom(ctx context.Context, tenant uuid.UUID, date clock.Date, also ...clock.Date) (int, error) {
 	dates, err := e.repo.UpcomingDates(ctx, tenant, date)
 	if err != nil {
 		return 0, err
 	}
-	if len(dates) == 0 || dates[0] != date {
-		dates = append([]clock.Date{date}, dates...)
-	}
-	return e.recomputeAll(ctx, tenant, dates)
+	dates = append(append(dates, date), also...)
+	slices.SortFunc(dates, clock.Date.Compare)
+	return e.recomputeAll(ctx, tenant, slices.Compact(dates))
 }
 
 // RecomputeUpcoming computes again every batch from today on that is not

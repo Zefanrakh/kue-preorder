@@ -59,6 +59,18 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 		_, err := orders.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 160000, Reference: "BCA 1", Note: "Lunas"}))
 		return err
 	})
+	step("move another order", func(ctx context.Context) error {
+		res, err := w.customer(t, "6285700001111").PlaceOrder(ctx, connect.NewRequest(w.placeRequest(9, uuid.NewString())))
+		if err != nil {
+			return err
+		}
+		o := res.Msg.GetOrder()
+		_, err = orders.RescheduleOrders(ctx, connect.NewRequest(&ordersv1.RescheduleOrdersRequest{
+			IdempotencyKey: uuid.NewString(), Move: shift(1), Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_SHOP_CLOSED,
+			Orders: []*ordersv1.RescheduleItem{{Code: o.GetCode(), PickupAt: o.GetSchedule().GetPickupAt()}},
+		}))
+		return err
+	})
 	step("compute the batch", func(ctx context.Context) error {
 		_, err := batches.RecomputeBatch(ctx, connect.NewRequest(&aggregationv1.RecomputeBatchRequest{Date: "2026-10-08"}))
 		return err

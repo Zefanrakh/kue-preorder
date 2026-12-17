@@ -516,6 +516,47 @@ func TestEngine_DoneBatchIsLeftAsItIs(t *testing.T) {
 	}
 }
 
+// The only order of the 7th moves to the 9th, which has no batch yet: the
+// flour the 7th no longer needs is counted for the 9th in the same run, and
+// the 12th after it gets what is left.
+func TestEngine_RecomputeFrom_AlsoADayWithoutABatch(t *testing.T) {
+	b := newBakery()
+	b.shelf[flour] = 1 << 20
+	for _, d := range []int{7, 12} {
+		b.kitchen.items[day(d)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 2}}
+		b.recompute(t, day(d))
+	}
+	toBuy := func(d int) int64 {
+		for _, l := range b.linesOf(day(d)) {
+			if l.IngredientID == flour {
+				return l.ToBuy
+			}
+		}
+		return -1
+	}
+	b.shelf[flour] = 0
+	for _, l := range b.linesOf(day(7)) {
+		if l.IngredientID == flour {
+			b.shelf[flour] = l.Needed // just enough for one batch
+		}
+	}
+	b.recompute(t, day(7))
+	b.recompute(t, day(12))
+	if toBuy(7) != 0 || toBuy(12) == 0 {
+		t.Fatalf("to buy: %d on the 7th, %d on the 12th; want the stock on the 7th", toBuy(7), toBuy(12))
+	}
+	b.kitchen.items[day(9)], b.kitchen.items[day(7)] = b.kitchen.items[day(7)], nil
+
+	n, err := b.engine.RecomputeFrom(t.Context(), tenant, day(7), day(9))
+
+	if err != nil || n != 3 {
+		t.Errorf("RecomputeFrom() = %d, %v; want the 7th, the 9th, and the 12th", n, err)
+	}
+	if toBuy(9) != 0 || toBuy(12) == 0 {
+		t.Errorf("to buy: %d on the 9th, %d on the 12th; want the stock on the 9th", toBuy(9), toBuy(12))
+	}
+}
+
 // A recipe change computes every batch from today on again; one failing
 // batch does not stop the others, and past or done batches are left alone.
 func TestEngine_RecomputeUpcoming(t *testing.T) {

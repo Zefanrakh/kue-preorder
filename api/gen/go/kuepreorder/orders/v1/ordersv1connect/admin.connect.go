@@ -94,7 +94,7 @@ type OrderAdminServiceClient interface {
 	// RescheduleOrders moves orders to a later day: all of them, or none when
 	// any cannot move ("cannot_reschedule") or has moved since the preview
 	// ("order_changed"). The balance deadline moves with production. Sent
-	// again with the same key, it moves nothing twice and answers the same.
+	// again with the same key, it moves nothing twice and answers what it did.
 	// Audited. Owner only.
 	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
 }
@@ -255,7 +255,7 @@ type OrderAdminServiceHandler interface {
 	// RescheduleOrders moves orders to a later day: all of them, or none when
 	// any cannot move ("cannot_reschedule") or has moved since the preview
 	// ("order_changed"). The balance deadline moves with production. Sent
-	// again with the same key, it moves nothing twice and answers the same.
+	// again with the same key, it moves nothing twice and answers what it did.
 	// Audited. Owner only.
 	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
 }

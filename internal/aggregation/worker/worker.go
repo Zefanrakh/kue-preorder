@@ -31,6 +31,9 @@ const recomputeAttempts = 8
 type RecomputeBatchArgs struct {
 	TenantID uuid.UUID `json:"tenant_id"`
 	Date     string    `json:"date"` // such as "2026-10-07"
+	// Also is a later date to compute in the same run even when it has no
+	// batch yet: where an order of Date moved. Empty without one.
+	Also string `json:"also,omitempty"`
 }
 
 // Kind implements river.JobArgs.
@@ -108,7 +111,7 @@ func Subscriptions() map[string][]jobs.Subscriber {
 	return map[string][]jobs.Subscriber{
 		"order.confirmed":         {recomputeBatch},
 		"order.cancelled":         {recomputeBatch},
-		"order.rescheduled":       {recomputeLeft, recomputeJoined},
+		"order.rescheduled":       {recomputeMoved},
 		"catalog.recipe_changed":  {recomputeUpcoming},
 		"inventory.stock_changed": {recomputeUpcoming},
 		"order.status_changed":    {markInProduction},
@@ -147,42 +150,27 @@ func recomputeBatch(e outbox.Stored) (river.JobArgs, error) {
 	return RecomputeBatchArgs{TenantID: e.TenantID, Date: p.ProductionDate}, nil
 }
 
-// recomputeLeft and recomputeJoined compute the batch an order left and the
-// one it joined. An order still waiting for its DP is in neither.
-func recomputeLeft(e outbox.Stored) (river.JobArgs, error) {
-	m, err := readMove(e)
-	if err != nil || !m.Counts {
-		return nil, err
+// recomputeMoved computes the batch an order left and the one it joined in
+// one job, in date order: the one it joined may count on the stock the one it
+// left no longer needs. An order still waiting for its DP is in neither.
+func recomputeMoved(e outbox.Stored) (river.JobArgs, error) {
+	var p struct {
+		From   string `json:"from_production_date"`
+		To     string `json:"production_date"`
+		Counts bool   `json:"counts_for_production"`
 	}
-	return RecomputeBatchArgs{TenantID: e.TenantID, Date: m.From}, nil
-}
-
-func recomputeJoined(e outbox.Stored) (river.JobArgs, error) {
-	m, err := readMove(e)
-	if err != nil || !m.Counts {
-		return nil, err
+	if err := json.Unmarshal(e.Payload, &p); err != nil {
+		return nil, fmt.Errorf("read event %d: %w", e.Seq, err)
 	}
-	return RecomputeBatchArgs{TenantID: e.TenantID, Date: m.To}, nil
-}
-
-// moved is what an order.rescheduled event says of the batches.
-type moved struct {
-	From   string `json:"from_production_date"`
-	To     string `json:"production_date"`
-	Counts bool   `json:"counts_for_production"`
-}
-
-func readMove(e outbox.Stored) (moved, error) {
-	var m moved
-	if err := json.Unmarshal(e.Payload, &m); err != nil {
-		return moved{}, fmt.Errorf("read event %d: %w", e.Seq, err)
-	}
-	for _, d := range []string{m.From, m.To} {
+	for _, d := range []string{p.From, p.To} {
 		if _, err := clock.ParseDate(d); err != nil {
-			return moved{}, fmt.Errorf("event %d has no production dates: %w", e.Seq, err)
+			return nil, fmt.Errorf("event %d has no production dates: %w", e.Seq, err)
 		}
 	}
-	return m, nil
+	if !p.Counts {
+		return nil, nil
+	}
+	return RecomputeBatchArgs{TenantID: e.TenantID, Date: p.From, Also: p.To}, nil
 }
 
 func recomputeUpcoming(e outbox.Stored) (river.JobArgs, error) {
@@ -203,7 +191,15 @@ func (w *recomputeWorker) Work(ctx context.Context, job *river.Job[RecomputeBatc
 	if err != nil {
 		return river.JobCancel(fmt.Errorf("bad date %q: %w", job.Args.Date, err))
 	}
-	_, err = w.deps.Engine.RecomputeFrom(ctx, job.Args.TenantID, date)
+	var also []clock.Date
+	if job.Args.Also != "" {
+		d, err := clock.ParseDate(job.Args.Also)
+		if err != nil {
+			return river.JobCancel(fmt.Errorf("bad date %q: %w", job.Args.Also, err))
+		}
+		also = append(also, d)
+	}
+	_, err = w.deps.Engine.RecomputeFrom(ctx, job.Args.TenantID, date, also...)
 	return cancelIfRecipe(ctx, w.deps.Logger, err)
 }
 

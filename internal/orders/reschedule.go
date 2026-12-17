@@ -82,6 +82,11 @@ func (m Move) days(pickup time.Time) int {
 	return int(m.NewDate.At(0).Sub(clock.DateOf(pickup).At(0)) / (24 * time.Hour))
 }
 
+// shift returns how much later m picks o up: whole days.
+func (m Move) shift(o Order) time.Duration {
+	return time.Duration(m.days(o.PickupAt)) * 24 * time.Hour
+}
+
 // RescheduleProblem is why an order cannot move: a stable reason for the
 // CMS and a message to show as it is.
 type RescheduleProblem struct {
@@ -231,7 +236,8 @@ func preview(moved []RescheduledOrder) ReschedulePreview {
 // customer's answer is asked for with each move, and each move is audited and
 // published, so both batches are computed again.
 //
-// Sent twice with one idempotency key, it moves once and answers the same.
+// Sent twice with one idempotency key, it moves once and answers what it did,
+// with the orders' status and payments as they are by then.
 // Owner only.
 func (a *Admin) Reschedule(ctx context.Context, req RescheduleRequest) ([]RescheduledOrder, error) {
 	p, err := a.authorize(ctx, owners)
@@ -376,28 +382,22 @@ func (a *Admin) planMoves(ctx context.Context, tenant uuid.UUID, list []Order, m
 		return nil, nil, err
 	}
 	moved := make([]RescheduledOrder, len(list))
-	schedules := make(map[uuid.UUID]Schedule, len(list))
+	schedules, problems, err := rules.planAll(ctx, list, move)
+	if err != nil {
+		return nil, nil, err
+	}
 	for i, o := range list {
 		paid, err := a.paid(ctx, tenant, o.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		shift := time.Duration(move.days(o.PickupAt)) * 24 * time.Hour
+		shift := move.shift(o)
 		moved[i] = RescheduledOrder{
 			ID: o.ID, CustomerID: o.CustomerID, Code: o.Code, CustomerName: o.CustomerName, CustomerPhone: o.CustomerPhone,
 			Status: o.Status, OldPickupAt: o.PickupAt, NewPickupAt: o.PickupAt.Add(shift),
 			OldProductionDate: o.ProductionDate, NewProductionDate: clock.DateOf(o.ProductionStart.Add(shift)), PaidIDR: paid,
+			Problem: problems[o.ID],
 		}
-		s, problem, err := rules.plan(o, o.PickupAt.Add(shift))
-		if err != nil {
-			return nil, nil, fmt.Errorf("plan order %s: %w", o.Code, err)
-		}
-		if problem != nil {
-			moved[i].Problem = problem
-			continue
-		}
-		moved[i].NewProductionDate = s.ProductionDate
-		schedules[o.ID] = s
 	}
 	slices.SortFunc(moved, func(x, y RescheduledOrder) int {
 		return cmp.Or(x.OldPickupAt.Compare(y.OldPickupAt), cmp.Compare(x.Code, y.Code))
@@ -410,14 +410,13 @@ type moveRules struct {
 	now      time.Time
 	settings scheduling.Settings
 	closed   map[clock.Date]string
-	cutoffs  map[clock.Date]time.Time
+	// cutoffs returns the batch cutoffs without the orders in leaving.
+	cutoffs func(ctx context.Context, leaving []uuid.UUID) (map[clock.Date]time.Time, error)
 }
 
 func (a *Admin) rules(ctx context.Context, tenant uuid.UUID, list []Order, move Move) (moveRules, error) {
 	var from, to clock.Date
-	ids := make([]uuid.UUID, len(list))
 	for i, o := range list {
-		ids[i] = o.ID
 		d := clock.DateOf(o.PickupAt).AddDays(move.days(o.PickupAt))
 		if i == 0 || d.Before(from) {
 			from = d
@@ -435,16 +434,54 @@ func (a *Admin) rules(ctx context.Context, tenant uuid.UUID, list []Order, move 
 	if r.closed, err = a.schedules.ClosedDates(ctx, tenant, from, to); err != nil {
 		return moveRules{}, err
 	}
-	// Orders moving in the same action leave their day: its shopping no
-	// longer waits for them, and did not close for the ones arriving.
-	r.cutoffs, err = a.repo.BatchCutoffs(ctx, tenant, from, to, committed(), ids...)
-	return r, err
+	r.cutoffs = func(ctx context.Context, leaving []uuid.UUID) (map[clock.Date]time.Time, error) {
+		return a.repo.BatchCutoffs(ctx, tenant, from, to, committed(), leaving...)
+	}
+	return r, nil
+}
+
+// planAll plans every order. Orders moving in the same action leave their
+// day: its shopping no longer waits for them, and did not close for the ones
+// arriving. One that cannot move stays, and holds its day's cutoff after all,
+// which may stop another; so it plans again until nobody else has to stay.
+func (r moveRules) planAll(ctx context.Context, list []Order, move Move) (map[uuid.UUID]Schedule, map[uuid.UUID]*RescheduleProblem, error) {
+	problems := map[uuid.UUID]*RescheduleProblem{}
+	for {
+		leaving := make([]uuid.UUID, 0, len(list))
+		for _, o := range list {
+			if problems[o.ID] == nil {
+				leaving = append(leaving, o.ID)
+			}
+		}
+		cutoffs, err := r.cutoffs(ctx, leaving)
+		if err != nil {
+			return nil, nil, err
+		}
+		schedules := make(map[uuid.UUID]Schedule, len(leaving))
+		for _, o := range list {
+			if problems[o.ID] != nil {
+				continue
+			}
+			s, problem, err := r.plan(o, o.PickupAt.Add(move.shift(o)), cutoffs)
+			if err != nil {
+				return nil, nil, fmt.Errorf("plan order %s: %w", o.Code, err)
+			}
+			if problem != nil {
+				problems[o.ID] = problem
+				continue
+			}
+			schedules[o.ID] = s
+		}
+		if len(schedules) == len(leaving) {
+			return schedules, problems, nil
+		}
+	}
 }
 
 // plan returns o's schedule when it is picked up at to, or why it cannot be.
 // The shop asks, not the customer, so the notice its items need at checkout
 // does not apply; every other rule of §15 does.
-func (r moveRules) plan(o Order, to time.Time) (Schedule, *RescheduleProblem, error) {
+func (r moveRules) plan(o Order, to time.Time, cutoffs map[clock.Date]time.Time) (Schedule, *RescheduleProblem, error) {
 	if o.Status != AwaitingDP && o.Status != Confirmed {
 		return Schedule{}, &RescheduleProblem{"not_movable", fmt.Sprintf("Pesanan berstatus %s tidak bisa dijadwal ulang.", statusLabels[o.Status])}, nil
 	}
@@ -452,7 +489,7 @@ func (r moveRules) plan(o Order, to time.Time) (Schedule, *RescheduleProblem, er
 		return Schedule{}, &RescheduleProblem{"not_later", "Tanggal baru harus setelah tanggal ambil yang sekarang."}, nil
 	}
 	req := scheduling.Request{
-		Now: r.now, PickupAt: to, Closed: r.closed, BatchCutoffs: r.cutoffs, DPValidFor: 30 * time.Minute,
+		Now: r.now, PickupAt: to, Closed: r.closed, BatchCutoffs: cutoffs, DPValidFor: 30 * time.Minute,
 	}
 	for _, it := range o.Items {
 		req.Items = append(req.Items, scheduling.Item{ProductionMinutes: it.ProductionMinutes})
@@ -469,10 +506,16 @@ func (r moveRules) plan(o Order, to time.Time) (Schedule, *RescheduleProblem, er
 		// The customer was promised until then to pay the DP.
 		return Schedule{}, &RescheduleProblem{"cutoff_passed", "Belanja untuk tanggal itu ditutup sebelum tenggat DP pesanan ini."}, nil
 	}
+	// As checkout locked it, whatever the payment policy says by now.
+	balanceDue := p.ProductionStart.Add(o.BalanceDueAt.Sub(o.ProductionStart))
+	if o.Payment == payments.DPPaid && !balanceDue.After(r.now) {
+		// Overdue for days, with the worker that ends such orders down: moved,
+		// it would still be overdue, and forfeited for it.
+		return Schedule{}, &RescheduleProblem{"balance_overdue", "Tenggat pelunasan pesanan ini tetap sudah lewat di jadwal baru. Pilih tanggal yang lebih lambat."}, nil
+	}
 	return Schedule{
-		PickupAt: p.PickupAt, ProductionStart: p.ProductionStart, ProductionDate: p.ProductionDate, ShoppingCutoffAt: p.Cutoff,
-		// As checkout locked it, whatever the payment policy says by now.
-		BalanceDueAt: p.ProductionStart.Add(o.BalanceDueAt.Sub(o.ProductionStart)),
+		PickupAt: p.PickupAt, ProductionStart: p.ProductionStart, ProductionDate: p.ProductionDate,
+		ShoppingCutoffAt: p.Cutoff, BalanceDueAt: balanceDue,
 	}, nil, nil
 }
 

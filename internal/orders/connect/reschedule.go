@@ -48,7 +48,8 @@ func (h *AdminHandler) RescheduleOrders(ctx context.Context, req *connect.Reques
 	in.Move = move
 	for _, o := range m.GetOrders() {
 		it := orders.RescheduleItem{Code: o.GetCode()}
-		if o.GetPickupAt() != nil {
+		// A time no calendar has is left zero, which the service refuses.
+		if o.GetPickupAt().IsValid() {
 			it.PickupAt = o.GetPickupAt().AsTime()
 		}
 		in.Items = append(in.Items, it)

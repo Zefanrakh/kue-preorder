@@ -856,7 +856,7 @@ RecomputeBatch(ctx, tenantID, date):
   - Job-nya dibatalkan (tidak diulang) dengan alert ERROR, karena tidak akan sembuh sampai resepnya diperbaiki. Perbaikan resep sendiri akan memicu hitungan ulang.
 - **Pemicu hitungan ulang**:
   - event `order.confirmed` dan `order.cancelled` → batch tanggal produksi order itu, lalu semua batch sesudahnya;
-  - event `order.rescheduled` (M6.1) → sama, untuk tanggal yang ditinggalkan dan tanggal tujuan. Order yang masih menunggu DP tidak ada di batch mana pun, jadi tidak memicu hitungan;
+  - event `order.rescheduled` (M6.1) → satu job untuk tanggal yang ditinggalkan, tanggal tujuan (walaupun batch-nya belum ada), dan semua batch sesudahnya, urut tanggal. Dua job terpisah bisa berjalan bersamaan, lalu batch tujuan menghitung stok yang masih tercatat dijatah batch lama dan menyuruh membeli bahan yang sudah ada. Order yang masih menunggu DP tidak ada di batch mana pun, jadi tidak memicu hitungan;
   - `catalog.recipe_changed` dan `inventory.stock_changed` → semua batch dari hari ini yang belum `done`;
   - tombol "Hitung ulang" di CMS, misalnya setelah harga kemasan diubah (perubahan kemasan belum memicu event).
 - **Job hitungan ulang sengaja tidak dibuat unik.** River akan menolak job baru selama job yang sama masih berjalan, dan job yang sedang berjalan itu bisa belum melihat order terbaru. Hitungan tambahan hanya makan waktu, tidak mengubah hasil.
@@ -878,7 +878,7 @@ RecomputeBatch(ctx, tenantID, date):
 | `done` | Ibu menekan **"Produksi selesai"** (`CompleteBatch`) | Ibu atau owner |
 
 - Perpindahan status hanya maju dan dijaga di database (`SetBatchStatus` hanya dari status asal yang disebut), jadi langkah yang sudah terjadi tidak mengubah apa pun.
-- `locked` adalah tanda untuk ibu bahwa daftar belanja sudah final. Checkout sudah menolak order baru untuk tanggal itu sejak cutoff (§15). Hitungan ulang tetap berjalan, misalnya untuk DP yang masuk dalam masa jeda, dan selisihnya muncul sebagai tambahan belanja.
+- `locked` adalah tanda untuk ibu bahwa daftar belanja sudah final. Checkout sudah menolak order baru untuk tanggal itu sejak cutoff (§15); jadwal ulang dari toko bisa menambah order kalau order lama hari itu ikut pindah (§16). Hitungan ulang tetap berjalan, misalnya untuk DP yang masuk dalam masa jeda, dan selisihnya muncul sebagai tambahan belanja.
 - **"Produksi selesai"** berjalan dalam satu transaksi dengan baris batch dikunci, hanya pada hari produksi atau sesudahnya, dan hanya sekali:
   1. Kebutuhan resep setiap bahan (`qty_needed`) diambil dari stok (§12).
   2. Batch menjadi `done`, sehingga jatah stoknya dilepas dan batch berikutnya dihitung ulang dengan sisanya.
@@ -1112,7 +1112,7 @@ stateDiagram-v2
 
 - Setiap varian punya `production_minutes` (maksimal 240) dan `min_notice_hours` (sudah termasuk waktu belanja).
 - Pengambilan paling cepat untuk sebuah keranjang = sekarang + `min_notice_hours` terbesar di keranjang.
-- Tanggal di `closed_dates` dan batch yang sudah `locked` tidak bisa dipilih.
+- Tanggal di `closed_dates` dan batch yang sudah `locked` tidak bisa dipilih pelanggan. Jadwal ulang dari toko punya satu kelonggaran: cutoff order yang ikut pindah dari tanggal itu tidak dihitung (§16).
 - Cutoff belanja sebuah batch = jam mulai produksi paling awal di batch itu dikurangi `shopping_buffer_hours`. Setelah cutoff, batch `locked` dan order baru untuk tanggal itu ditolak.
 - `daily_capacity_minutes` bersifat opsional: kalau diisi, checkout menolak tanggal yang total menit produksinya sudah penuh.
 
@@ -1150,7 +1150,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
    - batch lama dan batch baru (kebutuhan bahan berubah),
    - bahan mudah rusak yang sudah dibeli dan mungkin tidak tahan sampai tanggal baru,
    - order yang sudah punya draft kurir Biteship,
-   - tanggal baru yang bentrok dengan `closed_dates` atau kapasitas.
+   - tanggal baru yang bentrok dengan `closed_dates` (kapasitas menyusul bersama model loyang dan oven, §15).
 4. Konfirmasi → **satu transaksi**: buat `reschedule_requests`, satu `order_reschedules` per order, ubah `pickup_at` dan `production_date`, tulis outbox `order.rescheduled`.
 
 **Yang sudah ada** (sejak M6.1, `orders.Admin` lewat `OrderAdminService`, hanya owner):
@@ -1164,9 +1164,10 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 - **Yang tidak bisa dipindah**, dengan alasan stabil untuk CMS:
   - `not_movable`: sudah diproduksi atau sudah berakhir;
   - `not_later`: tanggalnya tidak lebih lambat;
+  - `balance_overdue`: tenggat pelunasannya tetap sudah lewat di jadwal baru (hanya mungkin kalau worker sempat mati berhari-hari);
   - `closed`, `cutoff_passed`, `outside_window`, `too_far`, dan `too_soon`: aturan §15 lewat `Settings.Plan` yang sama dengan checkout. Minimal pemberitahuan item tidak berlaku, karena yang meminta adalah toko;
   - order yang menunggu DP juga ditolak (`cutoff_passed`) kalau belanja tanggal baru ditutup sebelum tenggat DP-nya, supaya tenggat yang sudah dijanjikan tidak dipercepat.
-- **Cutoff batch tujuan tidak menghitung order yang ikut pindah dari tanggal itu.** Dengan begitu "mundurkan semuanya satu hari" bisa dilakukan sekali jalan, walaupun ibu sudah belanja untuk besok.
+- **Cutoff batch tujuan tidak menghitung order yang ikut pindah dari tanggal itu.** Dengan begitu "mundurkan semuanya satu hari" bisa dilakukan sekali jalan, walaupun ibu sudah belanja untuk besok. Order yang ternyata tidak bisa pindah tetap menahan cutoff tanggalnya, juga di pratinjau.
 - **Semua atau tidak sama sekali**, dalam satu transaksi dengan baris order dikunci menurut urutan kode:
   1. jadwal order: jam ambil, mulai dan tanggal produksi, cutoff;
   2. **tenggat pelunasan** ikut bergeser, dengan jarak ke produksi yang dikunci saat checkout (bukan setelan sekarang). **Tenggat DP tetap**;
@@ -1188,7 +1189,7 @@ Menyusul di M6.2: jawaban pelanggan, setuju otomatis, dan pesan permintaan maaf 
 - **Terima jadwal baru**, atau
 - **Batalkan dan refund penuh** (termasuk DP).
 
-Kalau tidak ada jawaban dalam `reschedule_auto_accept_hours` (default 12 jam, disebutkan di pesan), dianggap setuju. Tenggat pelunasan ikut bergeser bersama jadwal produksi.
+Kalau tidak ada jawaban dalam 12 jam (`orders.RescheduleAnswerWithin`, disebutkan di pesan; belum bisa diubah di CMS), dianggap setuju. Tenggat pelunasan ikut bergeser bersama jadwal produksi.
 
 **Template permintaan maaf** (template WA harus disetujui Meta):
 

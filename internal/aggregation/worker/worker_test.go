@@ -40,6 +40,32 @@ func TestSubscriptions(t *testing.T) {
 	}
 }
 
+// An order that moved to another day recomputes both days in one job, in date
+// order; one still waiting for its DP is in no batch.
+func TestSubscriptions_Rescheduled(t *testing.T) {
+	tenant := uuid.New()
+	subs := worker.Subscriptions()["order.rescheduled"]
+	if len(subs) != 1 {
+		t.Fatalf("%d subscribers, want one job for both days", len(subs))
+	}
+	event := func(payload string) outbox.Stored {
+		return outbox.Stored{Seq: 7, TenantID: tenant, Type: "order.rescheduled", Payload: json.RawMessage(payload)}
+	}
+
+	args, err := subs[0](event(`{"from_production_date":"2026-10-08","production_date":"2026-10-10","counts_for_production":true}`))
+	if want := (worker.RecomputeBatchArgs{TenantID: tenant, Date: "2026-10-08", Also: "2026-10-10"}); err != nil || args != want {
+		t.Errorf("started %#v, %v; want %#v", args, err, want)
+	}
+	if args, err := subs[0](event(`{"from_production_date":"2026-10-08","production_date":"2026-10-10","counts_for_production":false}`)); err != nil || args != nil {
+		t.Errorf("an order without its DP started %#v, %v; want nothing", args, err)
+	}
+	for _, bad := range []string{`{"production_date":"2026-10-10","counts_for_production":true}`, `{"from_production_date":"2026-10-08","counts_for_production":true}`, `nope`} {
+		if _, err := subs[0](event(bad)); err == nil {
+			t.Errorf("payload %s started a job, want an error", bad)
+		}
+	}
+}
+
 // Only an order moved into production marks its batch; other steps start
 // nothing.
 func TestSubscriptions_InProduction(t *testing.T) {

@@ -951,7 +951,7 @@ type RescheduleProblem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable, for the CMS: "not_movable" (in production or ended),
 	// "not_later", "closed", "cutoff_passed", "outside_window", "too_far",
-	// "too_soon", or "full".
+	// "too_soon", or "balance_overdue".
 	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
 	// In Indonesian, to show as it is.
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
@@ -1003,7 +1003,8 @@ func (x *RescheduleProblem) GetMessage() string {
 	return ""
 }
 
-// RescheduledOrder is an order and where a move takes it.
+// RescheduledOrder is an order and where a move takes it. Its status and
+// paid_idr are as they are now, also when a request is sent again.
 type RescheduledOrder struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Code         string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
