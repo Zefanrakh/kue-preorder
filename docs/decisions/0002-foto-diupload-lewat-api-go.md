@@ -1,6 +1,6 @@
 # 0002. Foto di-upload lewat API Go ke Supabase Storage, dan path-nya hanya diterima kalau tercatat
 
-- **Status:** diterima
+- **Status:** diterima; kalimat tentang `no-store` di butir 5 digantikan oleh 0003
 - **Tanggal:** 2026-12-03
 - **Pemutus:** [Operator]
 - **Relasi:** §9.10, §14, §28 architecture.md; `docs/screens.md` C2, C3, dan "Celah API" no. 5; issue #68

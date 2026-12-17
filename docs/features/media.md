@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002).
+- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76).
 - **Berikutnya:**
   - layar C2 dan C3 di `web/` (M5, menunggu desain disetujui);
   - job worker yang membersihkan foto yang tidak terpakai.
@@ -11,6 +11,7 @@
   - Kunci `sb_secret_…` tidak boleh menjadi bearer token (Traps 2).
   - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB, dengan batas yang dihitung untuk JSON (Traps 3).
   - Token, peran owner, dan jumlah upload dicek sebelum body dibaca, dalam urutan itu (Traps 4).
+  - Signed URL tidak membawa `no-store`: client yang harus mengambil foto bukti tanpa cache (Traps 5, ADR 0003).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -43,7 +44,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 2. **Memakai path** (dipanggil `catalog` dan `orders` setelah mereka mengotorisasi pemanggil):
    - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`;
    - pemanggil mengubah `ErrNotFound` menjadi pesan per field.
-3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage.
+3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage. CMS mengambil fotonya dengan `cache: "no-store"` (Traps 5).
 
 ## Akses
 
@@ -126,7 +127,11 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequireRole` (owner) lalu `LimitConcurrent` di lapisan HTTP.
    - Peran harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai koneksinya putus, karena server tidak punya read deadline. Beberapa koneksi seperti itu memenuhi semua slot.
    - Jangan memasang handler `MediaService` langsung ke mux.
+5. **`no-store` di objek tidak sampai ke browser lewat signed URL.**
+   - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
+   - Yang mencegah foto bukti tertinggal di perangkat adalah client: `fetch(url, { cache: "no-store" })`, lalu blob. Service worker juga tidak boleh menyimpannya (ADR 0003).
 
 ## Changelog
 
+- 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).
 - 2026-12-03 · #69 · Modul dibuat: `MediaService.UploadImage`, tabel `uploads`, client `platform/storage`, `SUPABASE_SECRET_KEY` (celah API 5, ADR 0002).

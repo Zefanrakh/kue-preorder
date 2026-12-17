@@ -48,7 +48,9 @@ const (
 // cacheControl is how long a browser or CDN may keep a photo of purpose
 // p. Paths are never reused, so a product photo may be kept for a year. A
 // payment proof can show bank details and is opened on shared kitchen
-// devices, so it is never kept.
+// devices, so it must never be kept. Storage does not send this value on a
+// signed link, though: whoever opens the link has to fetch it with
+// cache "no-store" (§9.10, ADR 0003).
 func (p Purpose) cacheControl() string {
 	if p == PurposePaymentProof {
 		return "no-store"
@@ -107,8 +109,8 @@ type Upload struct {
 // Store holds the bytes: Supabase Storage in production
 // (platform/storage.Client).
 type Store interface {
-	// Put stores a new object, served with cacheControl; a path that exists
-	// already is an error.
+	// Put stores a new object with cacheControl, which a signed link does
+	// not carry; a path that exists already is an error.
 	Put(ctx context.Context, bucket, path, contentType, cacheControl string, body []byte) error
 	// SignedURL returns a link that opens a private object for ttl.
 	SignedURL(ctx context.Context, bucket, path string, ttl time.Duration) (string, error)

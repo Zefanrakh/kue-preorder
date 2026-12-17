@@ -77,6 +77,10 @@ type OrderAdminServiceClient interface {
 	// payment's proof for 5 minutes; ask again once it expires. A payment
 	// without a photo, or not of this order, is NotFound. When Storage is
 	// down or not set up, Unavailable.
+	//
+	// The photo can show bank details and Storage sends no Cache-Control on
+	// the link: fetch it with `cache: "no-store"` and show the blob, never the
+	// link itself in an <img> or a tab.
 	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
 }
 
@@ -199,6 +203,10 @@ type OrderAdminServiceHandler interface {
 	// payment's proof for 5 minutes; ask again once it expires. A payment
 	// without a photo, or not of this order, is NotFound. When Storage is
 	// down or not set up, Unavailable.
+	//
+	// The photo can show bank details and Storage sends no Cache-Control on
+	// the link: fetch it with `cache: "no-store"` and show the blob, never the
+	// link itself in an <img> or a tab.
 	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
 }
 

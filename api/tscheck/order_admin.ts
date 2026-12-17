@@ -54,10 +54,16 @@ export function recordTransfer(accessToken: string, code: string, amountIdr: big
   return attempt(() => cms.recordManualPayment({ code, amountIdr, reference, note, proofPath }, auth(accessToken)));
 }
 
-// "Lihat foto bukti": a link that works for 5 minutes; ask again after.
-export async function proofPhotoLink(accessToken: string, code: string, paymentId: string): Promise<{ url: string; expiresAt: Date | undefined }> {
-  const res = await cms.getPaymentProofUrl({ code, paymentId }, auth(accessToken));
-  return { url: res.url, expiresAt: res.expiresAt === undefined ? undefined : new Date(Number(res.expiresAt.seconds) * 1000) };
+// "Lihat foto bukti": the photo as a blob URL, to revoke when it is closed.
+// The link works for 5 minutes and is never shown itself: the browser would
+// keep the photo, which can show bank details (ADR 0003).
+export async function proofPhoto(accessToken: string, code: string, paymentId: string): Promise<string> {
+  const { url } = await cms.getPaymentProofUrl({ code, paymentId }, auth(accessToken));
+  const photo = await fetch(url, { cache: "no-store" });
+  if (!photo.ok) {
+    throw new Error(`payment proof: HTTP ${photo.status}`);
+  }
+  return URL.createObjectURL(await photo.blob());
 }
 
 export function refund(accessToken: string, code: string, reason: string, refundReference: string): Promise<Outcome> {

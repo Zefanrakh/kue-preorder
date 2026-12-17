@@ -664,7 +664,8 @@ uploads (
     - paling banyak 4 upload berjalan bersamaan (`httpserver.LimitConcurrent`); yang kelima mendapat `Unavailable` ("coba lagi sebentar lagi").
 
     Connect membaca seluruh pesan sebelum interceptor berjalan. Tanpa dua pengaman ini, siapa pun bisa membuat server membaca pesan besar dulu baru ditolak. Kalau peran baru dicek di service, setelah body dibaca, satu pelanggan yang login dengan beberapa koneksi lambat bisa memenuhi semua slot. `ResourceExhausted` hanya berarti pesannya terlalu besar.
-  - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa. Foto produk boleh di-cache setahun. Foto bukti dikirim dengan `no-store`, karena bisa memuat data rekening dan dibuka di perangkat dapur bersama.
+  - Path dibuat server dan selalu baru (`x-upsert: false`), jadi foto tidak pernah ditimpa. Foto produk boleh di-cache setahun.
+  - **Foto bukti tidak boleh tertinggal di cache browser**, karena bisa memuat data rekening dan dibuka di perangkat dapur bersama. Objeknya disimpan dengan `no-store`, tetapi itu tidak cukup: untuk GET lewat signed URL, Supabase tidak mengirim `Cache-Control`, hanya `Expires` yang sama dengan habisnya tautan (diuji ke Storage asli 2026-12-17). Karena itu **CMS wajib mengambilnya dengan `fetch(url, { cache: "no-store" })`** dan menampilkannya dari blob, tidak pernah memasang tautannya di `src` atau membukanya di tab, dan service worker tidak menyimpannya (ADR 0003).
   - Urutannya: simpan di Storage dulu, lalu catat di `uploads`. Kalau pencatatan gagal, yang tersisa hanya file yatim, bukan path tercatat tanpa foto.
   - **Tidak lewat `outbox`.** Byte foto datang bersama request, dan hasil upload adalah jawaban request itu sendiri. Tidak ada efek yang perlu diulang nanti. Kalau Storage gagal, owner langsung diminta mencoba lagi, dan tidak ada perubahan data yang perlu dibatalkan.
 - **Path hanya diterima kalau tercatat di `uploads`** untuk tenant dan tujuan yang sama:

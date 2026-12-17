@@ -289,7 +289,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - isi pesanan
     - catatan pelanggan
     - jadwal: ambil, produksi, batas DP, batas pelunasan
-    - **riwayat pembayaran** (ledger), termasuk bukti manual: referensi, catatan, siapa, dan tombol "Lihat foto bukti" kalau ada foto (`GetPaymentProofUrl`, tautan berlaku 5 menit; minta lagi setelah habis)
+    - **riwayat pembayaran** (ledger), termasuk bukti manual: referensi, catatan, siapa, dan tombol "Lihat foto bukti" kalau ada foto (`GetPaymentProofUrl`, tautan berlaku 5 menit; minta lagi setelah habis). Fotonya diambil dengan `fetch(url, { cache: "no-store" })` dan ditampilkan dari blob, yang dilepas (`URL.revokeObjectURL`) saat ditutup. Tautannya tidak dipasang di `src`, tidak dibuka di tab, dan tidak disimpan service worker, supaya foto tidak tertinggal di perangkat bersama (§9.10, ADR 0003)
 - **Aksi**:
   - Semua staf: langkah produksi (`AdvanceOrder`).
   - **Hanya owner**:
