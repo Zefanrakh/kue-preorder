@@ -132,7 +132,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger, tel *tel
 	if err != nil {
 		return err
 	}
-	identityRepo := identitypg.NewRepository(database.Pool())
+	identityRepo := identitypg.NewRepository(database)
 	tenants, err := identity.ResolveSingleTenant(ctx, identityRepo)
 	if err != nil {
 		return fmt.Errorf("resolve tenant: %w", err)

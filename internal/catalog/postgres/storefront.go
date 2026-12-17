@@ -12,7 +12,7 @@ import (
 
 // ShopCatalog implements catalog.Repository.
 func (r *Repository) ShopCatalog(ctx context.Context, tenantID uuid.UUID) ([]catalog.ShopProduct, error) {
-	rows, err := r.q.ShopCatalog(ctx, tenantID)
+	rows, err := r.q(ctx).ShopCatalog(ctx, tenantID)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -21,7 +21,7 @@ func (r *Repository) ShopCatalog(ctx context.Context, tenantID uuid.UUID) ([]cat
 
 // ShopProduct implements catalog.Repository.
 func (r *Repository) ShopProduct(ctx context.Context, tenantID uuid.UUID, slug string) (catalog.ShopProduct, error) {
-	rows, err := r.q.ShopProduct(ctx, ShopProductParams{TenantID: tenantID, Slug: slug})
+	rows, err := r.q(ctx).ShopProduct(ctx, ShopProductParams{TenantID: tenantID, Slug: slug})
 	if err != nil {
 		return catalog.ShopProduct{}, mapErr(err)
 	}

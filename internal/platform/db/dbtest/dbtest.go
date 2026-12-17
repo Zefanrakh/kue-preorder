@@ -24,6 +24,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
@@ -123,8 +124,22 @@ func pinDockerHost(ctx context.Context) {
 // database is dropped when the test ends.
 func New(t *testing.T) *db.DB {
 	t.Helper()
+	return open(t)
+}
+
+// NewOneConnection is New with a pool of a single connection: code that
+// takes a second one inside a transaction waits for itself, as it would in
+// production once enough transactions run at once. Give the code under test
+// a deadline.
+func NewOneConnection(t *testing.T) *db.DB {
+	t.Helper()
+	return open(t, func(cfg *pgxpool.Config) { cfg.MaxConns = 1 })
+}
+
+func open(t *testing.T, opts ...db.Option) *db.DB {
+	t.Helper()
 	name := createDatabase(t, templateName)
-	d, err := db.Open(t.Context(), urlFor(name))
+	d, err := db.Open(t.Context(), urlFor(name), opts...)
 	if err != nil {
 		t.Fatalf("dbtest: open %s: %v", name, err)
 	}

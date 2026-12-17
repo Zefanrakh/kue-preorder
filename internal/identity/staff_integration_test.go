@@ -42,7 +42,7 @@ type staffEnv struct {
 func newStaffEnv(t *testing.T, d *db.DB, tenant uuid.UUID) *staffEnv {
 	t.Helper()
 	clk := clock.NewFake(staffNow)
-	ids := identity.NewService(postgres.NewRepository(d.Pool()), tenantOf(tenant))
+	ids := identity.NewService(postgres.NewRepository(d), tenantOf(tenant))
 	return &staffEnv{
 		t: t, d: d, clk: clk, tenant: tenant, ids: ids,
 		svc: identity.NewStaffService(identity.StaffDeps{Repo: postgres.NewStaffRepository(d), Identity: ids, Tx: d, Clock: clk}),

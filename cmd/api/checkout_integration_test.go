@@ -79,8 +79,12 @@ func (w *wired) bearer(t *testing.T, user uuid.UUID, phone string) connect.Clien
 
 func newWired(t *testing.T) *wired {
 	t.Helper()
+	return newWiredOn(t, dbtest.New(t))
+}
+
+func newWiredOn(t *testing.T, d *db.DB) *wired {
+	t.Helper()
 	ctx := t.Context()
-	d := dbtest.New(t)
 	clk := clock.NewFake(wib(5, 10, 0))
 	logger := slog.New(slog.DiscardHandler)
 
@@ -92,7 +96,7 @@ func newWired(t *testing.T) *wired {
 	_, err = d.Pool().Exec(ctx, "insert into closed_dates (tenant_id, date, reason, created_at) values ($1, '2026-10-07', 'Libur', now())", dbtest.DefaultTenantID)
 	noErr(t, err)
 
-	identityRepo := identitypg.NewRepository(d.Pool())
+	identityRepo := identitypg.NewRepository(d)
 	tenants, err := identity.ResolveSingleTenant(ctx, identityRepo)
 	noErr(t, err)
 	issuer := identitytest.NewTokenIssuer(t)

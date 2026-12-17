@@ -1,0 +1,115 @@
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	aggregationv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/aggregation/v1"
+	catalogv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1"
+	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1/catalogv1connect"
+	identityv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/identity/v1"
+	inventoryv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/inventory/v1"
+	ordersv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1"
+	paymentsv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/payments/v1"
+	procurementv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/procurement/v1"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
+)
+
+// Every unit of work runs on the one connection its transaction holds
+// (#80): with a pool of one, anything that takes a second waits for itself.
+// The whole day of an order goes through, each step within seconds.
+func TestAPI_OneConnectionIsEnough(t *testing.T) {
+	w := newWiredOn(t, dbtest.NewOneConnection(t))
+	step := func(name string, do func(ctx context.Context) error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		if err := do(ctx); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	_, flour := w.withRecipe(t)
+	orders, owner := w.staff(t, "owner")
+	kitchen := w.inventory(t, "kitchen")
+	batches := w.batches(t, "kitchen")
+	buying := w.procurement(t, "kitchen")
+	cms := catalogv1connect.NewCatalogAdminServiceClient(w.http, w.url, w.bearer(t, owner, ""))
+	settings := w.settings(t, "owner")
+	staff := w.staffClient(t, owner, "owner@contoh.com")
+
+	var code string
+	step("place an order", func(ctx context.Context) error {
+		res, err := w.customer(t, "6281234567890").PlaceOrder(ctx, connect.NewRequest(w.placeRequest(8, uuid.NewString())))
+		if err == nil {
+			code = res.Msg.GetOrder().GetCode()
+		}
+		return err
+	})
+	step("record the whole payment", func(ctx context.Context) error {
+		_, err := orders.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 160000, Reference: "BCA 1", Note: "Lunas"}))
+		return err
+	})
+	step("compute the batch", func(ctx context.Context) error {
+		_, err := batches.RecomputeBatch(ctx, connect.NewRequest(&aggregationv1.RecomputeBatchRequest{Date: "2026-10-08"}))
+		return err
+	})
+	step("receive stock", func(ctx context.Context) error {
+		_, err := kitchen.ReceiveStock(ctx, connect.NewRequest(&inventoryv1.ReceiveStockRequest{IdempotencyKey: uuid.NewString(), IngredientId: flour.String(), Qty: 200}))
+		return err
+	})
+	step("count stock", func(ctx context.Context) error {
+		_, err := kitchen.CountStock(ctx, connect.NewRequest(&inventoryv1.CountStockRequest{IdempotencyKey: uuid.NewString(), IngredientId: flour.String(), ActualQty: 150, Reason: "Tumpah"}))
+		return err
+	})
+	var bought *procurementv1.PurchaseOrder
+	step("order from the supplier", func(ctx context.Context) error {
+		res, err := buying.CreateOrder(ctx, connect.NewRequest(&procurementv1.CreateOrderRequest{Date: "2026-10-08", SupplierId: w.flourLine(t).GetPack().GetSupplierId()}))
+		if err == nil {
+			bought = res.Msg.GetOrder()
+		}
+		return err
+	})
+	step("receive from the supplier", func(ctx context.Context) error {
+		_, err := buying.ReceiveOrder(ctx, connect.NewRequest(&procurementv1.ReceiveOrderRequest{
+			OrderId: bought.GetId(), Items: []*procurementv1.ReceivedItem{{ItemId: bought.GetItems()[0].GetId(), Qty: 1000}},
+		}))
+		return err
+	})
+	step("change a price", func(ctx context.Context) error {
+		_, err := cms.ChangeVariantPrice(ctx, connect.NewRequest(&catalogv1.ChangeVariantPriceRequest{Id: w.donut.ID.String(), PriceIdr: 9000, Reason: "Bahan naik"}))
+		return err
+	})
+	step("change the payment policy", func(ctx context.Context) error {
+		got, err := settings.GetPaymentSettings(ctx, connect.NewRequest(&paymentsv1.GetPaymentSettingsRequest{}))
+		if err != nil {
+			return err
+		}
+		policy := got.Msg.GetSettings().GetPolicy()
+		policy.DpMinTotalIdr = 200000
+		_, err = settings.UpdatePaymentPolicy(ctx, connect.NewRequest(&paymentsv1.UpdatePaymentPolicyRequest{Policy: policy, Reason: "Pesanan besar"}))
+		return err
+	})
+	step("invite staff", func(ctx context.Context) error {
+		_, err := staff.InviteStaff(ctx, connect.NewRequest(&identityv1.InviteStaffRequest{Email: "ibu@contoh.com", Role: identityv1.StaffRole_STAFF_ROLE_KITCHEN}))
+		return err
+	})
+	step("bake and hand over", func(ctx context.Context) error {
+		for _, to := range []ordersv1.OrderStatus{ordersv1.OrderStatus_ORDER_STATUS_IN_PRODUCTION, ordersv1.OrderStatus_ORDER_STATUS_READY, ordersv1.OrderStatus_ORDER_STATUS_COMPLETED} {
+			if _, err := orders.AdvanceOrder(ctx, connect.NewRequest(&ordersv1.AdvanceOrderRequest{Code: code, Status: to})); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	step("finish the batch", func(ctx context.Context) error {
+		w.clock.Set(wib(8, 12, 0))
+		_, err := w.batches(t, "kitchen").CompleteBatch(ctx, connect.NewRequest(&aggregationv1.CompleteBatchRequest{Date: "2026-10-08"}))
+		return err
+	})
+}

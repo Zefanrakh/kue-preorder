@@ -8,8 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -192,5 +196,48 @@ func TestArch_RulesDetectViolations(t *testing.T) {
 				t.Errorf("violations = %q, want violation: %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// poolUses returns where src, a file of a module's postgres package, asks for
+// the pool. Its queries go through db.Conn(ctx) instead (§5): on the pool, a
+// query inside db.Tx takes a second connection, and enough transactions at
+// once wait for each other forever (#80).
+func poolUses(t *testing.T, name string, src any) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Pool" {
+			out = append(out, fmt.Sprintf("%s uses the pool: query through db.Conn(ctx)", fset.Position(sel.Pos())))
+		}
+		return true
+	})
+	return out
+}
+
+func TestArch_RepositoriesJoinTheTransaction(t *testing.T) {
+	files, err := filepath.Glob("../*/postgres/*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("found %d repository files, %v", len(files), err)
+	}
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		for _, v := range poolUses(t, file, nil) {
+			t.Error(v)
+		}
+	}
+
+	if len(poolUses(t, "bad.go", "package postgres\nfunc f(d *db.DB) *Queries { return New(d.Pool()) }")) != 1 {
+		t.Error("the rule misses New(d.Pool())")
+	}
+	if got := poolUses(t, "good.go", "package postgres\nfunc f(d *db.DB) *Queries { return New(d.Conn(ctx)) } // not d.Pool()"); len(got) != 0 {
+		t.Errorf("the rule refuses db.Conn: %v", got)
 	}
 }

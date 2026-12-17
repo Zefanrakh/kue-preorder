@@ -79,6 +79,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Changelog
 
+- 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).
 - 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1); tampilan dibaca dalam satu transaksi; batch `done` tidak dihitung ulang. Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · `Purchasing` untuk procurement: `qty_ordered`/`qty_received` (M4.1).
 - 2026-09-29 · #25 · Status batch, lock per cutoff, "Produksi selesai" (M3.3).

@@ -19,25 +19,30 @@ import (
 // Repository implements catalog.Repository on the sqlc queries.
 type Repository struct {
 	db *db.DB
-	q  *Queries
 }
 
 var _ catalog.Repository = (*Repository)(nil)
 
 // NewRepository returns a repository over d.
 func NewRepository(d *db.DB) *Repository {
-	return &Repository{db: d, q: New(d.Pool())}
+	return &Repository{db: d}
+}
+
+// q runs queries in the transaction ctx carries, or else on the pool: inside
+// db.Tx a query must never take a second connection (docs/architecture.md §5).
+func (r *Repository) q(ctx context.Context) *Queries {
+	return New(r.db.Conn(ctx))
 }
 
 // ListProducts implements catalog.Repository.
 func (r *Repository) ListProducts(ctx context.Context, tenantID uuid.UUID) ([]catalog.Product, error) {
-	rows, err := r.q.ListProducts(ctx, tenantID)
+	rows, err := r.q(ctx).ListProducts(ctx, tenantID)
 	return mapRows(rows, err, toProduct)
 }
 
 // CreateProduct implements catalog.Repository.
 func (r *Repository) CreateProduct(ctx context.Context, tenantID uuid.UUID, in catalog.ProductInput, at time.Time) (catalog.Product, error) {
-	row, err := r.q.CreateProduct(ctx, CreateProductParams{
+	row, err := r.q(ctx).CreateProduct(ctx, CreateProductParams{
 		TenantID: tenantID, Name: in.Name, Slug: in.Slug, Description: in.Description,
 		ImagePath: optional(in.ImagePath), IsActive: in.Active, Now: at,
 	})
@@ -46,7 +51,7 @@ func (r *Repository) CreateProduct(ctx context.Context, tenantID uuid.UUID, in c
 
 // UpdateProduct implements catalog.Repository.
 func (r *Repository) UpdateProduct(ctx context.Context, tenantID, id uuid.UUID, in catalog.ProductInput, at time.Time) (catalog.Product, error) {
-	row, err := r.q.UpdateProduct(ctx, UpdateProductParams{
+	row, err := r.q(ctx).UpdateProduct(ctx, UpdateProductParams{
 		TenantID: tenantID, ID: id, Name: in.Name, Slug: in.Slug, Description: in.Description,
 		ImagePath: optional(in.ImagePath), IsActive: in.Active, Now: at,
 	})
@@ -55,7 +60,7 @@ func (r *Repository) UpdateProduct(ctx context.Context, tenantID, id uuid.UUID, 
 
 // ListVariants implements catalog.Repository.
 func (r *Repository) ListVariants(ctx context.Context, tenantID, productID uuid.UUID) ([]catalog.Variant, error) {
-	rows, err := r.q.ListVariants(ctx, ListVariantsParams{TenantID: tenantID, ProductID: productID})
+	rows, err := r.q(ctx).ListVariants(ctx, ListVariantsParams{TenantID: tenantID, ProductID: productID})
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -74,7 +79,7 @@ func (r *Repository) CreateVariant(ctx context.Context, tenantID, productID uuid
 	if err != nil {
 		return catalog.Variant{}, fmt.Errorf("encode variant options: %w", err)
 	}
-	row, err := r.q.CreateVariant(ctx, CreateVariantParams{
+	row, err := r.q(ctx).CreateVariant(ctx, CreateVariantParams{
 		TenantID: tenantID, ProductID: productID, Sku: in.SKU, Name: in.Name, Options: options,
 		PriceIdr: priceIDR, ProductionMinutes: in.ProductionMinutes, MinNoticeHours: in.MinNoticeHours,
 		IsActive: in.Active, Now: at,
@@ -91,7 +96,7 @@ func (r *Repository) UpdateVariant(ctx context.Context, tenantID, id uuid.UUID, 
 	if err != nil {
 		return catalog.Variant{}, fmt.Errorf("encode variant options: %w", err)
 	}
-	row, err := r.q.UpdateVariant(ctx, UpdateVariantParams{
+	row, err := r.q(ctx).UpdateVariant(ctx, UpdateVariantParams{
 		TenantID: tenantID, ID: id, Sku: in.SKU, Name: in.Name, Options: options,
 		ProductionMinutes: in.ProductionMinutes, MinNoticeHours: in.MinNoticeHours,
 		IsActive: in.Active, Now: at,
@@ -106,7 +111,7 @@ func (r *Repository) UpdateVariant(ctx context.Context, tenantID, id uuid.UUID, 
 func (r *Repository) ChangeVariantPrice(ctx context.Context, c catalog.PriceChange) (catalog.Variant, error) {
 	var row ProductVariant
 	err := r.db.InTx(ctx, func(tx pgx.Tx) error {
-		q := r.q.WithTx(tx)
+		q := New(tx)
 		old, err := q.LockVariantPrice(ctx, LockVariantPriceParams{TenantID: c.TenantID, ID: c.VariantID})
 		if err != nil {
 			return mapErr(err)
@@ -139,31 +144,31 @@ func (r *Repository) ChangeVariantPrice(ctx context.Context, c catalog.PriceChan
 
 // ListComponents implements catalog.Repository.
 func (r *Repository) ListComponents(ctx context.Context, tenantID uuid.UUID) ([]catalog.Component, error) {
-	rows, err := r.q.ListComponents(ctx, tenantID)
+	rows, err := r.q(ctx).ListComponents(ctx, tenantID)
 	return mapRows(rows, err, toComponent)
 }
 
 // CreateComponent implements catalog.Repository.
 func (r *Repository) CreateComponent(ctx context.Context, tenantID uuid.UUID, in catalog.ComponentInput, at time.Time) (catalog.Component, error) {
-	row, err := r.q.CreateComponent(ctx, CreateComponentParams{TenantID: tenantID, Name: in.Name, UnitLabel: in.UnitLabel, Now: at})
+	row, err := r.q(ctx).CreateComponent(ctx, CreateComponentParams{TenantID: tenantID, Name: in.Name, UnitLabel: in.UnitLabel, Now: at})
 	return mapRow(row, err, toComponent)
 }
 
 // UpdateComponent implements catalog.Repository.
 func (r *Repository) UpdateComponent(ctx context.Context, tenantID, id uuid.UUID, in catalog.ComponentInput, at time.Time) (catalog.Component, error) {
-	row, err := r.q.UpdateComponent(ctx, UpdateComponentParams{TenantID: tenantID, ID: id, Name: in.Name, UnitLabel: in.UnitLabel, Now: at})
+	row, err := r.q(ctx).UpdateComponent(ctx, UpdateComponentParams{TenantID: tenantID, ID: id, Name: in.Name, UnitLabel: in.UnitLabel, Now: at})
 	return mapRow(row, err, toComponent)
 }
 
 // ListIngredients implements catalog.Repository.
 func (r *Repository) ListIngredients(ctx context.Context, tenantID uuid.UUID) ([]catalog.Ingredient, error) {
-	rows, err := r.q.ListIngredients(ctx, tenantID)
+	rows, err := r.q(ctx).ListIngredients(ctx, tenantID)
 	return mapRows(rows, err, toIngredient)
 }
 
 // CreateIngredient implements catalog.Repository.
 func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, in catalog.IngredientInput, at time.Time) (catalog.Ingredient, error) {
-	row, err := r.q.CreateIngredient(ctx, CreateIngredientParams{
+	row, err := r.q(ctx).CreateIngredient(ctx, CreateIngredientParams{
 		TenantID: tenantID, Name: in.Name, BaseUnit: string(in.BaseUnit), IsPerishable: in.Perishable,
 		ShelfLifeDays: in.ShelfLifeDays, LeftoverPolicy: string(in.LeftoverPolicy), Now: at,
 	})
@@ -172,7 +177,7 @@ func (r *Repository) CreateIngredient(ctx context.Context, tenantID uuid.UUID, i
 
 // UpdateIngredient implements catalog.Repository.
 func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, id uuid.UUID, in catalog.IngredientInput, at time.Time) (catalog.Ingredient, error) {
-	row, err := r.q.UpdateIngredient(ctx, UpdateIngredientParams{
+	row, err := r.q(ctx).UpdateIngredient(ctx, UpdateIngredientParams{
 		TenantID: tenantID, ID: id, Name: in.Name, BaseUnit: string(in.BaseUnit), IsPerishable: in.Perishable,
 		ShelfLifeDays: in.ShelfLifeDays, LeftoverPolicy: string(in.LeftoverPolicy), Now: at,
 	})
@@ -181,13 +186,13 @@ func (r *Repository) UpdateIngredient(ctx context.Context, tenantID, id uuid.UUI
 
 // ListSuppliers implements catalog.Repository.
 func (r *Repository) ListSuppliers(ctx context.Context, tenantID uuid.UUID) ([]catalog.Supplier, error) {
-	rows, err := r.q.ListSuppliers(ctx, tenantID)
+	rows, err := r.q(ctx).ListSuppliers(ctx, tenantID)
 	return mapRows(rows, err, toSupplier)
 }
 
 // CreateSupplier implements catalog.Repository.
 func (r *Repository) CreateSupplier(ctx context.Context, tenantID uuid.UUID, in catalog.SupplierInput, at time.Time) (catalog.Supplier, error) {
-	row, err := r.q.CreateSupplier(ctx, CreateSupplierParams{
+	row, err := r.q(ctx).CreateSupplier(ctx, CreateSupplierParams{
 		TenantID: tenantID, Name: in.Name, WhatsappPhone: optional(in.WhatsAppPhone), AdapterKey: string(in.Adapter), Now: at,
 	})
 	return mapRow(row, err, toSupplier)
@@ -195,7 +200,7 @@ func (r *Repository) CreateSupplier(ctx context.Context, tenantID uuid.UUID, in 
 
 // UpdateSupplier implements catalog.Repository.
 func (r *Repository) UpdateSupplier(ctx context.Context, tenantID, id uuid.UUID, in catalog.SupplierInput, at time.Time) (catalog.Supplier, error) {
-	row, err := r.q.UpdateSupplier(ctx, UpdateSupplierParams{
+	row, err := r.q(ctx).UpdateSupplier(ctx, UpdateSupplierParams{
 		TenantID: tenantID, ID: id, Name: in.Name, WhatsappPhone: optional(in.WhatsAppPhone), AdapterKey: string(in.Adapter), Now: at,
 	})
 	return mapRow(row, err, toSupplier)
@@ -203,13 +208,13 @@ func (r *Repository) UpdateSupplier(ctx context.Context, tenantID, id uuid.UUID,
 
 // ListPacks implements catalog.Repository.
 func (r *Repository) ListPacks(ctx context.Context, tenantID, ingredientID uuid.UUID) ([]catalog.Pack, error) {
-	rows, err := r.q.ListPacks(ctx, ListPacksParams{TenantID: tenantID, IngredientID: ingredientID})
+	rows, err := r.q(ctx).ListPacks(ctx, ListPacksParams{TenantID: tenantID, IngredientID: ingredientID})
 	return mapRows(rows, err, toPack)
 }
 
 // CreatePack implements catalog.Repository.
 func (r *Repository) CreatePack(ctx context.Context, tenantID, ingredientID uuid.UUID, in catalog.PackInput, at time.Time) (catalog.Pack, error) {
-	row, err := r.q.CreatePack(ctx, CreatePackParams{
+	row, err := r.q(ctx).CreatePack(ctx, CreatePackParams{
 		TenantID: tenantID, IngredientID: ingredientID, SupplierID: in.SupplierID, SupplierSku: optional(in.SupplierSKU),
 		PackSize: in.Size, PackUnit: in.Unit, PriceIdr: in.PriceIDR, Now: at,
 	})
@@ -218,7 +223,7 @@ func (r *Repository) CreatePack(ctx context.Context, tenantID, ingredientID uuid
 
 // UpdatePack implements catalog.Repository.
 func (r *Repository) UpdatePack(ctx context.Context, tenantID, id uuid.UUID, in catalog.PackInput, at time.Time) (catalog.Pack, error) {
-	row, err := r.q.UpdatePack(ctx, UpdatePackParams{
+	row, err := r.q(ctx).UpdatePack(ctx, UpdatePackParams{
 		TenantID: tenantID, ID: id, SupplierID: in.SupplierID, SupplierSku: optional(in.SupplierSKU),
 		PackSize: in.Size, PackUnit: in.Unit, PriceIdr: in.PriceIDR, Now: at,
 	})
@@ -229,7 +234,7 @@ func (r *Repository) UpdatePack(ctx context.Context, tenantID, id uuid.UUID, in 
 func (r *Repository) SetDefaultPack(ctx context.Context, tenantID, id uuid.UUID, at time.Time) (catalog.Pack, error) {
 	var row IngredientSupplier
 	err := r.db.InTx(ctx, func(tx pgx.Tx) error {
-		q := r.q.WithTx(tx)
+		q := New(tx)
 		pack, err := q.GetPack(ctx, GetPackParams{TenantID: tenantID, ID: id})
 		if err != nil {
 			return mapErr(err)

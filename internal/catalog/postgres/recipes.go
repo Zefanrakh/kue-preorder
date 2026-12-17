@@ -21,7 +21,7 @@ const recipeChanged = "catalog.recipe_changed"
 
 // ListVariantComponents implements catalog.Repository.
 func (r *Repository) ListVariantComponents(ctx context.Context, tenantID, variantID uuid.UUID) ([]catalog.VariantComponent, error) {
-	rows, err := r.q.ListVariantComponents(ctx, ListVariantComponentsParams{TenantID: tenantID, VariantID: variantID})
+	rows, err := r.q(ctx).ListVariantComponents(ctx, ListVariantComponentsParams{TenantID: tenantID, VariantID: variantID})
 	return mapRows(rows, err, toVariantComponent)
 }
 
@@ -29,7 +29,7 @@ func (r *Repository) ListVariantComponents(ctx context.Context, tenantID, varian
 func (r *Repository) SetVariantComponents(ctx context.Context, tenantID, variantID uuid.UUID, uses []catalog.VariantComponent, at time.Time) ([]catalog.VariantComponent, error) {
 	var result []catalog.VariantComponent
 	err := r.db.InTx(ctx, func(tx pgx.Tx) error {
-		q := r.q.WithTx(tx)
+		q := New(tx)
 		if _, err := q.LockVariant(ctx, LockVariantParams{TenantID: tenantID, ID: variantID}); err != nil {
 			return mapErr(err)
 		}
@@ -91,7 +91,7 @@ func sameComponents(stored, uses []catalog.VariantComponent) bool {
 
 // ListRecipeLines implements catalog.Repository.
 func (r *Repository) ListRecipeLines(ctx context.Context, tenantID, componentID uuid.UUID) ([]catalog.RecipeLine, error) {
-	rows, err := r.q.ListRecipeLines(ctx, ListRecipeLinesParams{TenantID: tenantID, ComponentID: componentID})
+	rows, err := r.q(ctx).ListRecipeLines(ctx, ListRecipeLinesParams{TenantID: tenantID, ComponentID: componentID})
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -112,7 +112,7 @@ func (r *Repository) SetRecipeLine(ctx context.Context, tenantID uuid.UUID, w ca
 	}
 	var row ComponentIngredient
 	err = r.db.InTx(ctx, func(tx pgx.Tx) error {
-		q := r.q.WithTx(tx)
+		q := New(tx)
 		if _, err := q.LockComponent(ctx, LockComponentParams{TenantID: tenantID, ID: w.ComponentID}); err != nil {
 			return mapErr(err)
 		}
@@ -157,7 +157,7 @@ func (r *Repository) SetRecipeLine(ctx context.Context, tenantID uuid.UUID, w ca
 // RemoveRecipeLine implements catalog.Repository.
 func (r *Repository) RemoveRecipeLine(ctx context.Context, tenantID, componentID, ingredientID uuid.UUID, at time.Time) error {
 	return r.db.InTx(ctx, func(tx pgx.Tx) error {
-		q := r.q.WithTx(tx)
+		q := New(tx)
 		if _, err := q.LockComponent(ctx, LockComponentParams{TenantID: tenantID, ID: componentID}); err != nil {
 			return mapErr(err)
 		}
@@ -177,7 +177,7 @@ func (r *Repository) RemoveRecipeLine(ctx context.Context, tenantID, componentID
 
 // ComponentUses implements catalog.Repository.
 func (r *Repository) ComponentUses(ctx context.Context, tenantID uuid.UUID, variantIDs []uuid.UUID) ([]catalog.ComponentUse, error) {
-	rows, err := r.q.ComponentsOfVariants(ctx, ComponentsOfVariantsParams{TenantID: tenantID, VariantIds: variantIDs})
+	rows, err := r.q(ctx).ComponentsOfVariants(ctx, ComponentsOfVariantsParams{TenantID: tenantID, VariantIds: variantIDs})
 	return mapRows(rows, err, func(row ComponentsOfVariantsRow) catalog.ComponentUse {
 		return catalog.ComponentUse{VariantID: row.VariantID, ComponentID: row.ComponentID, UnitsPerItem: row.UnitsPerItem}
 	})
@@ -185,7 +185,7 @@ func (r *Repository) ComponentUses(ctx context.Context, tenantID uuid.UUID, vari
 
 // StoredRecipeLines implements catalog.Repository.
 func (r *Repository) StoredRecipeLines(ctx context.Context, tenantID uuid.UUID, componentIDs []uuid.UUID) ([]catalog.StoredRecipeLine, error) {
-	rows, err := r.q.IngredientsOfComponents(ctx, IngredientsOfComponentsParams{TenantID: tenantID, ComponentIds: componentIDs})
+	rows, err := r.q(ctx).IngredientsOfComponents(ctx, IngredientsOfComponentsParams{TenantID: tenantID, ComponentIds: componentIDs})
 	return mapRows(rows, err, func(row IngredientsOfComponentsRow) catalog.StoredRecipeLine {
 		return catalog.StoredRecipeLine{
 			ComponentID: row.ComponentID, IngredientID: row.IngredientID, ModelType: recipe.ModelType(row.ModelType),
@@ -196,7 +196,7 @@ func (r *Repository) StoredRecipeLines(ctx context.Context, tenantID uuid.UUID, 
 
 // DefaultPacks implements catalog.Repository.
 func (r *Repository) DefaultPacks(ctx context.Context, tenantID uuid.UUID, ingredientIDs []uuid.UUID) ([]catalog.DefaultPack, error) {
-	rows, err := r.q.DefaultPacks(ctx, DefaultPacksParams{TenantID: tenantID, IngredientIds: ingredientIDs})
+	rows, err := r.q(ctx).DefaultPacks(ctx, DefaultPacksParams{TenantID: tenantID, IngredientIds: ingredientIDs})
 	return mapRows(rows, err, func(row DefaultPacksRow) catalog.DefaultPack {
 		return catalog.DefaultPack{IngredientID: row.IngredientID, SupplierID: row.SupplierID, Size: row.PackSize, Unit: row.PackUnit, PriceIDR: row.PriceIdr}
 	})
@@ -204,7 +204,7 @@ func (r *Repository) DefaultPacks(ctx context.Context, tenantID uuid.UUID, ingre
 
 // VariantSummaries implements catalog.Repository.
 func (r *Repository) VariantSummaries(ctx context.Context, tenantID uuid.UUID, ids []uuid.UUID) ([]catalog.VariantSummary, error) {
-	rows, err := r.q.VariantsByIDs(ctx, VariantsByIDsParams{TenantID: tenantID, Ids: ids})
+	rows, err := r.q(ctx).VariantsByIDs(ctx, VariantsByIDsParams{TenantID: tenantID, Ids: ids})
 	return mapRows(rows, err, func(row VariantsByIDsRow) catalog.VariantSummary {
 		return catalog.VariantSummary{
 			ID: row.ID, ProductID: row.ProductID, ProductName: row.ProductName, Name: row.Name, PriceIDR: row.PriceIdr,

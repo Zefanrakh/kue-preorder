@@ -15,7 +15,7 @@ import (
 )
 
 func TestResolveSingleTenant_FindsSeededTenant(t *testing.T) {
-	repo := postgres.NewRepository(dbtest.New(t).Pool())
+	repo := postgres.NewRepository(dbtest.New(t))
 
 	tenants, err := identity.ResolveSingleTenant(t.Context(), repo)
 
@@ -31,7 +31,7 @@ func TestResolveSingleTenant_RefusesSecondTenant(t *testing.T) {
 	d := dbtest.New(t)
 	dbtest.CreateTenant(t, d, "Toko Lain")
 
-	_, err := identity.ResolveSingleTenant(t.Context(), postgres.NewRepository(d.Pool()))
+	_, err := identity.ResolveSingleTenant(t.Context(), postgres.NewRepository(d))
 
 	if !errors.Is(err, identity.ErrTenantSetup) {
 		t.Errorf("ResolveSingleTenant() error = %v, want ErrTenantSetup", err)
@@ -51,7 +51,7 @@ func TestRepository_ListStaffRoles(t *testing.T) {
 		}
 	}
 
-	got, err := postgres.NewRepository(d.Pool()).ListStaffRoles(t.Context(), dbtest.DefaultTenantID, user)
+	got, err := postgres.NewRepository(d).ListStaffRoles(t.Context(), dbtest.DefaultTenantID, user)
 
 	if err != nil {
 		t.Fatalf("ListStaffRoles() error = %v", err)
@@ -63,7 +63,7 @@ func TestRepository_ListStaffRoles(t *testing.T) {
 
 func TestRepository_FindCustomerID(t *testing.T) {
 	d := dbtest.New(t)
-	repo := postgres.NewRepository(d.Pool())
+	repo := postgres.NewRepository(d)
 	user := uuid.New()
 	created, err := postgres.New(d.Pool()).CreateCustomer(t.Context(), postgres.CreateCustomerParams{
 		TenantID: dbtest.DefaultTenantID, AuthUserID: &user, Name: "Sari", CreatedAt: createdAt,
@@ -85,7 +85,7 @@ func TestRepository_FindCustomerID(t *testing.T) {
 
 func TestRepository_UpsertCustomer(t *testing.T) {
 	d := dbtest.New(t)
-	repo := postgres.NewRepository(d.Pool())
+	repo := postgres.NewRepository(d)
 	user := uuid.New()
 	ctx := t.Context()
 

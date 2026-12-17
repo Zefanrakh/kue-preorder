@@ -18,19 +18,25 @@ import (
 
 // Repository implements scheduling.Repository.
 type Repository struct {
-	q *Queries
+	db *db.DB
 }
 
 var _ scheduling.Repository = (*Repository)(nil)
 
 // NewRepository returns a repository over d.
 func NewRepository(d *db.DB) *Repository {
-	return &Repository{q: New(d.Pool())}
+	return &Repository{db: d}
+}
+
+// q runs queries in the transaction ctx carries, or else on the pool: inside
+// db.Tx a query must never take a second connection (docs/architecture.md §5).
+func (r *Repository) q(ctx context.Context) *Queries {
+	return New(r.db.Conn(ctx))
 }
 
 // Settings implements scheduling.Repository.
 func (r *Repository) Settings(ctx context.Context, tenantID uuid.UUID) (scheduling.Settings, error) {
-	row, err := r.q.GetScheduleSettings(ctx, tenantID)
+	row, err := r.q(ctx).GetScheduleSettings(ctx, tenantID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return scheduling.Settings{}, scheduling.ErrNotFound
 	}
@@ -42,7 +48,7 @@ func (r *Repository) Settings(ctx context.Context, tenantID uuid.UUID) (scheduli
 
 // SaveSettings implements scheduling.Repository.
 func (r *Repository) SaveSettings(ctx context.Context, tenantID uuid.UUID, s scheduling.Settings, at time.Time) (scheduling.Settings, error) {
-	row, err := r.q.UpsertScheduleSettings(ctx, UpsertScheduleSettingsParams{
+	row, err := r.q(ctx).UpsertScheduleSettings(ctx, UpsertScheduleSettingsParams{
 		TenantID: tenantID, ShoppingBufferHours: s.ShoppingBufferHours, DailyCapacityMinutes: s.DailyCapacityMinutes,
 		PickupWindowStart: fromTimeOfDay(s.PickupStart), PickupWindowEnd: fromTimeOfDay(s.PickupEnd), Now: at,
 	})
@@ -54,7 +60,7 @@ func (r *Repository) SaveSettings(ctx context.Context, tenantID uuid.UUID, s sch
 
 // ClosedDates implements scheduling.Repository.
 func (r *Repository) ClosedDates(ctx context.Context, tenantID uuid.UUID, from, to clock.Date) ([]scheduling.ClosedDate, error) {
-	rows, err := r.q.ListClosedDates(ctx, ListClosedDatesParams{TenantID: tenantID, FromDate: db.Date(from), ToDate: db.Date(to)})
+	rows, err := r.q(ctx).ListClosedDates(ctx, ListClosedDatesParams{TenantID: tenantID, FromDate: db.Date(from), ToDate: db.Date(to)})
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +73,7 @@ func (r *Repository) ClosedDates(ctx context.Context, tenantID uuid.UUID, from, 
 
 // AddClosedDate implements scheduling.Repository.
 func (r *Repository) AddClosedDate(ctx context.Context, tenantID uuid.UUID, d clock.Date, reason string, at time.Time) (scheduling.ClosedDate, error) {
-	row, err := r.q.AddClosedDate(ctx, AddClosedDateParams{TenantID: tenantID, Date: db.Date(d), Reason: reason, Now: at})
+	row, err := r.q(ctx).AddClosedDate(ctx, AddClosedDateParams{TenantID: tenantID, Date: db.Date(d), Reason: reason, Now: at})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation on (tenant_id, date)
 		return scheduling.ClosedDate{}, &scheduling.ValidationError{Fields: map[string]string{"date": "Tanggal ini sudah diliburkan."}, Conflict: true}
@@ -80,7 +86,7 @@ func (r *Repository) AddClosedDate(ctx context.Context, tenantID uuid.UUID, d cl
 
 // RemoveClosedDate implements scheduling.Repository.
 func (r *Repository) RemoveClosedDate(ctx context.Context, tenantID uuid.UUID, d clock.Date) error {
-	n, err := r.q.RemoveClosedDate(ctx, RemoveClosedDateParams{TenantID: tenantID, Date: db.Date(d)})
+	n, err := r.q(ctx).RemoveClosedDate(ctx, RemoveClosedDateParams{TenantID: tenantID, Date: db.Date(d)})
 	if err != nil {
 		return err
 	}
