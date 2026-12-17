@@ -12,6 +12,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"io/fs"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -199,10 +200,11 @@ func TestArch_RulesDetectViolations(t *testing.T) {
 	}
 }
 
-// poolUses returns where src, a file of a module's postgres package, asks for
-// the pool. Its queries go through db.Conn(ctx) instead (§5): on the pool, a
-// query inside db.Tx takes a second connection, and enough transactions at
-// once wait for each other forever (#80).
+// poolUses returns where src asks for the pool. Queries go through
+// db.Conn(ctx) instead (§5): on the pool, a query inside db.Tx takes a second
+// connection, and enough transactions at once wait for each other forever
+// (#80). Outside platform/ nothing needs the pool itself, whether a
+// repository asks for it or cmd/ hands it to one.
 func poolUses(t *testing.T, name string, src any) []string {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -221,21 +223,36 @@ func poolUses(t *testing.T, name string, src any) []string {
 }
 
 func TestArch_RepositoriesJoinTheTransaction(t *testing.T) {
-	files, err := filepath.Glob("../*/postgres/*.go")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("found %d repository files, %v", len(files), err)
+	checked := 0
+	for _, root := range []string{"../../cmd", "../../internal"} {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return err
+			case d.IsDir() && filepath.ToSlash(path) == "../../internal/platform":
+				return filepath.SkipDir // owns the pool
+			case d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go"):
+				return nil
+			}
+			checked++
+			for _, v := range poolUses(t, path, nil) {
+				t.Error(v)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		for _, v := range poolUses(t, file, nil) {
-			t.Error(v)
-		}
+	if checked < 50 {
+		t.Fatalf("checked %d files, want all of cmd/ and internal/", checked)
 	}
 
 	if len(poolUses(t, "bad.go", "package postgres\nfunc f(d *db.DB) *Queries { return New(d.Pool()) }")) != 1 {
 		t.Error("the rule misses New(d.Pool())")
+	}
+	if len(poolUses(t, "bad_main.go", "package main\nfunc f() { repo := identitypg.NewRepository(database.Pool()) }")) != 1 {
+		t.Error("the rule misses a repository given the pool")
 	}
 	if got := poolUses(t, "good.go", "package postgres\nfunc f(d *db.DB) *Queries { return New(d.Conn(ctx)) } // not d.Pool()"); len(got) != 0 {
 		t.Errorf("the rule refuses db.Conn: %v", got)

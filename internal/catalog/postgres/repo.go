@@ -30,6 +30,8 @@ func NewRepository(d *db.DB) *Repository {
 
 // q runs queries in the transaction ctx carries, or else on the pool: inside
 // db.Tx a query must never take a second connection (docs/architecture.md §5).
+// InTx hands its transaction to the closure, not to ctx: inside one, query
+// through New(tx), never r.q(ctx).
 func (r *Repository) q(ctx context.Context) *Queries {
 	return New(r.db.Conn(ctx))
 }

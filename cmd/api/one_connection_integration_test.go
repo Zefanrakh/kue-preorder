@@ -21,11 +21,15 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
 )
 
-// Every unit of work runs on the one connection its transaction holds
-// (#80): with a pool of one, anything that takes a second waits for itself.
-// The whole day of an order goes through, each step within seconds.
+// A unit of work runs on the one connection its transaction holds (#80):
+// with a pool of one, anything that takes a second waits for itself. The main
+// steps of an order's day go through, each within seconds;
+// internal/archtest covers the repositories no step reaches.
 func TestAPI_OneConnectionIsEnough(t *testing.T) {
 	w := newWiredOn(t, dbtest.NewOneConnection(t))
+	// The setup and the helpers have no deadline of their own.
+	stuck := time.AfterFunc(2*time.Minute, func() { panic("a step outside the deadlines waits for a second connection") })
+	defer stuck.Stop()
 	step := func(name string, do func(ctx context.Context) error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -68,8 +72,9 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 		return err
 	})
 	var bought *procurementv1.PurchaseOrder
+	supplier := w.flourLine(t).GetPack().GetSupplierId()
 	step("order from the supplier", func(ctx context.Context) error {
-		res, err := buying.CreateOrder(ctx, connect.NewRequest(&procurementv1.CreateOrderRequest{Date: "2026-10-08", SupplierId: w.flourLine(t).GetPack().GetSupplierId()}))
+		res, err := buying.CreateOrder(ctx, connect.NewRequest(&procurementv1.CreateOrderRequest{Date: "2026-10-08", SupplierId: supplier}))
 		if err == nil {
 			bought = res.Msg.GetOrder()
 		}

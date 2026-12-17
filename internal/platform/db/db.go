@@ -53,7 +53,10 @@ func Open(ctx context.Context, url string, opts ...Option) (*DB, error) {
 	return &DB{pool: pool}, nil
 }
 
-// Pool exposes the pool for sqlc-generated queries outside a transaction.
+// Pool exposes the pool to platform packages that manage their own
+// connections, such as River, and to tests. Repositories query through Conn:
+// on the pool, a query inside Tx takes a second connection (#80;
+// internal/archtest refuses it).
 func (d *DB) Pool() *pgxpool.Pool {
 	return d.pool
 }
