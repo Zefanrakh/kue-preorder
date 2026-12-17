@@ -31,7 +31,7 @@ func newOffice(t *testing.T, roles ...identity.Role) *office {
 	s := newShop()
 	o := &office{shop: s, staff: &fakeCustomers{roles: roles, user: uuid.New()}, proofs: &fakeProofs{uploaded: map[string]bool{"t/proof.png": true}}}
 	o.admin = orders.NewAdmin(orders.AdminDeps{
-		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Proofs: o.proofs, Tx: fakeTx{}, Clock: s.clock,
+		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Proofs: o.proofs, Schedules: s.schedules, Tx: fakeTx{}, Clock: s.clock,
 	})
 	o.auto = orders.NewAutomation(orders.AutomationDeps{
 		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Policies: s.policies, Provider: s.provider, Tx: fakeTx{}, Clock: s.clock,
@@ -122,6 +122,14 @@ func TestAdmin_Roles(t *testing.T) {
 		}},
 		{"PaymentProofURL", false, func(t *testing.T, o *office) { o.payWithProof(t) }, func(t *testing.T, o *office) error {
 			_, _, err := o.admin.PaymentProofURL(t.Context(), o.order.Code, o.order.Payments[1].ID)
+			return err
+		}},
+		{"PreviewReschedule", true, nil, func(t *testing.T, o *office) error {
+			_, err := o.admin.PreviewReschedule(t.Context(), []string{o.order.Code}, orders.Move{ShiftDays: 2})
+			return err
+		}},
+		{"Reschedule", true, nil, func(t *testing.T, o *office) error {
+			_, err := o.admin.Reschedule(t.Context(), o.later(2, o.order))
 			return err
 		}},
 	}

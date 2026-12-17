@@ -160,6 +160,7 @@ type AdminDeps struct {
 	Ledger     Ledger
 	Principals Principals
 	Proofs     Proofs
+	Schedules  Schedules
 	Tx         Transactor
 	Clock      clock.Clock
 }
@@ -174,13 +175,14 @@ type Admin struct {
 	ledger     Ledger
 	principals Principals
 	proofs     Proofs
+	schedules  Schedules
 	tx         Transactor
 	clock      clock.Clock
 }
 
 // NewAdmin returns an Admin over d.
 func NewAdmin(d AdminDeps) *Admin {
-	return &Admin{repo: d.Repo, ledger: d.Ledger, principals: d.Principals, proofs: d.Proofs, tx: d.Tx, clock: d.Clock}
+	return &Admin{repo: d.Repo, ledger: d.Ledger, principals: d.Principals, proofs: d.Proofs, schedules: d.Schedules, tx: d.Tx, clock: d.Clock}
 }
 
 func (a *Admin) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {

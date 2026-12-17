@@ -202,7 +202,8 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 			Tenants: tenants, Clock: clk, Logger: logger,
 		}),
 		orderAdmin: orders.NewAdmin(orders.AdminDeps{
-			Repo: ordersRepo, Ledger: ledger, Principals: identitySvc, Proofs: photos, Tx: database, Clock: clk,
+			Repo: ordersRepo, Ledger: ledger, Principals: identitySvc, Proofs: photos, Schedules: scheduling.NewReader(schedulingRepo),
+			Tx: database, Clock: clk,
 		}),
 		paymentSettings: payments.NewSettings(payments.SettingsDeps{
 			Repo: paymentsRepo, Principals: identitySvc, Tx: database, Clock: clk,

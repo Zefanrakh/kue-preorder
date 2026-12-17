@@ -102,12 +102,13 @@ func Periodic() []*river.PeriodicJob {
 }
 
 // Subscriptions are the outbox events that change a batch: an order that
-// starts or stops counting for production (§13), any recipe change, and any
-// stock change (§12).
+// starts or stops counting for production (§13) or moves to another day
+// (§16), any recipe change, and any stock change (§12).
 func Subscriptions() map[string][]jobs.Subscriber {
 	return map[string][]jobs.Subscriber{
 		"order.confirmed":         {recomputeBatch},
 		"order.cancelled":         {recomputeBatch},
+		"order.rescheduled":       {recomputeLeft, recomputeJoined},
 		"catalog.recipe_changed":  {recomputeUpcoming},
 		"inventory.stock_changed": {recomputeUpcoming},
 		"order.status_changed":    {markInProduction},
@@ -144,6 +145,44 @@ func recomputeBatch(e outbox.Stored) (river.JobArgs, error) {
 		return nil, fmt.Errorf("event %d has no production_date: %w", e.Seq, err)
 	}
 	return RecomputeBatchArgs{TenantID: e.TenantID, Date: p.ProductionDate}, nil
+}
+
+// recomputeLeft and recomputeJoined compute the batch an order left and the
+// one it joined. An order still waiting for its DP is in neither.
+func recomputeLeft(e outbox.Stored) (river.JobArgs, error) {
+	m, err := readMove(e)
+	if err != nil || !m.Counts {
+		return nil, err
+	}
+	return RecomputeBatchArgs{TenantID: e.TenantID, Date: m.From}, nil
+}
+
+func recomputeJoined(e outbox.Stored) (river.JobArgs, error) {
+	m, err := readMove(e)
+	if err != nil || !m.Counts {
+		return nil, err
+	}
+	return RecomputeBatchArgs{TenantID: e.TenantID, Date: m.To}, nil
+}
+
+// moved is what an order.rescheduled event says of the batches.
+type moved struct {
+	From   string `json:"from_production_date"`
+	To     string `json:"production_date"`
+	Counts bool   `json:"counts_for_production"`
+}
+
+func readMove(e outbox.Stored) (moved, error) {
+	var m moved
+	if err := json.Unmarshal(e.Payload, &m); err != nil {
+		return moved{}, fmt.Errorf("read event %d: %w", e.Seq, err)
+	}
+	for _, d := range []string{m.From, m.To} {
+		if _, err := clock.ParseDate(d); err != nil {
+			return moved{}, fmt.Errorf("event %d has no production dates: %w", e.Seq, err)
+		}
+	}
+	return m, nil
 }
 
 func recomputeUpcoming(e outbox.Stored) (river.JobArgs, error) {

@@ -80,11 +80,13 @@ func Periodic() []*river.PeriodicJob {
 }
 
 // Subscriptions are the outbox events that start the orders module's jobs:
-// a confirmed order, and money recorded for one, get their balance billed.
+// a confirmed order, money recorded for one, and an order moved to another
+// day, whose balance has a new deadline, get their balance billed.
 func Subscriptions() map[string][]jobs.Subscriber {
 	return map[string][]jobs.Subscriber{
 		"order.confirmed":        {balanceInvoice},
 		"order.payment_received": {balanceInvoice},
+		"order.rescheduled":      {balanceInvoice},
 	}
 }
 

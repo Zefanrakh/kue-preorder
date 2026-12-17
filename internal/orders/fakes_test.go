@@ -35,16 +35,19 @@ type fakeRepo struct {
 	audits         []audit.Entry
 	events         []outbox.Event
 	lockErr        map[uuid.UUID]error // LockByID fails for these orders
+	without        []uuid.UUID         // the orders BatchCutoffs last left out
+	moves          []orders.RescheduleRecord
+	moved          map[uuid.UUID][]orders.RescheduledOrder // by idempotency key
 }
 
 func newFakeRepo() *fakeRepo {
 	return &fakeRepo{orders: map[uuid.UUID]orders.Order{}, keys: map[[2]uuid.UUID]uuid.UUID{}}
 }
 
-func (f *fakeRepo) BatchCutoffs(_ context.Context, _ uuid.UUID, _, _ clock.Date, statuses []orders.Status) (map[clock.Date]time.Time, error) {
+func (f *fakeRepo) BatchCutoffs(_ context.Context, _ uuid.UUID, _, _ clock.Date, statuses []orders.Status, except ...uuid.UUID) (map[clock.Date]time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.statuses = statuses
+	f.statuses, f.without = statuses, except
 	return f.cutoffs, nil
 }
 
@@ -170,6 +173,44 @@ func (f *fakeRepo) ListStaff(_ context.Context, _ uuid.UUID, filter orders.Staff
 		out = append(out, orders.StaffSummary{Summary: orders.Summary{ID: o.ID, Code: o.Code, Status: o.Status}, CustomerPhone: o.CustomerPhone})
 	}
 	return out, nil
+}
+
+func (f *fakeRepo) AddReschedule(_ context.Context, _ uuid.UUID, r orders.RescheduleRecord) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if slices.ContainsFunc(f.moves, func(m orders.RescheduleRecord) bool { return m.IdempotencyKey == r.IdempotencyKey }) {
+		return false, nil
+	}
+	f.moves = append(f.moves, r)
+	return true, nil
+}
+
+func (f *fakeRepo) FindReschedule(_ context.Context, _, key uuid.UUID) (string, []orders.RescheduledOrder, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.moves {
+		if m.IdempotencyKey == key {
+			moved := slices.Clone(f.moved[key])
+			slices.SortFunc(moved, func(a, b orders.RescheduledOrder) int { return a.OldPickupAt.Compare(b.OldPickupAt) })
+			return m.Request, moved, nil
+		}
+	}
+	return "", nil, apperr.ErrNotFound
+}
+
+func (f *fakeRepo) MoveOrder(_ context.Context, _ uuid.UUID, r orders.RescheduleRecord, m orders.RescheduledOrder, s orders.Schedule) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	o := f.orders[m.ID]
+	o.PickupAt, o.ProductionStart, o.ProductionDate = s.PickupAt, s.ProductionStart, s.ProductionDate
+	o.ShoppingCutoffAt, o.BalanceDueAt = s.ShoppingCutoffAt, s.BalanceDueAt
+	f.orders[m.ID] = o
+	if f.moved == nil {
+		f.moved = map[uuid.UUID][]orders.RescheduledOrder{}
+	}
+	m.PaidIDR = 0 // the repository does not know it
+	f.moved[r.IdempotencyKey] = append(f.moved[r.IdempotencyKey], m)
+	return nil
 }
 
 func (f *fakeRepo) Audit(_ context.Context, e audit.Entry) error {

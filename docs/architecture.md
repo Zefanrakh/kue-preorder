@@ -345,6 +345,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | Melihat semua order di CMS (`ListOrders`, `GetOrder`) | ✅ | ✅ | ❌ |
 | Status produksi: diproduksi, siap diambil, selesai (`AdvanceOrder`) | ✅ | ✅ | ❌ |
 | **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | ✅ | ❌ | ❌ |
+| Jadwal ulang massal: pratinjau dan pemindahan (`PreviewReschedule`, `RescheduleOrders`) | ✅ | ❌ | ❌ |
 
 Tanpa login hasilnya `Unauthenticated`; login tanpa peran yang cocok hasilnya `PermissionDenied`. Storefront publik tidak memeriksa peran dan hanya menampilkan yang dijual: produk aktif yang punya minimal satu varian aktif, beserta varian aktifnya saja (termurah dulu). Tenant diambil dari `TenantResolver`, bukan dari orangnya. Slug dicocokkan tanpa membedakan huruf besar-kecil. Token yang ada tapi rusak tetap `Unauthenticated`.
 - Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (`StaffService`, sejak M5.6).
@@ -546,17 +547,24 @@ order_items ( id, tenant_id, order_id, variant_id,
               production_minutes, min_notice_hours,  -- disalin saat checkout
               unique (order_id, variant_id) )
 
-reschedule_requests (                 -- satu aksi massal oleh admin
-  id, tenant_id, reason_code text, reason_text text,
-  shift_days int null, new_pickup_at timestamptz null,
+reschedule_requests (                 -- satu aksi massal oleh owner (M6.1, §16)
+  id, tenant_id,
+  idempotency_key uuid,               -- unique per tenant: klik ganda = satu pemindahan
+  request text,                       -- isi permintaan (JSON kanonik); kunci sama + isi lain = ditolak
+  shift_days int null,                -- 1..60; tepat satu dari shift_days dan new_date
+  new_date date null,                 -- jam ambil setiap order tetap
+  reason_code text,                   -- 'shop_closed' | 'ingredients' | 'equipment' | 'illness' | 'other'
+  reason_text text,                   -- kata-kata owner, maks 300; wajib untuk 'other'
   created_by uuid, created_at timestamptz
 )
 order_reschedules (
   id, tenant_id, request_id, order_id,
-  old_pickup_at timestamptz, new_pickup_at timestamptz,
-  customer_response text,             -- 'pending' | 'accepted' | 'declined' | 'auto_accepted'
+  old_pickup_at timestamptz, new_pickup_at timestamptz,             -- check: hanya lebih lambat
+  old_production_date date, new_production_date date,
+  customer_response text,             -- 'pending' | 'accepted' | 'declined' | 'auto_accepted' | 'superseded'
+  respond_by timestamptz,             -- lewat itu dianggap setuju
   responded_at timestamptz null,
-  unique (request_id, order_id)
+  unique (request_id, order_id)       -- dan paling banyak satu 'pending' per order
 )
 ```
 
@@ -848,6 +856,7 @@ RecomputeBatch(ctx, tenantID, date):
   - Job-nya dibatalkan (tidak diulang) dengan alert ERROR, karena tidak akan sembuh sampai resepnya diperbaiki. Perbaikan resep sendiri akan memicu hitungan ulang.
 - **Pemicu hitungan ulang**:
   - event `order.confirmed` dan `order.cancelled` → batch tanggal produksi order itu, lalu semua batch sesudahnya;
+  - event `order.rescheduled` (M6.1) → sama, untuk tanggal yang ditinggalkan dan tanggal tujuan. Order yang masih menunggu DP tidak ada di batch mana pun, jadi tidak memicu hitungan;
   - `catalog.recipe_changed` dan `inventory.stock_changed` → semua batch dari hari ini yang belum `done`;
   - tombol "Hitung ulang" di CMS, misalnya setelah harga kemasan diubah (perubahan kemasan belum memicu event).
 - **Job hitungan ulang sengaja tidak dibuat unik.** River akan menolak job baru selama job yang sama masih berjalan, dan job yang sedang berjalan itu bisa belum melihat order terbaru. Hitungan tambahan hanya makan waktu, tidak mengubah hasil.
@@ -981,7 +990,7 @@ Test mencoba setiap kombinasi status asal × status tujuan × status pembayaran 
   | `refund` | `confirmed`, sudah ada uang masuk | `cancelled`, pembayaran `refunded`. Satu baris refund negatif sebesar semua yang sudah dibayar, dengan nomor referensi transfer balik |
 
   Order yang sudah `in_production` atau lebih jauh tidak bisa dibatalkan dari sini, karena lifecycle hanya mengizinkan `cancelled` dari `confirmed`. Semua tagihan yang masih terbuka ikut ditutup (`expired`).
-- Penolakan memakai `FailedPrecondition` dengan detail `Precondition`, dan pesannya berbahasa Indonesia supaya CMS bisa menampilkannya apa adanya: `not_paid_in_full`, `illegal_transition`, `payments_closed`, `nothing_owed`, `order_not_open`, `balance_not_due`, `not_forfeitable`, `nothing_to_refund`, `already_paid`.
+- Penolakan memakai `FailedPrecondition` dengan detail `Precondition`, dan pesannya berbahasa Indonesia supaya CMS bisa menampilkannya apa adanya: `not_paid_in_full`, `illegal_transition`, `payments_closed`, `nothing_owed`, `order_not_open`, `balance_not_due`, `not_forfeitable`, `nothing_to_refund`, `already_paid`, dan untuk jadwal ulang (§16) `cannot_reschedule`, `order_changed`, `idempotency_key_reused`.
 - Property test menjalankan urutan acak aksi staf (pembayaran manual dengan nominal acak, langkah produksi, tiga cara pembatalan, dan waktu yang maju). Test itu memastikan:
   - order tidak pernah diproduksi atau diserahkan tanpa lunas;
   - uang yang tercatat tidak pernah melebihi total;
@@ -1136,13 +1145,39 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 
 **Alur di CMS / PWA:**
 1. Filter order (tanggal, produk, status) → centang beberapa order.
-2. Pilih **Mundurkan N hari** atau **Set tanggal baru**, lalu alasan (template + teks bebas).
+2. Pilih **Mundurkan N hari** atau **Set tanggal baru**, lalu alasan (pilihan + teks bebas; pelanggan membacanya).
 3. **Pratinjau dampak** sebelum konfirmasi:
    - batch lama dan batch baru (kebutuhan bahan berubah),
    - bahan mudah rusak yang sudah dibeli dan mungkin tidak tahan sampai tanggal baru,
    - order yang sudah punya draft kurir Biteship,
    - tanggal baru yang bentrok dengan `closed_dates` atau kapasitas.
 4. Konfirmasi → **satu transaksi**: buat `reschedule_requests`, satu `order_reschedules` per order, ubah `pickup_at` dan `production_date`, tulis outbox `order.rescheduled`.
+
+**Yang sudah ada** (sejak M6.1, `orders.Admin` lewat `OrderAdminService`, hanya owner):
+- **Pratinjau** (`PreviewReschedule`) tidak menyimpan apa pun. Isinya:
+  - per order: jam ambil dan tanggal produksi baru, uang yang sudah masuk, dan alasan kalau tidak bisa dipindah;
+  - jumlah order yang keluar dan masuk per batch, jumlah pelanggan, dan total uang masuk.
+
+  Bahan mudah rusak menyusul di M6.3, dan draft kurir bersama Biteship.
+- **Ke mana:** mundur 1–60 hari, atau satu tanggal baru. Jam ambil setiap order tetap.
+- **Hanya bisa lebih lambat.** Memajukan pesanan bisa membuat tenggat pelunasan langsung lewat, lalu DP hangus karena ulah toko.
+- **Yang tidak bisa dipindah**, dengan alasan stabil untuk CMS:
+  - `not_movable`: sudah diproduksi atau sudah berakhir;
+  - `not_later`: tanggalnya tidak lebih lambat;
+  - `closed`, `cutoff_passed`, `outside_window`, `too_far`, dan `too_soon`: aturan §15 lewat `Settings.Plan` yang sama dengan checkout. Minimal pemberitahuan item tidak berlaku, karena yang meminta adalah toko;
+  - order yang menunggu DP juga ditolak (`cutoff_passed`) kalau belanja tanggal baru ditutup sebelum tenggat DP-nya, supaya tenggat yang sudah dijanjikan tidak dipercepat.
+- **Cutoff batch tujuan tidak menghitung order yang ikut pindah dari tanggal itu.** Dengan begitu "mundurkan semuanya satu hari" bisa dilakukan sekali jalan, walaupun ibu sudah belanja untuk besok.
+- **Semua atau tidak sama sekali**, dalam satu transaksi dengan baris order dikunci menurut urutan kode:
+  1. jadwal order: jam ambil, mulai dan tanggal produksi, cutoff;
+  2. **tenggat pelunasan** ikut bergeser, dengan jarak ke produksi yang dikunci saat checkout (bukan setelan sekarang). **Tenggat DP tetap**;
+  3. tagihan pelunasan yang terbuka ditutup, lalu worker membuat tagihan baru sampai tenggat baru (event `order.rescheduled`). Tagihan DP tetap terbuka;
+  4. `reschedule_requests`, satu `order_reschedules` per order (`pending`, dijawab paling lambat 12 jam), audit per order, dan event.
+- **Aman dikirim ulang:**
+  - kunci idempotensi yang sama menjawab hasil yang sama tanpa memindahkan lagi;
+  - setiap order membawa jam ambil yang dilihat owner di pratinjau. Kalau sudah berubah, semuanya ditolak (`order_changed`), jadi dua orang tidak memundurkan order yang sama dua kali.
+- Order yang dipindah lagi sebelum pelanggan menjawab: jawaban yang lama menjadi `superseded`, dan hanya yang terakhir ditunggu.
+
+Menyusul di M6.2: jawaban pelanggan, setuju otomatis, dan pesan permintaan maaf (lewat tautan `wa.me` sampai template WA siap).
 
 **Setelah konfirmasi** (job, idempoten per `request_id` + `order_id`):
 - Hitung ulang batch lama **dan** batch baru.
@@ -1281,14 +1316,14 @@ type Adapter interface {
 
 | Job | Pemicu | Cara aman diulang |
 |---|---|---|
-| `recompute-batch` (M3.1) | outbox `order.confirmed`, `order.cancelled`; nanti jadwal ulang | Batch itu lalu semua batch sesudahnya, urut tanggal (alokasi stok); baris batch dikunci; resep rusak → dibatalkan + alert |
+| `recompute-batch` (M3.1) | outbox `order.confirmed`, `order.cancelled`, `order.rescheduled` (M6.1: batch lama dan batch baru) | Batch itu lalu semua batch sesudahnya, urut tanggal (alokasi stok); baris batch dikunci; resep rusak → dibatalkan + alert |
 | `recompute-upcoming-batches` (M3.1) | outbox `catalog.recipe_changed`, `inventory.stock_changed` (M3.2) | Semua batch dari hari ini yang belum `done`, urut tanggal |
 | `lock-batches` (M3.3) | tiap menit, juga saat start: batch `open` yang cutoff belanjanya lewat | Hanya dari `open`; no-op kalau sudah terkunci |
 | `mark-batch-in-production` (M3.3) | outbox `order.status_changed` ke `in_production` | Hanya dari `open`/`locked`; batch yang sudah maju tetap |
 | `stock-check-reminder` | beberapa jam sebelum cutoff | Satu pengingat per batch |
 | `expire-lots` (M3.2) | harian 00.05 WIB, juga saat start | Tandai lot kedaluwarsa, idempoten |
 | `expire-unpaid-dp` (M2.7a) | tiap menit: tenggat DP + 30 menit lewat | Baris order dikunci dan status dicek ulang |
-| `create-balance-invoice` (M2.7a) | outbox `order.confirmed`, `order.payment_received` | Tidak dibuat kalau sudah ada tagihan pelunasan terbuka; provider idempoten per pembayaran |
+| `create-balance-invoice` (M2.7a) | outbox `order.confirmed`, `order.payment_received`, `order.rescheduled` (M6.1) | Tidak dibuat kalau sudah ada tagihan pelunasan terbuka; provider idempoten per pembayaran |
 | `balance-reminder` | H-2, H-1, 3 jam sebelum tenggat | Tandai terkirim per (order, tahap) |
 | `forfeit-unpaid` (M2.7a) | tiap menit: tenggat pelunasan + 30 menit lewat | Baris order dikunci dan status dicek ulang |
 | `reschedule-notify` | outbox `order.rescheduled` | Dedupe per (request, order) |
@@ -1424,7 +1459,7 @@ Belum dibangun: resolusi tenant dari login atau domain, onboarding mandiri, bill
 | **M3 Agregasi + stok** | Batch 2 tingkat, `inventory` + cek stok + bahan dibuang. Potongan: M3.1 agregasi dan daftar belanja, M3.2 stok (lot, ledger, cek stok, belanja masuk manual), M3.3 produksi (kunci batch di cutoff, "produksi selesai" → pemakaian stok FIFO) | Golden test dan test stok lulus |
 | **M4 Procurement** | Adapter manual + WhatsApp, penerimaan → lot stok. Potongan: M4.1 adapter manual (pesan, terima, batal); M4.2 adapter WhatsApp (setelah template Meta siap) | State machine lengkap |
 | **M5 Frontend** | **Prasyarat: lihat §26.1.** Storefront, CMS (editor resep + grafik fit), PWA ibu (cek stok, belanja, siap kirim). Celah API yang ditemukan saat merencanakan layar (`docs/screens.md`, bagian "Celah API") dikerjakan sebagai potongan backend sebelum layar yang membutuhkannya | Ibu memakai dari HP untuk order sungguhan |
-| **M6 Jadwal ulang + Biteship** | Aksi massal, permintaan maaf, pilihan pelanggan, refund, pengiriman | Uji ujung ke ujung dengan kurir sungguhan |
+| **M6 Jadwal ulang + Biteship** | Aksi massal, permintaan maaf, pilihan pelanggan, refund, pengiriman. Potongan: M6.1 pratinjau dan pemindahan (tanpa akun baru); M6.2 jawaban pelanggan, setuju otomatis, refund, dan pesan lewat `wa.me`; M6.3 bahan mudah rusak di pratinjau; Biteship setelah akunnya siap | Uji ujung ke ujung dengan kurir sungguhan |
 | **M7 Channels** | Integrasi Tokopedia | Order Tokopedia ikut batch yang sama |
 | **Nanti** | Resolusi tenant + billing → SaaS | Setelah divalidasi 2–3 design partner yang bayar |
 

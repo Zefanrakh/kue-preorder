@@ -15,7 +15,8 @@ import "kuepreorder/orders/v1/orders.proto";
 // the CMS to show as it is. Reasons: "not_paid_in_full",
 // "illegal_transition", "payments_closed", "nothing_owed",
 // "order_not_open", "balance_not_due", "not_forfeitable",
-// "nothing_to_refund", "already_paid". Money is int64 rupiah.
+// "nothing_to_refund", "already_paid", "cannot_reschedule",
+// "order_changed", "idempotency_key_reused". Money is int64 rupiah.
 service OrderAdminService {
   // ListOrders lists the orders produced in a range of dates, by pickup
   // time, at most 200.
@@ -51,6 +52,19 @@ service OrderAdminService {
   // link itself in an <img> or a tab.
   rpc GetPaymentProofUrl(GetPaymentProofUrlRequest) returns (GetPaymentProofUrlResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PreviewReschedule says what moving orders to a later day would do
+  // (§16), and which of them cannot move. It stores nothing. Owner only.
+  rpc PreviewReschedule(PreviewRescheduleRequest) returns (PreviewRescheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RescheduleOrders moves orders to a later day: all of them, or none when
+  // any cannot move ("cannot_reschedule") or has moved since the preview
+  // ("order_changed"). The balance deadline moves with production. Sent
+  // again with the same key, it moves nothing twice and answers the same.
+  // Audited. Owner only.
+  rpc RescheduleOrders(RescheduleOrdersRequest) returns (RescheduleOrdersResponse) {
+    option idempotency_level = IDEMPOTENT;
   }
 }
 
@@ -154,4 +168,100 @@ message GetPaymentProofUrlRequest {
 message GetPaymentProofUrlResponse {
   string url = 1;
   google.protobuf.Timestamp expires_at = 2;
+}
+
+// RescheduleMove is where orders go. Each keeps its time of day.
+message RescheduleMove {
+  oneof to {
+    // Every order moves by this many days: 1 to 60.
+    int32 shift_days = 1;
+    // Every order moves to this date, such as "2026-10-07".
+    string new_date = 2;
+  }
+}
+
+// RescheduleReason is why the shop moves orders. The customer reads it.
+enum RescheduleReason {
+  RESCHEDULE_REASON_UNSPECIFIED = 0;
+  RESCHEDULE_REASON_SHOP_CLOSED = 1;
+  RESCHEDULE_REASON_INGREDIENTS = 2;
+  RESCHEDULE_REASON_EQUIPMENT = 3;
+  RESCHEDULE_REASON_ILLNESS = 4;
+  // Needs reason_text.
+  RESCHEDULE_REASON_OTHER = 5;
+}
+
+// RescheduleProblem is why an order cannot move there.
+message RescheduleProblem {
+  // Stable, for the CMS: "not_movable" (in production or ended),
+  // "not_later", "closed", "cutoff_passed", "outside_window", "too_far",
+  // "too_soon", or "full".
+  string reason = 1;
+  // In Indonesian, to show as it is.
+  string message = 2;
+}
+
+// RescheduledOrder is an order and where a move takes it.
+message RescheduledOrder {
+  string code = 1;
+  string customer_name = 2;
+  // E.164, such as "+6281234567890".
+  string customer_phone = 3;
+  OrderStatus status = 4;
+  google.protobuf.Timestamp old_pickup_at = 5;
+  google.protobuf.Timestamp new_pickup_at = 6;
+  // Asia/Jakarta dates, such as "2026-10-07".
+  string old_production_date = 7;
+  string new_production_date = 8;
+  // What the customer has paid so far.
+  int64 paid_idr = 9;
+  // Set when the order cannot move there.
+  RescheduleProblem problem = 10;
+}
+
+// BatchChange counts the orders that leave and join a production date. An
+// order still waiting for its DP is in no batch yet.
+message BatchChange {
+  string date = 1;
+  int32 leaving = 2;
+  int32 joining = 3;
+}
+
+message PreviewRescheduleRequest {
+  // 1 to 100 order codes.
+  repeated string codes = 1;
+  RescheduleMove move = 2;
+}
+
+message PreviewRescheduleResponse {
+  // By present pickup time, those with a problem included.
+  repeated RescheduledOrder orders = 1;
+  // The rest counts only the orders without a problem. By date.
+  repeated BatchChange batches = 2;
+  int32 customers = 3;
+  int64 paid_idr = 4;
+}
+
+// RescheduleItem is an order to move.
+message RescheduleItem {
+  string code = 1;
+  // Its pickup time as the preview showed it (old_pickup_at).
+  google.protobuf.Timestamp pickup_at = 2;
+}
+
+message RescheduleOrdersRequest {
+  // A UUID the client draws once per confirmation and sends again on retry.
+  string idempotency_key = 1;
+  // 1 to 100 orders.
+  repeated RescheduleItem orders = 2;
+  RescheduleMove move = 3;
+  RescheduleReason reason = 4;
+  // Up to 300 characters, in the owner's words; the customer reads it in
+  // place of the reason. Required for RESCHEDULE_REASON_OTHER.
+  string reason_text = 5;
+}
+
+message RescheduleOrdersResponse {
+  // By old pickup time.
+  repeated RescheduledOrder orders = 1;
 }

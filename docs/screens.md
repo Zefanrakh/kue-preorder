@@ -395,7 +395,14 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - tanggal pengganti yang ditawarkan
     - pratinjau pesan permintaan maaf WhatsApp
 - **Aksi**: kirim tawaran ke semua pelanggan terdampak.
-- **RPC**: belum ada; dibangun di M6 (§16). Layar ini didesain sekarang supaya alurnya sudah teruji di mockup.
+- **RPC**: `OrderAdminService` (owner):
+  - `ListOrders` untuk memilih order dari tanggal yang terdampak;
+  - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah;
+  - `RescheduleOrders` (M6.1) untuk memindahkan, dengan `idempotency_key` baru per konfirmasi dan jam ambil dari pratinjau;
+  - pesan permintaan maaf dan jawaban pelanggan menyusul di M6.2 (§16).
+- **Keadaan**:
+  - order bermasalah tetap ditampilkan dengan pesannya dan harus dikeluarkan dari pilihan, karena pemindahan berlaku semua atau tidak sama sekali;
+  - `order_changed` → muat ulang pratinjau.
 
 ---
 

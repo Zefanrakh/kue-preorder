@@ -51,6 +51,12 @@ const (
 	// OrderAdminServiceGetPaymentProofUrlProcedure is the fully-qualified name of the
 	// OrderAdminService's GetPaymentProofUrl RPC.
 	OrderAdminServiceGetPaymentProofUrlProcedure = "/kuepreorder.orders.v1.OrderAdminService/GetPaymentProofUrl"
+	// OrderAdminServicePreviewRescheduleProcedure is the fully-qualified name of the
+	// OrderAdminService's PreviewReschedule RPC.
+	OrderAdminServicePreviewRescheduleProcedure = "/kuepreorder.orders.v1.OrderAdminService/PreviewReschedule"
+	// OrderAdminServiceRescheduleOrdersProcedure is the fully-qualified name of the OrderAdminService's
+	// RescheduleOrders RPC.
+	OrderAdminServiceRescheduleOrdersProcedure = "/kuepreorder.orders.v1.OrderAdminService/RescheduleOrders"
 )
 
 // OrderAdminServiceClient is a client for the kuepreorder.orders.v1.OrderAdminService service.
@@ -82,6 +88,15 @@ type OrderAdminServiceClient interface {
 	// the link: fetch it with `cache: "no-store"` and show the blob, never the
 	// link itself in an <img> or a tab.
 	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
+	// PreviewReschedule says what moving orders to a later day would do
+	// (§16), and which of them cannot move. It stores nothing. Owner only.
+	PreviewReschedule(context.Context, *connect.Request[v1.PreviewRescheduleRequest]) (*connect.Response[v1.PreviewRescheduleResponse], error)
+	// RescheduleOrders moves orders to a later day: all of them, or none when
+	// any cannot move ("cannot_reschedule") or has moved since the preview
+	// ("order_changed"). The balance deadline moves with production. Sent
+	// again with the same key, it moves nothing twice and answers the same.
+	// Audited. Owner only.
+	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
 }
 
 // NewOrderAdminServiceClient constructs a client for the kuepreorder.orders.v1.OrderAdminService
@@ -135,6 +150,20 @@ func NewOrderAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		previewReschedule: connect.NewClient[v1.PreviewRescheduleRequest, v1.PreviewRescheduleResponse](
+			httpClient,
+			baseURL+OrderAdminServicePreviewRescheduleProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("PreviewReschedule")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		rescheduleOrders: connect.NewClient[v1.RescheduleOrdersRequest, v1.RescheduleOrdersResponse](
+			httpClient,
+			baseURL+OrderAdminServiceRescheduleOrdersProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("RescheduleOrders")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -146,6 +175,8 @@ type orderAdminServiceClient struct {
 	recordManualPayment *connect.Client[v1.RecordManualPaymentRequest, v1.RecordManualPaymentResponse]
 	cancelOrder         *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
 	getPaymentProofUrl  *connect.Client[v1.GetPaymentProofUrlRequest, v1.GetPaymentProofUrlResponse]
+	previewReschedule   *connect.Client[v1.PreviewRescheduleRequest, v1.PreviewRescheduleResponse]
+	rescheduleOrders    *connect.Client[v1.RescheduleOrdersRequest, v1.RescheduleOrdersResponse]
 }
 
 // ListOrders calls kuepreorder.orders.v1.OrderAdminService.ListOrders.
@@ -178,6 +209,16 @@ func (c *orderAdminServiceClient) GetPaymentProofUrl(ctx context.Context, req *c
 	return c.getPaymentProofUrl.CallUnary(ctx, req)
 }
 
+// PreviewReschedule calls kuepreorder.orders.v1.OrderAdminService.PreviewReschedule.
+func (c *orderAdminServiceClient) PreviewReschedule(ctx context.Context, req *connect.Request[v1.PreviewRescheduleRequest]) (*connect.Response[v1.PreviewRescheduleResponse], error) {
+	return c.previewReschedule.CallUnary(ctx, req)
+}
+
+// RescheduleOrders calls kuepreorder.orders.v1.OrderAdminService.RescheduleOrders.
+func (c *orderAdminServiceClient) RescheduleOrders(ctx context.Context, req *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error) {
+	return c.rescheduleOrders.CallUnary(ctx, req)
+}
+
 // OrderAdminServiceHandler is an implementation of the kuepreorder.orders.v1.OrderAdminService
 // service.
 type OrderAdminServiceHandler interface {
@@ -208,6 +249,15 @@ type OrderAdminServiceHandler interface {
 	// the link: fetch it with `cache: "no-store"` and show the blob, never the
 	// link itself in an <img> or a tab.
 	GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error)
+	// PreviewReschedule says what moving orders to a later day would do
+	// (§16), and which of them cannot move. It stores nothing. Owner only.
+	PreviewReschedule(context.Context, *connect.Request[v1.PreviewRescheduleRequest]) (*connect.Response[v1.PreviewRescheduleResponse], error)
+	// RescheduleOrders moves orders to a later day: all of them, or none when
+	// any cannot move ("cannot_reschedule") or has moved since the preview
+	// ("order_changed"). The balance deadline moves with production. Sent
+	// again with the same key, it moves nothing twice and answers the same.
+	// Audited. Owner only.
+	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
 }
 
 // NewOrderAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -257,6 +307,20 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderAdminServicePreviewRescheduleHandler := connect.NewUnaryHandler(
+		OrderAdminServicePreviewRescheduleProcedure,
+		svc.PreviewReschedule,
+		connect.WithSchema(orderAdminServiceMethods.ByName("PreviewReschedule")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderAdminServiceRescheduleOrdersHandler := connect.NewUnaryHandler(
+		OrderAdminServiceRescheduleOrdersProcedure,
+		svc.RescheduleOrders,
+		connect.WithSchema(orderAdminServiceMethods.ByName("RescheduleOrders")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.orders.v1.OrderAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderAdminServiceListOrdersProcedure:
@@ -271,6 +335,10 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 			orderAdminServiceCancelOrderHandler.ServeHTTP(w, r)
 		case OrderAdminServiceGetPaymentProofUrlProcedure:
 			orderAdminServiceGetPaymentProofUrlHandler.ServeHTTP(w, r)
+		case OrderAdminServicePreviewRescheduleProcedure:
+			orderAdminServicePreviewRescheduleHandler.ServeHTTP(w, r)
+		case OrderAdminServiceRescheduleOrdersProcedure:
+			orderAdminServiceRescheduleOrdersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -302,4 +370,12 @@ func (UnimplementedOrderAdminServiceHandler) CancelOrder(context.Context, *conne
 
 func (UnimplementedOrderAdminServiceHandler) GetPaymentProofUrl(context.Context, *connect.Request[v1.GetPaymentProofUrlRequest]) (*connect.Response[v1.GetPaymentProofUrlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) PreviewReschedule(context.Context, *connect.Request[v1.PreviewRescheduleRequest]) (*connect.Response[v1.PreviewRescheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.PreviewReschedule is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.RescheduleOrders is not implemented"))
 }

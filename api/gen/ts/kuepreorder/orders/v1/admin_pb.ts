@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kuepreorder/orders/v1/admin.proto.
  */
 export const file_kuepreorder_orders_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIicwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJEhIKCnByb29mX3BhdGgYBSABKAkiSgobUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIn0KEkNhbmNlbE9yZGVyUmVxdWVzdBIMCgRjb2RlGAEgASgJEi8KBG1vZGUYAiABKA4yIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsTW9kZRIOCgZyZWFzb24YAyABKAkSGAoQcmVmdW5kX3JlZmVyZW5jZRgEIAEoCSJCChNDYW5jZWxPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIj0KGUdldFBheW1lbnRQcm9vZlVybFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJIlkKGkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCpyCgpDYW5jZWxNb2RlEhsKF0NBTkNFTF9NT0RFX1VOU1BFQ0lGSUVEEAASFgoSQ0FOQ0VMX01PREVfVU5QQUlEEAESFwoTQ0FOQ0VMX01PREVfRk9SRkVJVBACEhYKEkNBTkNFTF9NT0RFX1JFRlVORBADMq8FChFPcmRlckFkbWluU2VydmljZRJmCgpMaXN0T3JkZXJzEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXNwb25zZSIDkAIBEmAKCEdldE9yZGVyEiYua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVxdWVzdBonLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRPcmRlclJlc3BvbnNlIgOQAgESbAoMQWR2YW5jZU9yZGVyEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkFkdmFuY2VPcmRlclJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVzcG9uc2UiA5ACAhJ8ChNSZWNvcmRNYW51YWxQYXltZW50EjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXF1ZXN0GjIua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRJkCgtDYW5jZWxPcmRlchIpLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlcXVlc3QaKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsT3JkZXJSZXNwb25zZRJ+ChJHZXRQYXltZW50UHJvb2ZVcmwSMC5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0UGF5bWVudFByb29mVXJsUmVxdWVzdBoxLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRQYXltZW50UHJvb2ZVcmxSZXNwb25zZSIDkAIBQuoBChljb20ua3VlcHJlb3JkZXIub3JkZXJzLnYxQgpBZG1pblByb3RvUAFaS2dpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL29yZGVycy92MTtvcmRlcnN2MaICA0tPWKoCFUt1ZXByZW9yZGVyLk9yZGVycy5WMcoCFUt1ZXByZW9yZGVyXE9yZGVyc1xWMeICIUt1ZXByZW9yZGVyXE9yZGVyc1xWMVxHUEJNZXRhZGF0YeoCF0t1ZXByZW9yZGVyOjpPcmRlcnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_orders]);
+  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIicwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJEhIKCnByb29mX3BhdGgYBSABKAkiSgobUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIn0KEkNhbmNlbE9yZGVyUmVxdWVzdBIMCgRjb2RlGAEgASgJEi8KBG1vZGUYAiABKA4yIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsTW9kZRIOCgZyZWFzb24YAyABKAkSGAoQcmVmdW5kX3JlZmVyZW5jZRgEIAEoCSJCChNDYW5jZWxPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIj0KGUdldFBheW1lbnRQcm9vZlVybFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJIlkKGkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJACg5SZXNjaGVkdWxlTW92ZRIUCgpzaGlmdF9kYXlzGAEgASgFSAASEgoIbmV3X2RhdGUYAiABKAlIAEIECgJ0byI0ChFSZXNjaGVkdWxlUHJvYmxlbRIOCgZyZWFzb24YASABKAkSDwoHbWVzc2FnZRgCIAEoCSLwAgoQUmVzY2hlZHVsZWRPcmRlchIMCgRjb2RlGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSFgoOY3VzdG9tZXJfcGhvbmUYAyABKAkSMgoGc3RhdHVzGAQgASgOMiIua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyU3RhdHVzEjEKDW9sZF9waWNrdXBfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDW5ld19waWNrdXBfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE29sZF9wcm9kdWN0aW9uX2RhdGUYByABKAkSGwoTbmV3X3Byb2R1Y3Rpb25fZGF0ZRgIIAEoCRIQCghwYWlkX2lkchgJIAEoAxI5Cgdwcm9ibGVtGAogASgLMigua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVQcm9ibGVtIj0KC0JhdGNoQ2hhbmdlEgwKBGRhdGUYASABKAkSDwoHbGVhdmluZxgCIAEoBRIPCgdqb2luaW5nGAMgASgFIl4KGFByZXZpZXdSZXNjaGVkdWxlUmVxdWVzdBINCgVjb2RlcxgBIAMoCRIzCgRtb3ZlGAIgASgLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNb3ZlIq4BChlQcmV2aWV3UmVzY2hlZHVsZVJlc3BvbnNlEjcKBm9yZGVycxgBIAMoCzInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlZE9yZGVyEjMKB2JhdGNoZXMYAiADKAsyIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQmF0Y2hDaGFuZ2USEQoJY3VzdG9tZXJzGAMgASgFEhAKCHBhaWRfaWRyGAQgASgDIk0KDlJlc2NoZWR1bGVJdGVtEgwKBGNvZGUYASABKAkSLQoJcGlja3VwX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLsAQoXUmVzY2hlZHVsZU9yZGVyc1JlcXVlc3QSFwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJEjUKBm9yZGVycxgCIAMoCzIlLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlSXRlbRIzCgRtb3ZlGAMgASgLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNb3ZlEjcKBnJlYXNvbhgEIAEoDjInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlUmVhc29uEhMKC3JlYXNvbl90ZXh0GAUgASgJIlMKGFJlc2NoZWR1bGVPcmRlcnNSZXNwb25zZRI3CgZvcmRlcnMYASADKAsyJy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZWRPcmRlcipyCgpDYW5jZWxNb2RlEhsKF0NBTkNFTF9NT0RFX1VOU1BFQ0lGSUVEEAASFgoSQ0FOQ0VMX01PREVfVU5QQUlEEAESFwoTQ0FOQ0VMX01PREVfRk9SRkVJVBACEhYKEkNBTkNFTF9NT0RFX1JFRlVORBADKtgBChBSZXNjaGVkdWxlUmVhc29uEiEKHVJFU0NIRURVTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASIQodUkVTQ0hFRFVMRV9SRUFTT05fU0hPUF9DTE9TRUQQARIhCh1SRVNDSEVEVUxFX1JFQVNPTl9JTkdSRURJRU5UUxACEh8KG1JFU0NIRURVTEVfUkVBU09OX0VRVUlQTUVOVBADEh0KGVJFU0NIRURVTEVfUkVBU09OX0lMTE5FU1MQBBIbChdSRVNDSEVEVUxFX1JFQVNPTl9PVEhFUhAFMqYHChFPcmRlckFkbWluU2VydmljZRJmCgpMaXN0T3JkZXJzEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXNwb25zZSIDkAIBEmAKCEdldE9yZGVyEiYua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVxdWVzdBonLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRPcmRlclJlc3BvbnNlIgOQAgESbAoMQWR2YW5jZU9yZGVyEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkFkdmFuY2VPcmRlclJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVzcG9uc2UiA5ACAhJ8ChNSZWNvcmRNYW51YWxQYXltZW50EjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXF1ZXN0GjIua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRJkCgtDYW5jZWxPcmRlchIpLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlcXVlc3QaKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsT3JkZXJSZXNwb25zZRJ+ChJHZXRQYXltZW50UHJvb2ZVcmwSMC5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0UGF5bWVudFByb29mVXJsUmVxdWVzdBoxLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRQYXltZW50UHJvb2ZVcmxSZXNwb25zZSIDkAIBEnsKEVByZXZpZXdSZXNjaGVkdWxlEi8ua3VlcHJlb3JkZXIub3JkZXJzLnYxLlByZXZpZXdSZXNjaGVkdWxlUmVxdWVzdBowLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QcmV2aWV3UmVzY2hlZHVsZVJlc3BvbnNlIgOQAgESeAoQUmVzY2hlZHVsZU9yZGVycxIuLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlT3JkZXJzUmVxdWVzdBovLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlT3JkZXJzUmVzcG9uc2UiA5ACAkLqAQoZY29tLmt1ZXByZW9yZGVyLm9yZGVycy52MUIKQWRtaW5Qcm90b1ABWktnaXRodWIuY29tL1plZmFucmFraC9rdWUtcHJlb3JkZXIvYXBpL2dlbi9nby9rdWVwcmVvcmRlci9vcmRlcnMvdjE7b3JkZXJzdjGiAgNLT1iqAhVLdWVwcmVvcmRlci5PcmRlcnMuVjHKAhVLdWVwcmVvcmRlclxPcmRlcnNcVjHiAiFLdWVwcmVvcmRlclxPcmRlcnNcVjFcR1BCTWV0YWRhdGHqAhdLdWVwcmVvcmRlcjo6T3JkZXJzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_orders]);
 
 /**
  * StaffOrderSummary is an order as the staff's list shows it.
@@ -353,6 +353,322 @@ export const GetPaymentProofUrlResponseSchema: GenMessage<GetPaymentProofUrlResp
   messageDesc(file_kuepreorder_orders_v1_admin, 12);
 
 /**
+ * RescheduleMove is where orders go. Each keeps its time of day.
+ *
+ * @generated from message kuepreorder.orders.v1.RescheduleMove
+ */
+export type RescheduleMove = Message<"kuepreorder.orders.v1.RescheduleMove"> & {
+  /**
+   * @generated from oneof kuepreorder.orders.v1.RescheduleMove.to
+   */
+  to: {
+    /**
+     * Every order moves by this many days: 1 to 60.
+     *
+     * @generated from field: int32 shift_days = 1;
+     */
+    value: number;
+    case: "shiftDays";
+  } | {
+    /**
+     * Every order moves to this date, such as "2026-10-07".
+     *
+     * @generated from field: string new_date = 2;
+     */
+    value: string;
+    case: "newDate";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduleMove.
+ * Use `create(RescheduleMoveSchema)` to create a new message.
+ */
+export const RescheduleMoveSchema: GenMessage<RescheduleMove> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 13);
+
+/**
+ * RescheduleProblem is why an order cannot move there.
+ *
+ * @generated from message kuepreorder.orders.v1.RescheduleProblem
+ */
+export type RescheduleProblem = Message<"kuepreorder.orders.v1.RescheduleProblem"> & {
+  /**
+   * Stable, for the CMS: "not_movable" (in production or ended),
+   * "not_later", "closed", "cutoff_passed", "outside_window", "too_far",
+   * "too_soon", or "full".
+   *
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+
+  /**
+   * In Indonesian, to show as it is.
+   *
+   * @generated from field: string message = 2;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduleProblem.
+ * Use `create(RescheduleProblemSchema)` to create a new message.
+ */
+export const RescheduleProblemSchema: GenMessage<RescheduleProblem> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 14);
+
+/**
+ * RescheduledOrder is an order and where a move takes it.
+ *
+ * @generated from message kuepreorder.orders.v1.RescheduledOrder
+ */
+export type RescheduledOrder = Message<"kuepreorder.orders.v1.RescheduledOrder"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: string customer_name = 2;
+   */
+  customerName: string;
+
+  /**
+   * E.164, such as "+6281234567890".
+   *
+   * @generated from field: string customer_phone = 3;
+   */
+  customerPhone: string;
+
+  /**
+   * @generated from field: kuepreorder.orders.v1.OrderStatus status = 4;
+   */
+  status: OrderStatus;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp old_pickup_at = 5;
+   */
+  oldPickupAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp new_pickup_at = 6;
+   */
+  newPickupAt?: Timestamp | undefined;
+
+  /**
+   * Asia/Jakarta dates, such as "2026-10-07".
+   *
+   * @generated from field: string old_production_date = 7;
+   */
+  oldProductionDate: string;
+
+  /**
+   * @generated from field: string new_production_date = 8;
+   */
+  newProductionDate: string;
+
+  /**
+   * What the customer has paid so far.
+   *
+   * @generated from field: int64 paid_idr = 9;
+   */
+  paidIdr: bigint;
+
+  /**
+   * Set when the order cannot move there.
+   *
+   * @generated from field: kuepreorder.orders.v1.RescheduleProblem problem = 10;
+   */
+  problem?: RescheduleProblem | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduledOrder.
+ * Use `create(RescheduledOrderSchema)` to create a new message.
+ */
+export const RescheduledOrderSchema: GenMessage<RescheduledOrder> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 15);
+
+/**
+ * BatchChange counts the orders that leave and join a production date. An
+ * order still waiting for its DP is in no batch yet.
+ *
+ * @generated from message kuepreorder.orders.v1.BatchChange
+ */
+export type BatchChange = Message<"kuepreorder.orders.v1.BatchChange"> & {
+  /**
+   * @generated from field: string date = 1;
+   */
+  date: string;
+
+  /**
+   * @generated from field: int32 leaving = 2;
+   */
+  leaving: number;
+
+  /**
+   * @generated from field: int32 joining = 3;
+   */
+  joining: number;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.BatchChange.
+ * Use `create(BatchChangeSchema)` to create a new message.
+ */
+export const BatchChangeSchema: GenMessage<BatchChange> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 16);
+
+/**
+ * @generated from message kuepreorder.orders.v1.PreviewRescheduleRequest
+ */
+export type PreviewRescheduleRequest = Message<"kuepreorder.orders.v1.PreviewRescheduleRequest"> & {
+  /**
+   * 1 to 100 order codes.
+   *
+   * @generated from field: repeated string codes = 1;
+   */
+  codes: string[];
+
+  /**
+   * @generated from field: kuepreorder.orders.v1.RescheduleMove move = 2;
+   */
+  move?: RescheduleMove | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.PreviewRescheduleRequest.
+ * Use `create(PreviewRescheduleRequestSchema)` to create a new message.
+ */
+export const PreviewRescheduleRequestSchema: GenMessage<PreviewRescheduleRequest> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 17);
+
+/**
+ * @generated from message kuepreorder.orders.v1.PreviewRescheduleResponse
+ */
+export type PreviewRescheduleResponse = Message<"kuepreorder.orders.v1.PreviewRescheduleResponse"> & {
+  /**
+   * By present pickup time, those with a problem included.
+   *
+   * @generated from field: repeated kuepreorder.orders.v1.RescheduledOrder orders = 1;
+   */
+  orders: RescheduledOrder[];
+
+  /**
+   * The rest counts only the orders without a problem. By date.
+   *
+   * @generated from field: repeated kuepreorder.orders.v1.BatchChange batches = 2;
+   */
+  batches: BatchChange[];
+
+  /**
+   * @generated from field: int32 customers = 3;
+   */
+  customers: number;
+
+  /**
+   * @generated from field: int64 paid_idr = 4;
+   */
+  paidIdr: bigint;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.PreviewRescheduleResponse.
+ * Use `create(PreviewRescheduleResponseSchema)` to create a new message.
+ */
+export const PreviewRescheduleResponseSchema: GenMessage<PreviewRescheduleResponse> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 18);
+
+/**
+ * RescheduleItem is an order to move.
+ *
+ * @generated from message kuepreorder.orders.v1.RescheduleItem
+ */
+export type RescheduleItem = Message<"kuepreorder.orders.v1.RescheduleItem"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * Its pickup time as the preview showed it (old_pickup_at).
+   *
+   * @generated from field: google.protobuf.Timestamp pickup_at = 2;
+   */
+  pickupAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduleItem.
+ * Use `create(RescheduleItemSchema)` to create a new message.
+ */
+export const RescheduleItemSchema: GenMessage<RescheduleItem> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 19);
+
+/**
+ * @generated from message kuepreorder.orders.v1.RescheduleOrdersRequest
+ */
+export type RescheduleOrdersRequest = Message<"kuepreorder.orders.v1.RescheduleOrdersRequest"> & {
+  /**
+   * A UUID the client draws once per confirmation and sends again on retry.
+   *
+   * @generated from field: string idempotency_key = 1;
+   */
+  idempotencyKey: string;
+
+  /**
+   * 1 to 100 orders.
+   *
+   * @generated from field: repeated kuepreorder.orders.v1.RescheduleItem orders = 2;
+   */
+  orders: RescheduleItem[];
+
+  /**
+   * @generated from field: kuepreorder.orders.v1.RescheduleMove move = 3;
+   */
+  move?: RescheduleMove | undefined;
+
+  /**
+   * @generated from field: kuepreorder.orders.v1.RescheduleReason reason = 4;
+   */
+  reason: RescheduleReason;
+
+  /**
+   * Up to 300 characters, in the owner's words; the customer reads it in
+   * place of the reason. Required for RESCHEDULE_REASON_OTHER.
+   *
+   * @generated from field: string reason_text = 5;
+   */
+  reasonText: string;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduleOrdersRequest.
+ * Use `create(RescheduleOrdersRequestSchema)` to create a new message.
+ */
+export const RescheduleOrdersRequestSchema: GenMessage<RescheduleOrdersRequest> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 20);
+
+/**
+ * @generated from message kuepreorder.orders.v1.RescheduleOrdersResponse
+ */
+export type RescheduleOrdersResponse = Message<"kuepreorder.orders.v1.RescheduleOrdersResponse"> & {
+  /**
+   * By old pickup time.
+   *
+   * @generated from field: repeated kuepreorder.orders.v1.RescheduledOrder orders = 1;
+   */
+  orders: RescheduledOrder[];
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.RescheduleOrdersResponse.
+ * Use `create(RescheduleOrdersResponseSchema)` to create a new message.
+ */
+export const RescheduleOrdersResponseSchema: GenMessage<RescheduleOrdersResponse> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 21);
+
+/**
  * CancelMode is how an order ends early.
  *
  * @generated from enum kuepreorder.orders.v1.CancelMode
@@ -394,6 +710,51 @@ export const CancelModeSchema: GenEnum<CancelMode> = /*@__PURE__*/
   enumDesc(file_kuepreorder_orders_v1_admin, 0);
 
 /**
+ * RescheduleReason is why the shop moves orders. The customer reads it.
+ *
+ * @generated from enum kuepreorder.orders.v1.RescheduleReason
+ */
+export enum RescheduleReason {
+  /**
+   * @generated from enum value: RESCHEDULE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RESCHEDULE_REASON_SHOP_CLOSED = 1;
+   */
+  SHOP_CLOSED = 1,
+
+  /**
+   * @generated from enum value: RESCHEDULE_REASON_INGREDIENTS = 2;
+   */
+  INGREDIENTS = 2,
+
+  /**
+   * @generated from enum value: RESCHEDULE_REASON_EQUIPMENT = 3;
+   */
+  EQUIPMENT = 3,
+
+  /**
+   * @generated from enum value: RESCHEDULE_REASON_ILLNESS = 4;
+   */
+  ILLNESS = 4,
+
+  /**
+   * Needs reason_text.
+   *
+   * @generated from enum value: RESCHEDULE_REASON_OTHER = 5;
+   */
+  OTHER = 5,
+}
+
+/**
+ * Describes the enum kuepreorder.orders.v1.RescheduleReason.
+ */
+export const RescheduleReasonSchema: GenEnum<RescheduleReason> = /*@__PURE__*/
+  enumDesc(file_kuepreorder_orders_v1_admin, 1);
+
+/**
  * OrderAdminService is the CMS's side of orders (docs/architecture.md §13,
  * §14), for staff. The kitchen lists orders and moves them through
  * production; the owner also records money that moves outside the payment
@@ -404,7 +765,8 @@ export const CancelModeSchema: GenEnum<CancelMode> = /*@__PURE__*/
  * the CMS to show as it is. Reasons: "not_paid_in_full",
  * "illegal_transition", "payments_closed", "nothing_owed",
  * "order_not_open", "balance_not_due", "not_forfeitable",
- * "nothing_to_refund", "already_paid". Money is int64 rupiah.
+ * "nothing_to_refund", "already_paid", "cannot_reschedule",
+ * "order_changed", "idempotency_key_reused". Money is int64 rupiah.
  *
  * @generated from service kuepreorder.orders.v1.OrderAdminService
  */
@@ -483,6 +845,31 @@ export const OrderAdminService: GenService<{
     methodKind: "unary";
     input: typeof GetPaymentProofUrlRequestSchema;
     output: typeof GetPaymentProofUrlResponseSchema;
+  },
+  /**
+   * PreviewReschedule says what moving orders to a later day would do
+   * (§16), and which of them cannot move. It stores nothing. Owner only.
+   *
+   * @generated from rpc kuepreorder.orders.v1.OrderAdminService.PreviewReschedule
+   */
+  previewReschedule: {
+    methodKind: "unary";
+    input: typeof PreviewRescheduleRequestSchema;
+    output: typeof PreviewRescheduleResponseSchema;
+  },
+  /**
+   * RescheduleOrders moves orders to a later day: all of them, or none when
+   * any cannot move ("cannot_reschedule") or has moved since the preview
+   * ("order_changed"). The balance deadline moves with production. Sent
+   * again with the same key, it moves nothing twice and answers the same.
+   * Audited. Owner only.
+   *
+   * @generated from rpc kuepreorder.orders.v1.OrderAdminService.RescheduleOrders
+   */
+  rescheduleOrders: {
+    methodKind: "unary";
+    input: typeof RescheduleOrdersRequestSchema;
+    output: typeof RescheduleOrdersResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kuepreorder_orders_v1_admin, 0);
