@@ -76,7 +76,6 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 - `ListRecipeLines` tidak membawa kurva untuk baris yang sudah tersimpan; belum ada layar yang memintanya. Kalau dibutuhkan, panggil `recipe.Curve` dengan model hasil `Build` di sana juga.
 - Perubahan profil toko tidak diaudit (seperti setelan jadwal); hanya `updated_at` yang tercatat.
-- Karakter NUL hanya dibuang di profil toko (`plainText`). Field teks katalog lain masih gagal sebagai error internal kalau berisi NUL (#64).
 
 ## Traps
 
@@ -89,6 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-17 · #78 · NUL di semua teks katalog dibuang sebelum handler (`platform/rpctext`, §7), jadi tidak lagi menjadi error internal.
 - 2026-12-03 · #69 · `image_path` hanya menerima foto produk yang di-upload toko itu (port `Photos`, celah API 5, ADR 0002).
 - 2026-12-02 · #63 · Profil toko: `CatalogAdminService.Get/UpdateShopProfileSettings`, `StorefrontService.GetShopProfile`, tabel `shop_profiles` (celah API 3).
 - 2026-12-02 · #58 · `Reader.Variants` juga dipakai `aggregation` untuk nama di jumlah per varian.

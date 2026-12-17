@@ -3,6 +3,9 @@
 // (U+0000), for example pasted into a form; saving it fails with SQLSTATE
 // 22021, which would reach the client as an internal error and alert us.
 // Nobody types NUL on purpose, so it is dropped, not refused.
+//
+// Unary calls only: the contract has no streaming procedure, and one would
+// need its own wrapping here.
 package rpctext
 
 import (

@@ -203,7 +203,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
-- **Karakter NUL (U+0000) dibuang di satu tempat**, sebelum handler: interceptor `platform/rpctext` membersihkan setiap string di request, termasuk isi list, map, dan pesan bersarang. String protobuf boleh berisi NUL, tetapi `text` Postgres tidak bisa menyimpannya (SQLSTATE 22021), sehingga dulu menjadi `Internal` dan alert palsu (#64). Modul tidak perlu mengurusnya, dan field teks baru langsung ikut terlindungi. Yang tidak lewat request Connect (webhook, klaim JWT) tetap diurus kodenya sendiri.
+- **Satu pengecualian: karakter NUL (U+0000) dibuang di satu tempat**, sebelum handler, karena ini batas penyimpanan Postgres dan bukan aturan bisnis: interceptor `platform/rpctext` membersihkan setiap string di request, termasuk isi list, map, dan pesan bersarang. String protobuf boleh berisi NUL, tetapi `text` Postgres tidak bisa menyimpannya (SQLSTATE 22021), sehingga dulu menjadi `Internal` dan alert palsu (#64). Modul tidak perlu mengurusnya, dan field teks baru langsung ikut terlindungi. Yang tidak lewat request Connect (webhook, klaim JWT) tetap diurus kodenya sendiri.
 - Error domain yang dipakai semua modul ada di `platform/apperr` (`ErrNotFound`, `ErrForbidden`, `ErrUnauthenticated`, `ValidationError`); modul mengekspornya ulang dengan namanya sendiri (`catalog.ErrNotFound`). Pemetaannya ke kode Connect ada di satu tempat, `platform/rpcerr`, termasuk parsing ID (`rpcerr.IDs`).
 - ID berupa string UUID. ID kosong diteruskan sebagai `uuid.Nil` agar service menjawab dengan pesannya sendiri ("Pilih produknya."). ID yang bukan UUID langsung `InvalidArgument` untuk field itu, sebelum otorisasi. Yang bocor hanya fakta bahwa string itu bukan UUID, tidak ada data yang ikut bocor.
 - RPC baca ditandai `NO_SIDE_EFFECTS`, jadi client boleh memanggilnya lewat HTTP GET (`useHttpGet` di connect-web) dan hasilnya bisa di-cache. Storefront memakainya.
@@ -452,7 +452,7 @@ Aturan skema (migrasi `00003_catalog.sql`):
 - **Profil toko** (sejak M5.5, migrasi `00016`): `shop_profiles (tenant_id primary key, story, address, maps_url, whatsapp_phone, created_at, updated_at)`, satu baris per tenant.
   - Diisi owner di CMS dan ditampilkan storefront (`GetShopProfile`): cerita di beranda; alamat, tautan peta, dan tombol "Hubungi toko" di halaman pesanan.
   - Toko yang belum mengisinya mendapat profil kosong, bukan `NotFound`. Simpan ulang menimpa semuanya.
-  - Normalisasi: setiap field di-trim, dan karakter NUL di cerita dan alamat dibuang (Postgres `text` tidak bisa menyimpannya; field lain: #64).
+  - Normalisasi: setiap field di-trim, dan karakter NUL di cerita dan alamat dibuang (Postgres `text` tidak bisa menyimpannya; field lain: §7).
   - Batas: cerita 1000 karakter, alamat 300, tautan peta 500 dan wajib `https://` dengan nama host dan tanpa nama pengguna (supaya tidak menyamar sebagai situs lain), nomor WhatsApp E.164 (ditulis "0812-…", dinormalkan seperti nomor supplier).
   - Database memeriksa batas yang sama sebagai pengaman terakhir. Storefront mendapat tautan `https://wa.me/62…` siap pakai, jadi browser tidak merakitnya sendiri.
   - Jam ambil tidak ada di sini; tempatnya `ShopScheduleService` (§15).
