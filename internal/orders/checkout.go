@@ -64,8 +64,9 @@ type Transactor interface {
 // transaction when there is one.
 type Repository interface {
 	// BatchCutoffs returns, for each production date from..to with orders
-	// in any of statuses, the earliest shopping cutoff among them.
-	BatchCutoffs(ctx context.Context, tenantID uuid.UUID, from, to clock.Date, statuses []Status) (map[clock.Date]time.Time, error)
+	// in any of statuses, the earliest shopping cutoff among them. The
+	// orders in except do not count.
+	BatchCutoffs(ctx context.Context, tenantID uuid.UUID, from, to clock.Date, statuses []Status, except ...uuid.UUID) (map[clock.Date]time.Time, error)
 	// LockCustomer serializes one customer's checkouts until the
 	// transaction ends.
 	LockCustomer(ctx context.Context, customerID uuid.UUID) error
@@ -107,6 +108,17 @@ type Repository interface {
 	SetStatus(ctx context.Context, tenantID, id uuid.UUID, s Status, p payments.Status, at time.Time) error
 	// ListStaff returns the orders matching f, by pickup time.
 	ListStaff(ctx context.Context, tenantID uuid.UUID, f StaffFilter, limit int32) ([]StaffSummary, error)
+
+	// AddReschedule records a move of orders. It returns false, storing
+	// nothing, when its idempotency key was used before.
+	AddReschedule(ctx context.Context, tenantID uuid.UUID, r RescheduleRecord) (bool, error)
+	// FindReschedule returns the request first sent with key and what it
+	// moved, by old pickup time, without what the customers paid.
+	FindReschedule(ctx context.Context, tenantID, key uuid.UUID) (string, []RescheduledOrder, error)
+	// MoveOrder stores an order's new schedule and its place in move r,
+	// waiting for the customer's answer; an answer still awaited for an
+	// earlier move is superseded.
+	MoveOrder(ctx context.Context, tenantID uuid.UUID, r RescheduleRecord, m RescheduledOrder, s Schedule) error
 	// Audit and Publish write a staff action's audit entry and outbox
 	// events, in the transaction making the change.
 	Audit(ctx context.Context, e audit.Entry) error

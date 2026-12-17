@@ -7,12 +7,15 @@
   - Operasi staf (`Admin`, M2.8a): daftar, langkah produksi, pembayaran manual, pembatalan.
   - Tenggat otomatis (`Automation`, M2.7a).
   - Pembayaran manual bisa membawa foto bukti, dan staf membukanya lewat signed URL (M5.7, #69, ADR 0002).
+  - Jadwal ulang massal: pratinjau dan pemindahan (M6.1, #79, §16).
 - **Berikutnya:**
+  - jawaban pelanggan atas jadwal ulang, setuju otomatis, refund, dan pesan permintaan maaf lewat `wa.me` (M6.2, §16);
   - adapter Midtrans dan pembatalan tagihan di provider (M2.6b, §14);
   - layar C1 dan C2 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
   - Transisi status hanya lewat `Transition` (Traps 1).
   - `proof_path` dicek lewat `media`, bukan dari format (Traps 2).
+  - Jadwal order hanya berubah lewat `Admin.Reschedule`, dan hanya lebih lambat (Traps 3).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -31,6 +34,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 
 - **Bukti pembayaran manual** (`payments.ManualProof`: referensi, catatan, pencatat, `proof_path`) disimpan di kolom `raw` pembayaran itu, dan hanya `staffOrderToProto` yang mengeluarkannya.
 - **`proof_path`** kosong, atau path foto bukti yang tercatat di `uploads` tenant yang sama (§9.10).
+- **Jadwal ulang** (migrasi `00019`): `reschedule_requests` per aksi owner, `order_reschedules` per order. Database menolak jadwal yang tidak lebih lambat, dan paling banyak satu baris `pending` per order.
 
 ## Alur
 
@@ -44,12 +48,17 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
      4. `payments.Settle` dan `Transition`;
      5. ledger, tagihan terbuka ditutup, audit, dan outbox.
    - `Admin.Cancel`.
+   - `Admin.PreviewReschedule`, lalu `Admin.Reschedule` (`reschedule.go`):
+     1. validasi dan klaim kunci idempotensi (`AddReschedule`); kunci lama menjawab hasil lama;
+     2. kunci order urut kode, lalu cocokkan jam ambilnya dengan yang dilihat owner;
+     3. `planMoves`: aturan §15 lewat `scheduling.Settings.Plan`, tanpa minimal pemberitahuan. Satu order bermasalah membatalkan semuanya;
+     4. `MoveOrder`, tagihan pelunasan terbuka ditutup, audit, dan event `order.rescheduled`.
 3. **Bukti:** `Admin.PaymentProofURL`:
    1. staf;
    2. baca order dan pembayarannya;
    3. ambil `proof_path` dari pembayaran manual itu;
    4. `Proofs.PaymentProofURL`.
-4. **Worker** (`Automation`): kedaluwarsa DP, DP hangus, dan tagihan pelunasan, dengan kunci yang sama dengan aksi staf (§14).
+4. **Worker** (`Automation`): kedaluwarsa DP, DP hangus, dan tagihan pelunasan (juga setelah jadwal ulang, sampai tenggat baru), dengan kunci yang sama dengan aksi staf (§14).
 
 ## Akses
 
@@ -57,7 +66,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 - `CustomerOrderService`: pelanggan yang masuk dengan WhatsApp.
 - `OrderAdminService`:
   - semua staf: daftar, detail, langkah produksi, `GetPaymentProofUrl`;
-  - hanya owner: pembayaran manual dan pembatalan (§8).
+  - hanya owner: pembayaran manual, pembatalan, dan jadwal ulang (§8).
 
 ## Peta kode
 
@@ -66,12 +75,13 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 | `internal/orders/order.go`, `status.go` | `Order`, status, `Transition` |
 | `internal/orders/checkout.go`, `place.go` | `Checkout`: penawaran, pesan, pesanan pelanggan; port ke modul lain |
 | `internal/orders/admin.go` | `Admin` (staf), port `Proofs`, `PaymentProofURL` |
+| `internal/orders/reschedule.go` | `PreviewReschedule`, `Reschedule`, `Move`, aturan per order (`moveRules.plan`) |
 | `internal/orders/automation.go`, `worker/` | `Automation` dan job River-nya |
 | `internal/orders/postgres/` | `Repository` (sqlc) |
 | `internal/orders/connect/` | `CheckoutHandler`, `CustomerOrderHandler`, `AdminHandler` (`staffOrderToProto` membawa bukti untuk staf) |
 
 **Dipakai oleh:**
-- `aggregation`: `Reader` (item yang sudah berkomitmen per tanggal);
+- `aggregation`: `Reader` (item yang sudah berkomitmen per tanggal), dan event `order.rescheduled` (dua batch);
 - `scheduling`: `Reader` (hari yang punya order).
 
 ## Verifikasi
@@ -87,20 +97,37 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
   - foto bukti: path yang tidak tercatat ditolak tanpa menulis apa pun, path tersimpan dan diaudit, tautan untuk kitchen, pembayaran tanpa foto `NotFound`;
   - pembatalan;
   - property test invariant.
+- `reschedule_test.go`:
+  - jadwal, tenggat, dan tagihan setelah dipindah;
+  - setiap alasan penolakan, di pratinjau dan saat memindahkan;
+  - kirim ulang, kunci dipakai ulang, dan `order_changed`;
+  - property test: hanya lebih lambat, jam ambil tetap, tidak ke hari libur, jarak tenggat pelunasan ke produksi tetap.
+- `postgres/reschedule_integration_test.go`: simpan dan baca, `superseded`, constraint.
+- `cmd/worker/reschedule_integration_test.go`: 5 order dari satu tanggal → 2 batch dihitung ulang dan 5 tagihan baru; event yang diulang tidak mengubah apa pun (§23).
+- `cmd/api/reschedule_integration_test.go`: lewat HTTP, termasuk permintaan kembar yang bersamaan.
 - `cmd/api/order_admin_integration_test.go` dan `media_integration_test.go`: alur lewat HTTP, termasuk `GetPaymentProofUrl` untuk pelanggan (`PermissionDenied`), order lain, dan ID rusak.
 
 ## Celah
 
 - Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti, hanya nomor referensi.
-- Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14).
+- Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14). Ini juga berlaku untuk tagihan pelunasan lama setelah jadwal ulang.
+- Jawaban pelanggan atas jadwal ulang tercatat `pending`, tetapi belum ada yang mengubahnya (M6.2).
+- Batch tujuan yang sudah `done` hanya terdeteksi lewat cutoff-nya. Dengan `shopping_buffer_hours` sangat kecil, order bisa dipindah ke hari ini setelah "Produksi selesai" kalau semua order hari itu ikut pindah. Checkout punya batas yang sama.
+- Batch yang sudah `locked` tetap berlabel `locked` kalau order dengan cutoff paling awal dipindah dari hari itu, walaupun hari itu terbuka lagi untuk order baru. Hanya labelnya yang keliru, dan pembatalan order punya efek yang sama.
 
 ## Traps
 
 1. **Transisi status hanya lewat `Transition`.** Fungsi itu menolak transisi ilegal dan langkah yang butuh lunas. Mengubah status langsung lewat repository melewati aturan §13.
 2. **`proof_path` dicek ke `uploads`, bukan dari bentuknya.** Path yang diawali `tenant_id` belum tentu pernah di-upload, dan foto produk bukan foto bukti. Pemeriksaannya di luar transaksi, karena baris `uploads` tidak pernah berubah.
 
+3. **Jadwal order hanya berubah lewat `Admin.Reschedule`, dan hanya lebih lambat.**
+   - Tenggat pelunasan bergeser dengan jarak yang dikunci saat checkout. Memajukan jadwal bisa membuat tenggat itu langsung lewat, lalu worker menghanguskan DP.
+   - Tagihan pelunasan yang terbuka membawa tenggat lama. Tagihan itu harus ditutup di transaksi yang sama, supaya `EnsureBalanceInvoice` membuat yang baru.
+   - `BatchCutoffs` dipanggil dengan `except` berisi order yang ikut pindah. Tanpa itu, memundurkan semua order satu hari ditolak karena belanja untuk besok sudah ditutup.
+
 ## Changelog
 
+- 2026-12-17 · #79 · Jadwal ulang massal: `PreviewReschedule`, `RescheduleOrders`, migrasi `00019`, event `order.rescheduled` (M6.1).
 - 2026-12-03 · #69 · `RecordManualPayment.proof_path` dan `GetPaymentProofUrl` (port `Proofs`, celah API 5, ADR 0002). Dokumen modul ini dibuat.
 - 2026-09-28 · e7edd68 · Operasi staf: daftar, produksi, pembayaran manual, pembatalan (M2.8a).
 - 2026-09-28 · 0f1cd39 · Tenggat otomatis lewat worker (M2.7a).

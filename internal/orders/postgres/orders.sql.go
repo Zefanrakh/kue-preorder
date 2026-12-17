@@ -69,15 +69,17 @@ from orders
 where tenant_id = $1
   and production_date between $2 and $3
   and status = any($4::text[])
+  and id <> all($5::uuid[])
 group by production_date
 order by production_date
 `
 
 type BatchCutoffsParams struct {
-	TenantID uuid.UUID
-	FromDate pgtype.Date
-	ToDate   pgtype.Date
-	Statuses []string
+	TenantID  uuid.UUID
+	FromDate  pgtype.Date
+	ToDate    pgtype.Date
+	Statuses  []string
+	ExceptIds []uuid.UUID
 }
 
 type BatchCutoffsRow struct {
@@ -89,12 +91,14 @@ type BatchCutoffsRow struct {
 // The shopping cutoff of each production date from..to: the earliest own
 // cutoff among the orders counting for production (§15). The statuses come
 // from orders.Status.CountsForProduction, so the rule lives in one place.
+// The orders in except do not count: they are about to leave their day (§16).
 func (q *Queries) BatchCutoffs(ctx context.Context, arg BatchCutoffsParams) ([]BatchCutoffsRow, error) {
 	rows, err := q.db.Query(ctx, batchCutoffs,
 		arg.TenantID,
 		arg.FromDate,
 		arg.ToDate,
 		arg.Statuses,
+		arg.ExceptIds,
 	)
 	if err != nil {
 		return nil, err
@@ -345,6 +349,28 @@ func (q *Queries) GetOrderByCode(ctx context.Context, arg GetOrderByCodeParams) 
 	return i, err
 }
 
+const getRescheduleRequest = `-- name: GetRescheduleRequest :one
+select id, request from reschedule_requests
+where tenant_id = $1 and idempotency_key = $2
+`
+
+type GetRescheduleRequestParams struct {
+	TenantID       uuid.UUID
+	IdempotencyKey uuid.UUID
+}
+
+type GetRescheduleRequestRow struct {
+	ID      uuid.UUID
+	Request string
+}
+
+func (q *Queries) GetRescheduleRequest(ctx context.Context, arg GetRescheduleRequestParams) (GetRescheduleRequestRow, error) {
+	row := q.db.QueryRow(ctx, getRescheduleRequest, arg.TenantID, arg.IdempotencyKey)
+	var i GetRescheduleRequestRow
+	err := row.Scan(&i.ID, &i.Request)
+	return i, err
+}
+
 const insertOrder = `-- name: InsertOrder :one
 insert into orders (id, tenant_id, customer_id, channel_id, code, status, payment_status, fulfillment_type,
                     pickup_at, production_start_at, production_date, shopping_cutoff_at, dp_due_at, balance_due_at,
@@ -466,6 +492,78 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 	return err
 }
 
+const insertOrderReschedule = `-- name: InsertOrderReschedule :exec
+insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by)
+values ($1, $2, $3, $4, $5,
+        $6, $7, $8)
+`
+
+type InsertOrderRescheduleParams struct {
+	TenantID          uuid.UUID
+	RequestID         uuid.UUID
+	OrderID           uuid.UUID
+	OldPickupAt       time.Time
+	NewPickupAt       time.Time
+	OldProductionDate pgtype.Date
+	NewProductionDate pgtype.Date
+	RespondBy         time.Time
+}
+
+func (q *Queries) InsertOrderReschedule(ctx context.Context, arg InsertOrderRescheduleParams) error {
+	_, err := q.db.Exec(ctx, insertOrderReschedule,
+		arg.TenantID,
+		arg.RequestID,
+		arg.OrderID,
+		arg.OldPickupAt,
+		arg.NewPickupAt,
+		arg.OldProductionDate,
+		arg.NewProductionDate,
+		arg.RespondBy,
+	)
+	return err
+}
+
+const insertRescheduleRequest = `-- name: InsertRescheduleRequest :one
+insert into reschedule_requests (id, tenant_id, idempotency_key, request, shift_days, new_date, reason_code, reason_text, created_by, created_at)
+values ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10)
+on conflict (tenant_id, idempotency_key) do nothing
+returning id
+`
+
+type InsertRescheduleRequestParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	IdempotencyKey uuid.UUID
+	Request        string
+	ShiftDays      *int32
+	NewDate        pgtype.Date
+	ReasonCode     string
+	ReasonText     string
+	CreatedBy      uuid.UUID
+	Now            time.Time
+}
+
+// Returns no row when the key was used before: the caller reads what that
+// request did.
+func (q *Queries) InsertRescheduleRequest(ctx context.Context, arg InsertRescheduleRequestParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertRescheduleRequest,
+		arg.ID,
+		arg.TenantID,
+		arg.IdempotencyKey,
+		arg.Request,
+		arg.ShiftDays,
+		arg.NewDate,
+		arg.ReasonCode,
+		arg.ReasonText,
+		arg.CreatedBy,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listCustomerOrders = `-- name: ListCustomerOrders :many
 select o.id, o.code, o.status, o.payment_status, o.pickup_at, o.total_idr, o.created_at,
        (select count(*) from order_items i where i.order_id = o.id)::int as item_count,
@@ -515,6 +613,65 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, arg ListCustomerOrders
 			&i.CreatedAt,
 			&i.ItemCount,
 			&i.FirstItem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderReschedules = `-- name: ListOrderReschedules :many
+select o.id, o.code, o.customer_id, o.customer_name, o.customer_phone, o.status, r.old_pickup_at, r.new_pickup_at,
+       r.old_production_date, r.new_production_date
+from order_reschedules r
+join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+where r.tenant_id = $1 and r.request_id = $2
+order by r.old_pickup_at, o.code
+`
+
+type ListOrderReschedulesParams struct {
+	TenantID  uuid.UUID
+	RequestID uuid.UUID
+}
+
+type ListOrderReschedulesRow struct {
+	ID                uuid.UUID
+	Code              string
+	CustomerID        uuid.UUID
+	CustomerName      string
+	CustomerPhone     string
+	Status            string
+	OldPickupAt       time.Time
+	NewPickupAt       time.Time
+	OldProductionDate pgtype.Date
+	NewProductionDate pgtype.Date
+}
+
+// What a request moved, by the old pickup time.
+func (q *Queries) ListOrderReschedules(ctx context.Context, arg ListOrderReschedulesParams) ([]ListOrderReschedulesRow, error) {
+	rows, err := q.db.Query(ctx, listOrderReschedules, arg.TenantID, arg.RequestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderReschedulesRow{}
+	for rows.Next() {
+		var i ListOrderReschedulesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.CustomerID,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.Status,
+			&i.OldPickupAt,
+			&i.NewPickupAt,
+			&i.OldProductionDate,
+			&i.NewProductionDate,
 		); err != nil {
 			return nil, err
 		}
@@ -848,6 +1005,59 @@ func (q *Queries) OrdersPastDPDue(ctx context.Context, arg OrdersPastDPDueParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const supersedeOrderReschedules = `-- name: SupersedeOrderReschedules :exec
+update order_reschedules
+set customer_response = 'superseded', responded_at = $1::timestamptz
+where tenant_id = $2 and order_id = $3 and customer_response = 'pending'
+`
+
+type SupersedeOrderReschedulesParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	OrderID  uuid.UUID
+}
+
+// A new move asks the customer again; the unanswered one no longer counts.
+func (q *Queries) SupersedeOrderReschedules(ctx context.Context, arg SupersedeOrderReschedulesParams) error {
+	_, err := q.db.Exec(ctx, supersedeOrderReschedules, arg.Now, arg.TenantID, arg.OrderID)
+	return err
+}
+
+const updateOrderSchedule = `-- name: UpdateOrderSchedule :exec
+update orders
+set pickup_at = $1, production_start_at = $2,
+    production_date = $3, shopping_cutoff_at = $4,
+    balance_due_at = $5, updated_at = $6
+where tenant_id = $7 and id = $8
+`
+
+type UpdateOrderScheduleParams struct {
+	PickupAt          time.Time
+	ProductionStartAt time.Time
+	ProductionDate    pgtype.Date
+	ShoppingCutoffAt  time.Time
+	BalanceDueAt      time.Time
+	Now               time.Time
+	TenantID          uuid.UUID
+	ID                uuid.UUID
+}
+
+// The schedule locked at checkout changes only when the shop moves the
+// order (§16). The DP deadline stays.
+func (q *Queries) UpdateOrderSchedule(ctx context.Context, arg UpdateOrderScheduleParams) error {
+	_, err := q.db.Exec(ctx, updateOrderSchedule,
+		arg.PickupAt,
+		arg.ProductionStartAt,
+		arg.ProductionDate,
+		arg.ShoppingCutoffAt,
+		arg.BalanceDueAt,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
 }
 
 const updateOrderStatus = `-- name: UpdateOrderStatus :exec

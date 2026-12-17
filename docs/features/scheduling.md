@@ -47,6 +47,7 @@ Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat menguba
 
 **Dipakai oleh:**
 - `orders` (checkout): `Reader`, `Settings.Plan`, `Settings.Suggest`, `Rejection`.
+- `orders` (jadwal ulang, M6.1): `Settings.Plan` dengan `MinNoticeHours` 0, karena yang meminta adalah toko, dan cutoff batch tanpa order yang ikut pindah.
 - `cmd/api`: wiring; `orders.Reader` memberi `ActiveOrders` dan `BatchCutoffs`.
 
 ## Verifikasi
@@ -76,6 +77,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
+- 2026-12-17 · #79 · `Plan` juga dipakai jadwal ulang massal (M6.1); tidak ada perubahan kode di modul ini.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-02 · #60 · `ShopScheduleService.GetShopSchedule`: kalender publik storefront (celah API 2). Dokumen modul ini dibuat.
 - 2026-09-26 · #16 · Checkout memakai `Plan` saat order dibuat (M2.4).

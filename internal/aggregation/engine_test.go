@@ -33,6 +33,7 @@ func day(d int) clock.Date { return clock.Date{Year: 2026, Month: time.October, 
 
 // memBatches keeps batches in memory.
 type memBatches struct {
+	onSave func(batchID uuid.UUID) // runs inside SaveResult, when set
 	// readsOutsideTx counts the reads of a batch and what it holds made
 	// outside a transaction.
 	readsOutsideTx int
@@ -133,6 +134,9 @@ func (m *memBatches) Lines(ctx context.Context, _, batchID uuid.UUID) ([]aggrega
 
 func (m *memBatches) SaveResult(_ context.Context, _, batchID uuid.UUID, r aggregation.Result, at time.Time) error {
 	m.saves++
+	if m.onSave != nil {
+		m.onSave(batchID)
+	}
 	m.variants[batchID] = slices.Clone(r.Variants)
 	m.components[batchID] = slices.Clone(r.Components)
 	old := m.lines[batchID]
@@ -513,6 +517,68 @@ func TestEngine_DoneBatchIsLeftAsItIs(t *testing.T) {
 	}
 	if got := b.variantsOf(day(8)); len(got) != 1 || got[0].Quantity != 3 {
 		t.Errorf("later batch = %+v, want it computed: 3 cheese donuts", got)
+	}
+}
+
+// The only order of the 7th moves to the 9th, which has no batch yet: the
+// flour the 7th no longer needs is counted for the 9th in the same run, and
+// the 12th after it gets what is left.
+func TestEngine_RecomputeFrom_AlsoADayWithoutABatch(t *testing.T) {
+	b := newBakery()
+	b.shelf[flour] = 1 << 20
+	for _, d := range []int{7, 12} {
+		b.kitchen.items[day(d)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 2}}
+		b.recompute(t, day(d))
+	}
+	toBuy := func(d int) int64 {
+		for _, l := range b.linesOf(day(d)) {
+			if l.IngredientID == flour {
+				return l.ToBuy
+			}
+		}
+		return -1
+	}
+	b.shelf[flour] = 0
+	for _, l := range b.linesOf(day(7)) {
+		if l.IngredientID == flour {
+			b.shelf[flour] = l.Needed // just enough for one batch
+		}
+	}
+	b.recompute(t, day(7))
+	b.recompute(t, day(12))
+	if toBuy(7) != 0 || toBuy(12) == 0 {
+		t.Fatalf("to buy: %d on the 7th, %d on the 12th; want the stock on the 7th", toBuy(7), toBuy(12))
+	}
+	b.kitchen.items[day(9)], b.kitchen.items[day(7)] = b.kitchen.items[day(7)], nil
+
+	n, err := b.engine.RecomputeFrom(t.Context(), tenant, day(7), day(9))
+
+	if err != nil || n != 3 {
+		t.Errorf("RecomputeFrom() = %d, %v; want the 7th, the 9th, and the 12th", n, err)
+	}
+	if toBuy(9) != 0 || toBuy(12) == 0 {
+		t.Errorf("to buy: %d on the 9th, %d on the 12th; want the stock on the 9th", toBuy(9), toBuy(12))
+	}
+}
+
+// While the 7th is computed, another computation adds the 12th, which counted
+// the same stock: the run goes on to the 12th and takes it back.
+func TestEngine_RecomputeFrom_SeesABatchAddedMeanwhile(t *testing.T) {
+	b := newBakery()
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 2}}
+	b.kitchen.items[day(12)] = []orders.CommittedItem{{VariantID: chocolate, Quantity: 2}}
+	added := false
+	b.repo.onSave = func(uuid.UUID) {
+		if !added {
+			added = true
+			_ = b.repo.EnsureBatch(t.Context(), tenant, day(12), b.clock.Now())
+		}
+	}
+
+	n, err := b.engine.RecomputeFrom(t.Context(), tenant, day(7))
+
+	if err != nil || n != 2 || len(b.linesOf(day(12))) == 0 {
+		t.Errorf("RecomputeFrom() = %d, %v with %d lines on the 12th; want both computed", n, err, len(b.linesOf(day(12))))
 	}
 }
 

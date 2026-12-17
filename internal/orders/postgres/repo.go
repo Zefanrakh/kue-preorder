@@ -47,8 +47,13 @@ func statusNames(statuses []orders.Status) []string {
 }
 
 // BatchCutoffs implements orders.Repository.
-func (r *Repository) BatchCutoffs(ctx context.Context, tenantID uuid.UUID, from, to clock.Date, statuses []orders.Status) (map[clock.Date]time.Time, error) {
-	rows, err := r.q(ctx).BatchCutoffs(ctx, BatchCutoffsParams{TenantID: tenantID, FromDate: db.Date(from), ToDate: db.Date(to), Statuses: statusNames(statuses)})
+func (r *Repository) BatchCutoffs(ctx context.Context, tenantID uuid.UUID, from, to clock.Date, statuses []orders.Status, except ...uuid.UUID) (map[clock.Date]time.Time, error) {
+	if except == nil {
+		except = []uuid.UUID{} // a nil slice would reach the query as NULL
+	}
+	rows, err := r.q(ctx).BatchCutoffs(ctx, BatchCutoffsParams{
+		TenantID: tenantID, FromDate: db.Date(from), ToDate: db.Date(to), Statuses: statusNames(statuses), ExceptIds: except,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -238,6 +243,68 @@ func (r *Repository) ListStaff(ctx context.Context, tenantID uuid.UUID, f orders
 		}
 	}
 	return out, nil
+}
+
+// AddReschedule implements orders.Repository.
+func (r *Repository) AddReschedule(ctx context.Context, tenantID uuid.UUID, rec orders.RescheduleRecord) (bool, error) {
+	p := InsertRescheduleRequestParams{
+		ID: rec.ID, TenantID: tenantID, IdempotencyKey: rec.IdempotencyKey, Request: rec.Request,
+		ReasonCode: string(rec.Reason), ReasonText: rec.Text, CreatedBy: rec.By, Now: rec.At,
+	}
+	if rec.Move.NewDate != nil {
+		p.NewDate = db.Date(*rec.Move.NewDate)
+	} else {
+		p.ShiftDays = &rec.Move.ShiftDays
+	}
+	_, err := r.q(ctx).InsertRescheduleRequest(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil // the key was used before
+	}
+	return err == nil, err
+}
+
+// FindReschedule implements orders.Repository.
+func (r *Repository) FindReschedule(ctx context.Context, tenantID, key uuid.UUID) (string, []orders.RescheduledOrder, error) {
+	q := r.q(ctx)
+	req, err := q.GetRescheduleRequest(ctx, GetRescheduleRequestParams{TenantID: tenantID, IdempotencyKey: key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, apperr.ErrNotFound
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	rows, err := q.ListOrderReschedules(ctx, ListOrderReschedulesParams{TenantID: tenantID, RequestID: req.ID})
+	if err != nil {
+		return "", nil, err
+	}
+	out := make([]orders.RescheduledOrder, len(rows))
+	for i, row := range rows {
+		out[i] = orders.RescheduledOrder{
+			ID: row.ID, CustomerID: row.CustomerID, Code: row.Code, CustomerName: row.CustomerName, CustomerPhone: row.CustomerPhone,
+			Status: orders.Status(row.Status), OldPickupAt: row.OldPickupAt, NewPickupAt: row.NewPickupAt,
+			OldProductionDate: db.FromDate(row.OldProductionDate), NewProductionDate: db.FromDate(row.NewProductionDate),
+		}
+	}
+	return req.Request, out, nil
+}
+
+// MoveOrder implements orders.Repository.
+func (r *Repository) MoveOrder(ctx context.Context, tenantID uuid.UUID, rec orders.RescheduleRecord, m orders.RescheduledOrder, s orders.Schedule) error {
+	q := r.q(ctx)
+	if err := q.UpdateOrderSchedule(ctx, UpdateOrderScheduleParams{
+		PickupAt: s.PickupAt, ProductionStartAt: s.ProductionStart, ProductionDate: db.Date(s.ProductionDate),
+		ShoppingCutoffAt: s.ShoppingCutoffAt, BalanceDueAt: s.BalanceDueAt, Now: rec.At, TenantID: tenantID, ID: m.ID,
+	}); err != nil {
+		return err
+	}
+	if err := q.SupersedeOrderReschedules(ctx, SupersedeOrderReschedulesParams{Now: rec.At, TenantID: tenantID, OrderID: m.ID}); err != nil {
+		return err
+	}
+	return q.InsertOrderReschedule(ctx, InsertOrderRescheduleParams{
+		TenantID: tenantID, RequestID: rec.ID, OrderID: m.ID, OldPickupAt: m.OldPickupAt, NewPickupAt: m.NewPickupAt,
+		OldProductionDate: db.Date(m.OldProductionDate), NewProductionDate: db.Date(m.NewProductionDate),
+		RespondBy: rec.At.Add(orders.RescheduleAnswerWithin),
+	})
 }
 
 // Audit implements orders.Repository.

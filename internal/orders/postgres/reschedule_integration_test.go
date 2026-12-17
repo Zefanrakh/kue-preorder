@@ -1,0 +1,169 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Zefanrakh/kue-preorder/internal/orders"
+	"github.com/Zefanrakh/kue-preorder/internal/orders/postgres"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
+)
+
+func record(days int32) orders.RescheduleRecord {
+	return orders.RescheduleRecord{
+		ID: uuid.New(), IdempotencyKey: uuid.New(), Request: `{"shift_days":2}`, Move: orders.Move{ShiftDays: days},
+		Reason: orders.RescheduleShopClosed, By: uuid.New(), At: now,
+	}
+}
+
+// moveTo is o picked up days later, and its schedule then.
+func moveTo(o orders.Order, days int) (orders.RescheduledOrder, orders.Schedule) {
+	shift := time.Duration(days) * 24 * time.Hour
+	s := orders.Schedule{
+		PickupAt: o.PickupAt.Add(shift), ProductionStart: o.ProductionStart.Add(shift), ProductionDate: o.ProductionDate.AddDays(days),
+		ShoppingCutoffAt: o.ShoppingCutoffAt.Add(shift), BalanceDueAt: o.BalanceDueAt.Add(shift),
+	}
+	return orders.RescheduledOrder{
+		ID: o.ID, OldPickupAt: o.PickupAt, NewPickupAt: s.PickupAt, OldProductionDate: o.ProductionDate, NewProductionDate: s.ProductionDate,
+	}, s
+}
+
+func TestReschedule_StoresAndReads(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	o := insert(t, d, repo, tenant, order(newCustomer(t, d, tenant), orders.Confirmed, 7, wib(6, 19, 30)))
+	first := record(2)
+
+	if ok, err := repo.AddReschedule(ctx, tenant, first); err != nil || !ok {
+		t.Fatalf("AddReschedule() = %v, %v", ok, err)
+	}
+	twin := record(3)
+	twin.IdempotencyKey = first.IdempotencyKey
+	if ok, err := repo.AddReschedule(ctx, tenant, twin); err != nil || ok {
+		t.Errorf("AddReschedule(used key) = %v, %v; want false", ok, err)
+	}
+	m, s := moveTo(o, 2)
+	if err := repo.MoveOrder(ctx, tenant, first, m, s); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.Get(ctx, tenant, o.ID)
+	if err != nil || !got.PickupAt.Equal(wib(9, 9, 0)) || !got.ProductionStart.Equal(wib(9, 7, 30)) || got.ProductionDate != date(9) ||
+		!got.ShoppingCutoffAt.Equal(wib(8, 19, 30)) || !got.BalanceDueAt.Equal(wib(8, 19, 30)) || !got.DPDueAt.Equal(o.DPDueAt) {
+		t.Errorf("order = %+v, %v", got, err)
+	}
+	request, moved, err := repo.FindReschedule(ctx, tenant, first.IdempotencyKey)
+	if err != nil || request != first.Request || len(moved) != 1 || moved[0].Code != o.Code || moved[0].CustomerID != o.CustomerID ||
+		!moved[0].OldPickupAt.Equal(wib(7, 9, 0)) || !moved[0].NewPickupAt.Equal(wib(9, 9, 0)) ||
+		moved[0].OldProductionDate != date(7) || moved[0].NewProductionDate != date(9) || moved[0].Status != orders.Confirmed {
+		t.Errorf("FindReschedule() = %q, %+v, %v", request, moved, err)
+	}
+	if _, _, err := repo.FindReschedule(ctx, dbtest.CreateTenant(t, d, "Toko Lain"), first.IdempotencyKey); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("another tenant's move: error = %v, want ErrNotFound", err)
+	}
+
+	// Moved again before the customer answered: only the last one waits.
+	second := record(0)
+	day := date(12)
+	second.Move = orders.Move{NewDate: &day}
+	if ok, err := repo.AddReschedule(ctx, tenant, second); err != nil || !ok {
+		t.Fatalf("AddReschedule(to a date) = %v, %v", ok, err)
+	}
+	m, s = moveTo(got, 3)
+	if err := repo.MoveOrder(ctx, tenant, second, m, s); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Pool().Query(ctx, "select customer_response, respond_by, responded_at from order_reschedules order by new_pickup_at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var answers []string
+	for rows.Next() {
+		var answer string
+		var by time.Time
+		var at *time.Time
+		if err := rows.Scan(&answer, &by, &at); err != nil {
+			t.Fatal(err)
+		}
+		if !by.Equal(now.Add(12 * time.Hour)) {
+			t.Errorf("respond by %v, want 12 hours after the move", by)
+		}
+		answers = append(answers, answer)
+	}
+	if len(answers) != 2 || answers[0] != "superseded" || answers[1] != "pending" {
+		t.Errorf("answers = %v, want superseded, pending", answers)
+	}
+}
+
+// The orders about to leave a day do not hold its cutoff.
+func TestBatchCutoffs_Except(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	tenant := dbtest.DefaultTenantID
+	customer := newCustomer(t, d, tenant)
+	early := insert(t, d, repo, tenant, order(customer, orders.Confirmed, 7, wib(6, 9, 0)))
+	insert(t, d, repo, tenant, order(customer, orders.Confirmed, 7, wib(6, 19, 30)))
+	alone := insert(t, d, repo, tenant, order(customer, orders.Confirmed, 8, wib(7, 19, 30)))
+
+	got, err := repo.BatchCutoffs(t.Context(), tenant, date(6), date(10), []orders.Status{orders.Confirmed}, early.ID, alone.ID)
+
+	if err != nil || len(got) != 1 || !got[date(7)].Equal(wib(6, 19, 30)) {
+		t.Errorf("BatchCutoffs(except) = %v, %v; want only the 7th, at 19.30", got, err)
+	}
+}
+
+// What the database refuses on its own, whatever the code does.
+func TestRescheduleSchema_Constraints(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	o := insert(t, d, repo, tenant, order(newCustomer(t, d, tenant), orders.Confirmed, 7, wib(6, 19, 30)))
+	r := record(2)
+	if ok, err := repo.AddReschedule(ctx, tenant, r); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	other := dbtest.CreateTenant(t, d, "Toko Lain")
+	request := `insert into reschedule_requests (id, tenant_id, idempotency_key, request, shift_days, new_date, reason_code, reason_text, created_by, created_at)
+		values (gen_random_uuid(), $1, gen_random_uuid(), '{}', $2, $3, $4, $5, gen_random_uuid(), now())`
+	move := `insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by, customer_response)
+		values ($1, $2, $3, '2026-10-07 02:00Z', $4, '2026-10-07', $5, now(), $6)`
+	tests := map[string]struct {
+		sql  string
+		args []any
+		code string
+	}{
+		"no move":                {request, []any{tenant, nil, nil, "illness", ""}, "23514"},
+		"days and a date":        {request, []any{tenant, 2, "2026-10-09", "illness", ""}, "23514"},
+		"zero days":              {request, []any{tenant, 0, nil, "illness", ""}, "23514"},
+		"61 days":                {request, []any{tenant, 61, nil, "illness", ""}, "23514"},
+		"unknown reason":         {request, []any{tenant, 2, nil, "bored", ""}, "23514"},
+		"other without words":    {request, []any{tenant, 2, nil, "other", " "}, "23514"},
+		"earlier":                {move, []any{tenant, r.ID, o.ID, "2026-10-06 02:00Z", "2026-10-06", "pending"}, "23514"},
+		"same production day":    {move, []any{tenant, r.ID, o.ID, "2026-10-07 05:00Z", "2026-10-07", "pending"}, "23514"},
+		"answered without a day": {move, []any{tenant, r.ID, o.ID, "2026-10-09 02:00Z", "2026-10-09", "accepted"}, "23514"},
+		"another tenant":         {move, []any{other, r.ID, o.ID, "2026-10-09 02:00Z", "2026-10-09", "pending"}, "23503"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := d.Pool().Exec(ctx, tt.sql, tt.args...)
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != tt.code {
+				t.Errorf("error = %v, want SQLSTATE %s", err, tt.code)
+			}
+		})
+	}
+	if _, err := d.Pool().Exec(ctx, move, tenant, r.ID, o.ID, "2026-10-09 02:00Z", "2026-10-09", "pending"); err != nil {
+		t.Errorf("a valid move: %v", err)
+	}
+}

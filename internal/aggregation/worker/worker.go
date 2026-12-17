@@ -31,6 +31,9 @@ const recomputeAttempts = 8
 type RecomputeBatchArgs struct {
 	TenantID uuid.UUID `json:"tenant_id"`
 	Date     string    `json:"date"` // such as "2026-10-07"
+	// Also is a later date to compute in the same run even when it has no
+	// batch yet: where an order of Date moved. Empty without one.
+	Also string `json:"also,omitempty"`
 }
 
 // Kind implements river.JobArgs.
@@ -102,12 +105,13 @@ func Periodic() []*river.PeriodicJob {
 }
 
 // Subscriptions are the outbox events that change a batch: an order that
-// starts or stops counting for production (§13), any recipe change, and any
-// stock change (§12).
+// starts or stops counting for production (§13) or moves to another day
+// (§16), any recipe change, and any stock change (§12).
 func Subscriptions() map[string][]jobs.Subscriber {
 	return map[string][]jobs.Subscriber{
 		"order.confirmed":         {recomputeBatch},
 		"order.cancelled":         {recomputeBatch},
+		"order.rescheduled":       {recomputeMoved},
 		"catalog.recipe_changed":  {recomputeUpcoming},
 		"inventory.stock_changed": {recomputeUpcoming},
 		"order.status_changed":    {markInProduction},
@@ -146,6 +150,29 @@ func recomputeBatch(e outbox.Stored) (river.JobArgs, error) {
 	return RecomputeBatchArgs{TenantID: e.TenantID, Date: p.ProductionDate}, nil
 }
 
+// recomputeMoved computes the batch an order left and the one it joined in
+// one job, in date order: the one it joined may count on the stock the one it
+// left no longer needs. An order still waiting for its DP is in neither.
+func recomputeMoved(e outbox.Stored) (river.JobArgs, error) {
+	var p struct {
+		From   string `json:"from_production_date"`
+		To     string `json:"production_date"`
+		Counts bool   `json:"counts_for_production"`
+	}
+	if err := json.Unmarshal(e.Payload, &p); err != nil {
+		return nil, fmt.Errorf("read event %d: %w", e.Seq, err)
+	}
+	for _, d := range []string{p.From, p.To} {
+		if _, err := clock.ParseDate(d); err != nil {
+			return nil, fmt.Errorf("event %d has no production dates: %w", e.Seq, err)
+		}
+	}
+	if !p.Counts {
+		return nil, nil
+	}
+	return RecomputeBatchArgs{TenantID: e.TenantID, Date: p.From, Also: p.To}, nil
+}
+
 func recomputeUpcoming(e outbox.Stored) (river.JobArgs, error) {
 	return RecomputeUpcomingArgs{TenantID: e.TenantID}, nil
 }
@@ -164,7 +191,15 @@ func (w *recomputeWorker) Work(ctx context.Context, job *river.Job[RecomputeBatc
 	if err != nil {
 		return river.JobCancel(fmt.Errorf("bad date %q: %w", job.Args.Date, err))
 	}
-	_, err = w.deps.Engine.RecomputeFrom(ctx, job.Args.TenantID, date)
+	var also []clock.Date
+	if job.Args.Also != "" {
+		d, err := clock.ParseDate(job.Args.Also)
+		if err != nil {
+			return river.JobCancel(fmt.Errorf("bad date %q: %w", job.Args.Also, err))
+		}
+		also = append(also, d)
+	}
+	_, err = w.deps.Engine.RecomputeFrom(ctx, job.Args.TenantID, date, also...)
 	return cancelIfRecipe(ctx, w.deps.Logger, err)
 }
 

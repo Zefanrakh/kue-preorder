@@ -4,11 +4,13 @@
 -- The shopping cutoff of each production date from..to: the earliest own
 -- cutoff among the orders counting for production (§15). The statuses come
 -- from orders.Status.CountsForProduction, so the rule lives in one place.
+-- The orders in except do not count: they are about to leave their day (§16).
 select production_date, min(shopping_cutoff_at)::timestamptz as cutoff
 from orders
 where tenant_id = sqlc.arg(tenant_id)
   and production_date between sqlc.arg(from_date) and sqlc.arg(to_date)
   and status = any(sqlc.arg(statuses)::text[])
+  and id <> all(sqlc.arg(except_ids)::uuid[])
 group by production_date
 order by production_date;
 
@@ -154,3 +156,45 @@ where o.tenant_id = sqlc.arg(tenant_id) and o.production_date = sqlc.arg(product
   and o.status = any(sqlc.arg(statuses)::text[]) and o.payment_status = any(sqlc.arg(payment_statuses)::text[])
 group by i.variant_id
 order by i.variant_id;
+
+-- name: InsertRescheduleRequest :one
+-- Returns no row when the key was used before: the caller reads what that
+-- request did.
+insert into reschedule_requests (id, tenant_id, idempotency_key, request, shift_days, new_date, reason_code, reason_text, created_by, created_at)
+values (sqlc.arg(id), sqlc.arg(tenant_id), sqlc.arg(idempotency_key), sqlc.arg(request), sqlc.narg(shift_days), sqlc.narg(new_date),
+        sqlc.arg(reason_code), sqlc.arg(reason_text), sqlc.arg(created_by), sqlc.arg(now))
+on conflict (tenant_id, idempotency_key) do nothing
+returning id;
+
+-- name: GetRescheduleRequest :one
+select id, request from reschedule_requests
+where tenant_id = sqlc.arg(tenant_id) and idempotency_key = sqlc.arg(idempotency_key);
+
+-- name: ListOrderReschedules :many
+-- What a request moved, by the old pickup time.
+select o.id, o.code, o.customer_id, o.customer_name, o.customer_phone, o.status, r.old_pickup_at, r.new_pickup_at,
+       r.old_production_date, r.new_production_date
+from order_reschedules r
+join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+where r.tenant_id = sqlc.arg(tenant_id) and r.request_id = sqlc.arg(request_id)
+order by r.old_pickup_at, o.code;
+
+-- name: UpdateOrderSchedule :exec
+-- The schedule locked at checkout changes only when the shop moves the
+-- order (§16). The DP deadline stays.
+update orders
+set pickup_at = sqlc.arg(pickup_at), production_start_at = sqlc.arg(production_start_at),
+    production_date = sqlc.arg(production_date), shopping_cutoff_at = sqlc.arg(shopping_cutoff_at),
+    balance_due_at = sqlc.arg(balance_due_at), updated_at = sqlc.arg(now)
+where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id);
+
+-- name: SupersedeOrderReschedules :exec
+-- A new move asks the customer again; the unanswered one no longer counts.
+update order_reschedules
+set customer_response = 'superseded', responded_at = sqlc.arg(now)::timestamptz
+where tenant_id = sqlc.arg(tenant_id) and order_id = sqlc.arg(order_id) and customer_response = 'pending';
+
+-- name: InsertOrderReschedule :exec
+insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by)
+values (sqlc.arg(tenant_id), sqlc.arg(request_id), sqlc.arg(order_id), sqlc.arg(old_pickup_at), sqlc.arg(new_pickup_at),
+        sqlc.arg(old_production_date), sqlc.arg(new_production_date), sqlc.arg(respond_by));
