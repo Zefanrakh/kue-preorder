@@ -20,7 +20,7 @@ setup: ## turn on the git hooks and install the TypeScript client's packages
 	git config core.hooksPath .githooks
 	cd api && npm ci --ignore-scripts
 
-check: ## the full quality gate, the same as .github/workflows/ci.yml; ends with one line to quote
+check: ## the full quality gate, the same as .github/workflows/ci.yml; ends with one `check:` line to quote
 	@MAKE="$(MAKE)" bash scripts/check.sh
 
 versions: ## local golangci-lint, sqlc and buf are the versions ci.yml pins

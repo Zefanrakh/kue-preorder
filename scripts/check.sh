@@ -6,9 +6,11 @@
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 make=${MAKE:-make}
+# Flags of the outer make, such as -i, must not turn a failed step into a passed one.
+unset MAKEFLAGS MFLAGS GNUMAKEFLAGS
 steps=(versions lint codegen test ts)
 
-log=$(mktemp)
+log=$(mktemp) || exit 1
 trap 'rm -f "$log"' EXIT
 commit=$(git rev-parse --short HEAD)
 [[ -n "$(git status --porcelain)" ]] && commit+=" + uncommitted changes"
@@ -27,13 +29,17 @@ for step in "${steps[@]}"; do
 done
 
 tests="tests not run"
-if [[ -s "$log" ]]; then
+if [[ "$failed" == test || " ${ran[*]:-} " == *" test "* ]]; then
   # Package lines only: "ok<tab>path" and "FAIL<tab>path", not "ok buf 1.73.0".
   ok=$(grep -cE $'^ok +\t' "$log")
-  bad=$(grep -E $'^FAIL\t' "$log" | cut -f2 | sed 's#^github.com/Zefanrakh/kue-preorder/##' | sort -u | tr '\n' ' ')
+  # "FAIL<tab>path<tab>1.2s" or "FAIL<tab>path [build failed]": the path only.
+  bad=$(awk -F'[\t ]' '/^FAIL\t/ { print $2 }' "$log" | sed 's#^github.com/Zefanrakh/kue-preorder/##' | sort -u | tr '\n' ' ')
   tests="test packages: $ok ok, $(wc -w <<< "$bad" | tr -d ' ') failed${bad:+ (${bad% })}"
-  # A test step that passed without running a package proves nothing.
-  ((ok == 0 && code == 0)) && { failed=test code=1; }
+  # A test step that passed without running a package, or with one that
+  # failed, proves nothing.
+  if ((code == 0)) && { ((ok == 0)) || [[ -n "$bad" ]]; }; then
+    failed=test code=1 ran=(versions lint codegen)
+  fi
 fi
 if [[ -z "$failed" ]]; then
   result="GREEN (${ran[*]})"

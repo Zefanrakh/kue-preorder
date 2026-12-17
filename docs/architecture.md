@@ -1423,7 +1423,7 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
 
 **Aturan menulis test** (dari lesson):
 - **Property test untuk aturan batas** (cutoff, tenggat, jam tutup) punya mode yang sengaja menggambar nilai di sekitar batas itu, karena rapid jarang mengenainya sendiri. Batas yang lebih sempit dari itu (misalnya satu menit) diberi contoh tetap (#61).
-- **Test konkurensi memaksa tabrakannya**, tidak hanya menjalankan goroutine bersamaan. Pegang kuncinya dari test, tunggu sampai semua pemanggil terlihat menunggu di `pg_locks`, baru lepaskan. Tanpa itu, kode yang kuncinya dihapus tetap lolos (#67). Query `pg_locks` dijalankan di transaksi yang memegang kunci, supaya tidak butuh koneksi tambahan.
+- **Test konkurensi memaksa tabrakannya**, tidak hanya menjalankan goroutine bersamaan. Pegang kuncinya dari test, tunggu sampai semua pemanggil terlihat menunggu di `pg_locks`, baru lepaskan. Tanpa itu, kode yang kuncinya dihapus tetap lolos (#67). Query `pg_locks` dijalankan di transaksi yang memegang kunci, supaya tidak butuh koneksi tambahan. Dengan pool 4 koneksi, paling banyak 3 pemanggil bisa menunggu.
 - **Pool test berisi 4 koneksi** (`dbtest`), sama seperti server 4 CPU dan runner CI. Kehabisan koneksi jadi terlihat di laptop juga, bukan baru di CI (#80, #82).
 - **Buktikan test bisa gagal:** rusak kodenya sebentar (mutasi) dan pastikan test yang dimaksud merah. Commit dulu sebelum mutasi.
 
