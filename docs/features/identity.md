@@ -102,5 +102,6 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Changelog
 
+- 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-03 · #69 · `AuthInterceptor.RequireRole`: token dan peran owner diperiksa sebelum body upload foto dibaca (celah API 5, ADR 0002).
 - 2026-12-02 · #66 · `StaffService`: staf masuk dengan email dan kata sandi dan ditambah lewat tautan undangan; ubah peran, cabut akses, owner terakhir dijaga, semua diaudit (`staff_members`, `staff_invites`, migrasi `00017`).

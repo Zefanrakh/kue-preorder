@@ -88,6 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-17 · #78 · NUL di semua teks katalog dibuang sebelum handler (`platform/rpctext`, §7), jadi tidak lagi menjadi error internal.
 - 2026-12-03 · #69 · `image_path` hanya menerima foto produk yang di-upload toko itu (port `Photos`, celah API 5, ADR 0002).
 - 2026-12-02 · #63 · Profil toko: `CatalogAdminService.Get/UpdateShopProfileSettings`, `StorefrontService.GetShopProfile`, tabel `shop_profiles` (celah API 3).

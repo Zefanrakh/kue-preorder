@@ -99,7 +99,7 @@ func work(ctx context.Context, cfg config.Config, logger *slog.Logger, tp trace.
 		return err
 	}
 	defer database.Close()
-	tenants, err := identity.ResolveSingleTenant(ctx, identitypg.NewRepository(database.Pool()))
+	tenants, err := identity.ResolveSingleTenant(ctx, identitypg.NewRepository(database))
 	if err != nil {
 		return fmt.Errorf("resolve tenant: %w", err)
 	}

@@ -80,7 +80,7 @@ func placed(t *testing.T, d *db.DB, at time.Time) orders.Order {
 func start(t *testing.T, d *db.DB, now time.Time) *outbox.Publisher {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
-	tenants, err := identity.ResolveSingleTenant(ctx, identitypg.NewRepository(d.Pool()))
+	tenants, err := identity.ResolveSingleTenant(ctx, identitypg.NewRepository(d))
 	noErr(t, err)
 	client, publisher, err := wire(d, tenants, payments.DevProvider{}, clock.NewFake(now), slog.New(slog.DiscardHandler), sdktrace.NewTracerProvider())
 	noErr(t, err)

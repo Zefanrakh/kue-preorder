@@ -157,11 +157,13 @@ Alur utama: pelanggan bayar DP → webhook Midtrans masuk ke `api` → order jad
 - Modul tidak pernah mengimpor paket `postgres/` milik modul lain. `cmd/` boleh, karena di sanalah semua adapter dirakit. (`internal/archtest`)
 - Waktu selalu lewat `platform/clock` (bukan `time.Now()`, `time.Since()`, atau `time.Until()` langsung), supaya cutoff dan tenggat bisa diuji. Zona bisnis selalu `clock.Jakarta`; `time.Local` dan `Time.Local()` dilarang, karena zona server bukan zona toko. Tanggal kalender WIB memakai `clock.Date`. (`forbidigo`)
 
-`depguard` dan `forbidigo` berjalan di golangci-lint. Dua aturan lainnya tidak bisa dinyatakan secara umum di `depguard`, jadi `internal/archtest` memeriksanya dari graf import hasil `go list`, termasuk import di file test.
+`depguard` dan `forbidigo` berjalan di golangci-lint. Dua aturan lainnya tidak bisa dinyatakan secara umum di `depguard`, jadi `internal/archtest` memeriksanya dari graf import hasil `go list`, termasuk import di file test. `archtest` juga menjaga repo tidak memakai pool langsung (lihat "Satu transaksi lintas modul").
 
 **Satu transaksi lintas modul** (sejak M2.4). Kadang satu unit kerja menyentuh tabel milik beberapa modul, misalnya order (milik `orders`) dan pembayaran pertamanya (milik `payments`), dan keduanya harus tersimpan atau batal bersama.
 - Service yang mengatur unit kerja itu memanggil `db.Tx(ctx, fn)` lewat interface `Transactor`.
 - Semua repo mengakses database lewat `db.Conn(ctx)`, jadi repo modul mana pun yang dipanggil di dalam `fn` otomatis ikut transaksi yang sama.
+  - Query yang langsung ke pool akan mengambil koneksi kedua selama transaksinya berjalan. Kalau cukup banyak transaksi berjalan bersamaan, semuanya saling menunggu koneksi (#80: empat hitungan ulang batch di server 4 CPU macet satu menit).
+  - `internal/archtest` menolak `Pool()` di seluruh `cmd/` dan `internal/` selain `platform/`, baik repo yang memintanya maupun `cmd/` yang memberikannya ke repo. `TestAPI_OneConnectionIsEnough` (`cmd/api`) menjalankan satu hari pesanan dengan pool berisi satu koneksi.
 - `InTx` milik repo, kalau dipanggil di dalam `Tx`, menjadi savepoint dari transaksi luar.
 - Hasilnya: setiap tabel tetap diurus modul pemiliknya, tidak ada modul yang mengimpor paket `postgres/` milik modul lain, dan domain tidak pernah menyentuh `pgx`.
 

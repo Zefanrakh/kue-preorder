@@ -11,13 +11,13 @@ import (
 
 // ShopProfile implements catalog.Repository.
 func (r *Repository) ShopProfile(ctx context.Context, tenantID uuid.UUID) (catalog.ShopProfile, error) {
-	row, err := r.q.GetShopProfile(ctx, tenantID)
+	row, err := r.q(ctx).GetShopProfile(ctx, tenantID)
 	return mapRow(row, err, toShopProfile)
 }
 
 // SaveShopProfile implements catalog.Repository.
 func (r *Repository) SaveShopProfile(ctx context.Context, tenantID uuid.UUID, in catalog.ShopProfileInput, at time.Time) (catalog.ShopProfile, error) {
-	row, err := r.q.UpsertShopProfile(ctx, UpsertShopProfileParams{
+	row, err := r.q(ctx).UpsertShopProfile(ctx, UpsertShopProfileParams{
 		TenantID: tenantID, Story: in.Story, Address: in.Address, MapsUrl: in.MapsURL, WhatsappPhone: in.WhatsAppPhone, Now: at,
 	})
 	return mapRow(row, err, toShopProfile)

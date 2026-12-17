@@ -76,6 +76,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
+- 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-02 · #60 · `ShopScheduleService.GetShopSchedule`: kalender publik storefront (celah API 2). Dokumen modul ini dibuat.
 - 2026-09-26 · #16 · Checkout memakai `Plan` saat order dibuat (M2.4).
 - 2026-09-26 · #15 · `Suggest`: tawaran waktu ambil lain (M2.3).
