@@ -7,7 +7,7 @@ git fetch -q origin 2>/dev/null || echo "! git fetch failed - offline? numbers b
 branch=$(git branch --show-current)
 base=origin/main
 
-printf '%s\n' "$(date '+%Y-%m-%d %H:%M') $(git rev-parse HEAD)" > .git/kp-session
+printf '%s\n' "$(date '+%Y-%m-%d %H:%M') $(git rev-parse HEAD)" > "$(git rev-parse --git-path kp-session)"
 echo "== kue-preorder · branch ${branch:-detached}"
 
 dirty=$(git status --porcelain | wc -l | tr -d ' ')
