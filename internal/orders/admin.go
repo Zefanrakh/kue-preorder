@@ -325,16 +325,8 @@ func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment
 	if err := v.Err(); err != nil {
 		return Order{}, err
 	}
-	if in.ProofPath != "" {
-		// Only a photo this shop uploaded as a proof: anything else would
-		// open another shop's photo, or nothing.
-		err := a.proofs.CheckPaymentProof(ctx, p.TenantID, in.ProofPath)
-		if errors.Is(err, apperr.ErrNotFound) {
-			return Order{}, &apperr.ValidationError{Fields: map[string]string{"proof_path": "Foto bukti tidak ditemukan. Upload ulang fotonya."}}
-		}
-		if err != nil {
-			return Order{}, err
-		}
+	if err := a.checkProof(ctx, p.TenantID, in.ProofPath); err != nil {
+		return Order{}, err
 	}
 	now := a.clock.Now()
 	err = a.tx.Tx(ctx, func(ctx context.Context) error {
@@ -398,6 +390,19 @@ func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment
 		return Order{}, err
 	}
 	return a.load(ctx, p.TenantID, code)
+}
+
+// checkProof accepts no photo, or one this shop uploaded as a proof:
+// anything else would open another shop's photo, or nothing.
+func (a *Admin) checkProof(ctx context.Context, tenant uuid.UUID, path string) error {
+	if path == "" {
+		return nil
+	}
+	err := a.proofs.CheckPaymentProof(ctx, tenant, path)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return &apperr.ValidationError{Fields: map[string]string{"proof_path": "Foto bukti tidak ditemukan. Upload ulang fotonya."}}
+	}
+	return err
 }
 
 // manualKind decides what a manual payment of amount is for, or why the
@@ -576,6 +581,9 @@ func (a *Admin) load(ctx context.Context, tenant uuid.UUID, code string) (Order,
 		return Order{}, err
 	}
 	if o.Payments, err = a.ledger.OrderPayments(ctx, tenant, o.ID); err != nil {
+		return Order{}, err
+	}
+	if o.Move, err = a.repo.LatestMove(ctx, tenant, o.ID); err != nil {
 		return Order{}, err
 	}
 	return o, nil

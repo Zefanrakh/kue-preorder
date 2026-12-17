@@ -15,7 +15,7 @@
 
 Uang yang masuk dan keluar untuk sebuah order, sebagai ledger:
 - tagihan online lewat provider;
-- pembayaran dan refund manual dengan buktinya;
+- pembayaran dan refund manual dengan buktinya, dan refund yang masih harus ditransfer;
 - aturan DP dan biaya admin per metode.
 
 Status bayar order dihitung dari ledger, bukan disimpan terpisah. Desain: §9.8, §14, §27.2 `docs/architecture.md`.
@@ -74,6 +74,7 @@ go test -race -tags=integration ./internal/payments/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-17 · #86 · Refund terutang: `Ledger.OweRefund`, `SettleRefund`, `RefundsOwed`, dan `OwedRefund`; `ExpirePending` melewatinya (M6.2, ADR 0004).
 - 2026-12-03 · #69 · `ManualProof.ProofPath` untuk foto bukti (celah API 5). Dokumen modul ini dibuat.
 - 2026-09-28 · d3db271 · Setelan pembayaran di CMS (M2.8b).
 - 2026-09-28 · e7edd68 · Pembayaran dan refund manual di ledger (M2.8a).

@@ -42,6 +42,9 @@ const (
 	// CustomerOrderServiceGetMyOrderProcedure is the fully-qualified name of the CustomerOrderService's
 	// GetMyOrder RPC.
 	CustomerOrderServiceGetMyOrderProcedure = "/kuepreorder.orders.v1.CustomerOrderService/GetMyOrder"
+	// CustomerOrderServiceAnswerRescheduleProcedure is the fully-qualified name of the
+	// CustomerOrderService's AnswerReschedule RPC.
+	CustomerOrderServiceAnswerRescheduleProcedure = "/kuepreorder.orders.v1.CustomerOrderService/AnswerReschedule"
 )
 
 // CustomerOrderServiceClient is a client for the kuepreorder.orders.v1.CustomerOrderService
@@ -59,6 +62,14 @@ type CustomerOrderServiceClient interface {
 	// GetMyOrder returns one of the caller's orders by its code; NotFound for
 	// anyone else's. A payment link the provider failed to make is made now.
 	GetMyOrder(context.Context, *connect.Request[v1.GetMyOrderRequest]) (*connect.Response[v1.GetMyOrderResponse], error)
+	// AnswerReschedule answers the shop moving one of the caller's orders to
+	// another day (§16): accept the new day, or decline it and give the order
+	// up. A declined order that was paid is cancelled with everything owed
+	// back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
+	// expires. The same answer again changes nothing. FailedPrecondition
+	// reasons: "nothing_to_answer", "already_answered", "answer_too_late",
+	// "already_in_production".
+	AnswerReschedule(context.Context, *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error)
 }
 
 // NewCustomerOrderServiceClient constructs a client for the
@@ -92,14 +103,22 @@ func NewCustomerOrderServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		answerReschedule: connect.NewClient[v1.AnswerRescheduleRequest, v1.AnswerRescheduleResponse](
+			httpClient,
+			baseURL+CustomerOrderServiceAnswerRescheduleProcedure,
+			connect.WithSchema(customerOrderServiceMethods.ByName("AnswerReschedule")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // customerOrderServiceClient implements CustomerOrderServiceClient.
 type customerOrderServiceClient struct {
-	placeOrder   *connect.Client[v1.PlaceOrderRequest, v1.PlaceOrderResponse]
-	listMyOrders *connect.Client[v1.ListMyOrdersRequest, v1.ListMyOrdersResponse]
-	getMyOrder   *connect.Client[v1.GetMyOrderRequest, v1.GetMyOrderResponse]
+	placeOrder       *connect.Client[v1.PlaceOrderRequest, v1.PlaceOrderResponse]
+	listMyOrders     *connect.Client[v1.ListMyOrdersRequest, v1.ListMyOrdersResponse]
+	getMyOrder       *connect.Client[v1.GetMyOrderRequest, v1.GetMyOrderResponse]
+	answerReschedule *connect.Client[v1.AnswerRescheduleRequest, v1.AnswerRescheduleResponse]
 }
 
 // PlaceOrder calls kuepreorder.orders.v1.CustomerOrderService.PlaceOrder.
@@ -117,6 +136,11 @@ func (c *customerOrderServiceClient) GetMyOrder(ctx context.Context, req *connec
 	return c.getMyOrder.CallUnary(ctx, req)
 }
 
+// AnswerReschedule calls kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule.
+func (c *customerOrderServiceClient) AnswerReschedule(ctx context.Context, req *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error) {
+	return c.answerReschedule.CallUnary(ctx, req)
+}
+
 // CustomerOrderServiceHandler is an implementation of the
 // kuepreorder.orders.v1.CustomerOrderService service.
 type CustomerOrderServiceHandler interface {
@@ -132,6 +156,14 @@ type CustomerOrderServiceHandler interface {
 	// GetMyOrder returns one of the caller's orders by its code; NotFound for
 	// anyone else's. A payment link the provider failed to make is made now.
 	GetMyOrder(context.Context, *connect.Request[v1.GetMyOrderRequest]) (*connect.Response[v1.GetMyOrderResponse], error)
+	// AnswerReschedule answers the shop moving one of the caller's orders to
+	// another day (§16): accept the new day, or decline it and give the order
+	// up. A declined order that was paid is cancelled with everything owed
+	// back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
+	// expires. The same answer again changes nothing. FailedPrecondition
+	// reasons: "nothing_to_answer", "already_answered", "answer_too_late",
+	// "already_in_production".
+	AnswerReschedule(context.Context, *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error)
 }
 
 // NewCustomerOrderServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -161,6 +193,13 @@ func NewCustomerOrderServiceHandler(svc CustomerOrderServiceHandler, opts ...con
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	customerOrderServiceAnswerRescheduleHandler := connect.NewUnaryHandler(
+		CustomerOrderServiceAnswerRescheduleProcedure,
+		svc.AnswerReschedule,
+		connect.WithSchema(customerOrderServiceMethods.ByName("AnswerReschedule")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.orders.v1.CustomerOrderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CustomerOrderServicePlaceOrderProcedure:
@@ -169,6 +208,8 @@ func NewCustomerOrderServiceHandler(svc CustomerOrderServiceHandler, opts ...con
 			customerOrderServiceListMyOrdersHandler.ServeHTTP(w, r)
 		case CustomerOrderServiceGetMyOrderProcedure:
 			customerOrderServiceGetMyOrderHandler.ServeHTTP(w, r)
+		case CustomerOrderServiceAnswerRescheduleProcedure:
+			customerOrderServiceAnswerRescheduleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -188,4 +229,8 @@ func (UnimplementedCustomerOrderServiceHandler) ListMyOrders(context.Context, *c
 
 func (UnimplementedCustomerOrderServiceHandler) GetMyOrder(context.Context, *connect.Request[v1.GetMyOrderRequest]) (*connect.Response[v1.GetMyOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.CustomerOrderService.GetMyOrder is not implemented"))
+}
+
+func (UnimplementedCustomerOrderServiceHandler) AnswerReschedule(context.Context, *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule is not implemented"))
 }

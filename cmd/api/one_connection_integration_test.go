@@ -69,6 +69,12 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 			IdempotencyKey: uuid.NewString(), Move: shift(1), Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_SHOP_CLOSED,
 			Orders: []*ordersv1.RescheduleItem{{Code: o.GetCode(), PickupAt: o.GetSchedule().GetPickupAt()}},
 		}))
+		if err != nil {
+			return err
+		}
+		_, err = orders.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{
+			Code: o.GetCode(), Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED, Note: "Lewat WhatsApp",
+		}))
 		return err
 	})
 	step("compute the batch", func(ctx context.Context) error {

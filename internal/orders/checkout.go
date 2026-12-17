@@ -51,6 +51,9 @@ type Ledger interface {
 	AddManual(ctx context.Context, tenantID uuid.UUID, p payments.Payment, at time.Time) error
 	AttachInvoice(ctx context.Context, tenantID, paymentID uuid.UUID, inv payments.Invoice, at time.Time) error
 	OrderPayments(ctx context.Context, tenantID, orderID uuid.UUID) ([]payments.Payment, error)
+	OweRefund(ctx context.Context, tenantID, orderID uuid.UUID, amountIDR int64, at time.Time) error
+	SettleRefund(ctx context.Context, tenantID, paymentID uuid.UUID, proof payments.ManualProof, at time.Time) error
+	RefundsOwed(ctx context.Context, tenantID uuid.UUID, limit int32) ([]payments.Payment, error)
 	ExpirePending(ctx context.Context, tenantID, orderID uuid.UUID, at time.Time) (int64, error)
 }
 
@@ -115,6 +118,11 @@ type Repository interface {
 	// FindReschedule returns the request first sent with key and what it
 	// moved, by old pickup time, without what the customers paid.
 	FindReschedule(ctx context.Context, tenantID, key uuid.UUID) (string, []RescheduledOrder, error)
+	// LatestMove returns the move that counts for an order, or nil when the
+	// shop never moved it. Answer records the customer's answer to a move;
+	// it returns false when the move already had one.
+	LatestMove(ctx context.Context, tenantID, orderID uuid.UUID) (*OrderMove, error)
+	Answer(ctx context.Context, tenantID, moveID uuid.UUID, answer MoveAnswer, at time.Time) (bool, error)
 	// MoveOrder stores an order's new schedule and its place in move r,
 	// waiting for the customer's answer; an answer still awaited for an
 	// earlier move is superseded.

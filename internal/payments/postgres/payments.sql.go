@@ -76,7 +76,7 @@ func (q *Queries) DeletePaymentMethodFee(ctx context.Context, arg DeletePaymentM
 const expirePendingPayments = `-- name: ExpirePendingPayments :execrows
 update payments
 set status = 'expired', updated_at = $1
-where tenant_id = $2 and order_id = $3 and status = 'pending'
+where tenant_id = $2 and order_id = $3 and status = 'pending' and kind <> 'refund'
 `
 
 type ExpirePendingPaymentsParams struct {
@@ -86,7 +86,7 @@ type ExpirePendingPaymentsParams struct {
 }
 
 // Closes an order's open invoices once they are no longer wanted: paid
-// another way, or the order ended.
+// another way, or the order ended. A refund the shop owes is no invoice.
 func (q *Queries) ExpirePendingPayments(ctx context.Context, arg ExpirePendingPaymentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, expirePendingPayments, arg.Now, arg.TenantID, arg.OrderID)
 	if err != nil {
@@ -213,6 +213,56 @@ func (q *Queries) OrderPayments(ctx context.Context, arg OrderPaymentsParams) ([
 	return items, nil
 }
 
+const refundsOwed = `-- name: RefundsOwed :many
+select id, tenant_id, order_id, kind, provider, external_id, amount_idr, fee_idr, status, expires_at, paid_at, raw, created_at, updated_at, checkout_url, method from payments
+where tenant_id = $1 and kind = 'refund' and status = 'pending'
+order by created_at, id
+limit $2
+`
+
+type RefundsOwedParams struct {
+	TenantID uuid.UUID
+	MaxRows  int32
+}
+
+// Oldest first.
+func (q *Queries) RefundsOwed(ctx context.Context, arg RefundsOwedParams) ([]Payment, error) {
+	rows, err := q.db.Query(ctx, refundsOwed, arg.TenantID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Payment{}
+	for rows.Next() {
+		var i Payment
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.OrderID,
+			&i.Kind,
+			&i.Provider,
+			&i.ExternalID,
+			&i.AmountIdr,
+			&i.FeeIdr,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.PaidAt,
+			&i.Raw,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CheckoutUrl,
+			&i.Method,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPaymentInvoice = `-- name: SetPaymentInvoice :execrows
 update payments
 set external_id = $1, checkout_url = $2, updated_at = $3
@@ -232,6 +282,33 @@ func (q *Queries) SetPaymentInvoice(ctx context.Context, arg SetPaymentInvoicePa
 		arg.ExternalID,
 		arg.CheckoutUrl,
 		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const settleRefund = `-- name: SettleRefund :execrows
+update payments
+set status = 'paid', paid_at = $1::timestamptz, raw = $2::jsonb, updated_at = $1::timestamptz
+where tenant_id = $3 and id = $4 and kind = 'refund' and status = 'pending'
+`
+
+type SettleRefundParams struct {
+	Now      time.Time
+	Raw      []byte
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// A refund owed is paid once the owner has transferred it, with its proof.
+func (q *Queries) SettleRefund(ctx context.Context, arg SettleRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleRefund,
+		arg.Now,
+		arg.Raw,
 		arg.TenantID,
 		arg.ID,
 	)

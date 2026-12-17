@@ -195,6 +195,21 @@ set customer_response = 'superseded', responded_at = sqlc.arg(now)::timestamptz
 where tenant_id = sqlc.arg(tenant_id) and order_id = sqlc.arg(order_id) and customer_response = 'pending';
 
 -- name: InsertOrderReschedule :exec
-insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by)
+insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date)
 values (sqlc.arg(tenant_id), sqlc.arg(request_id), sqlc.arg(order_id), sqlc.arg(old_pickup_at), sqlc.arg(new_pickup_at),
-        sqlc.arg(old_production_date), sqlc.arg(new_production_date), sqlc.arg(respond_by));
+        sqlc.arg(old_production_date), sqlc.arg(new_production_date));
+
+-- name: LatestOrderReschedule :one
+-- The move that counts for an order: the last one, whose answer the shop
+-- waits for or has.
+select r.id, r.old_pickup_at, r.new_pickup_at, r.customer_response, r.respond_by, r.responded_at, q.reason_code, q.reason_text
+from order_reschedules r
+join reschedule_requests q on q.tenant_id = r.tenant_id and q.id = r.request_id
+where r.tenant_id = sqlc.arg(tenant_id) and r.order_id = sqlc.arg(order_id) and r.customer_response <> 'superseded'
+order by q.created_at desc, r.id desc
+limit 1;
+
+-- name: AnswerOrderReschedule :execrows
+update order_reschedules
+set customer_response = sqlc.arg(customer_response), responded_at = sqlc.arg(now)::timestamptz
+where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id) and customer_response = 'pending';

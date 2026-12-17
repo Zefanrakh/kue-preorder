@@ -16,7 +16,9 @@ import "kuepreorder/orders/v1/orders.proto";
 // "illegal_transition", "payments_closed", "nothing_owed",
 // "order_not_open", "balance_not_due", "not_forfeitable",
 // "nothing_to_refund", "already_paid", "cannot_reschedule",
-// "order_changed", "idempotency_key_reused". Money is int64 rupiah.
+// "order_changed", "idempotency_key_reused", "nothing_to_answer",
+// "already_answered", "answer_too_late", "already_in_production",
+// "no_refund_owed". Money is int64 rupiah.
 service OrderAdminService {
   // ListOrders lists the orders produced in a range of dates, by pickup
   // time, at most 200.
@@ -66,6 +68,20 @@ service OrderAdminService {
   rpc RescheduleOrders(RescheduleOrdersRequest) returns (RescheduleOrdersResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // RecordRescheduleAnswer records an answer the customer gave the shop,
+  // such as on WhatsApp, with the effects of
+  // CustomerOrderService.AnswerReschedule. Audited. Owner only.
+  rpc RecordRescheduleAnswer(RecordRescheduleAnswerRequest) returns (RecordRescheduleAnswerResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // ListRefundsOwed lists what the shop still has to transfer back, oldest
+  // first, at most 200. Owner only.
+  rpc ListRefundsOwed(ListRefundsOwedRequest) returns (ListRefundsOwedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // RecordRefund records that the refund an order is owed has been
+  // transferred. Transfer first, then record it. Audited. Owner only.
+  rpc RecordRefund(RecordRefundRequest) returns (RecordRefundResponse);
 }
 
 // StaffOrderSummary is an order as the staff's list shows it.
@@ -265,4 +281,47 @@ message RescheduleOrdersRequest {
 message RescheduleOrdersResponse {
   // By old pickup time.
   repeated RescheduledOrder orders = 1;
+}
+
+message RecordRescheduleAnswerRequest {
+  string code = 1;
+  // ACCEPTED or DECLINED.
+  RescheduleAnswer answer = 2;
+  // Required, up to 500 characters: how the customer answered. It is the
+  // audit reason.
+  string note = 3;
+}
+
+message RecordRescheduleAnswerResponse {
+  Order order = 1;
+}
+
+message ListRefundsOwedRequest {}
+
+// OwedRefund is money the shop has to transfer back to a customer.
+message OwedRefund {
+  string code = 1;
+  string customer_name = 2;
+  // E.164, such as "+6281234567890".
+  string customer_phone = 3;
+  int64 amount_idr = 4;
+  google.protobuf.Timestamp since = 5;
+}
+
+message ListRefundsOwedResponse {
+  repeated OwedRefund refunds = 1;
+}
+
+message RecordRefundRequest {
+  string code = 1;
+  // Required, up to 100 characters: the transfer's reference number.
+  string reference = 2;
+  // Required, up to 500 characters. It is the audit reason.
+  string note = 3;
+  // Optional: a photo of the transfer, as in RecordManualPaymentRequest.
+  string proof_path = 4;
+}
+
+message RecordRefundResponse {
+  Order order = 1;
 }

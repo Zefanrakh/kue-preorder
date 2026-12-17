@@ -203,6 +203,9 @@ func (c *Checkout) withPayments(ctx context.Context, tenant uuid.UUID, o Order) 
 		return Order{}, err
 	}
 	o.Payments = ps
+	if o.Move, err = c.repo.LatestMove(ctx, tenant, o.ID); err != nil {
+		return Order{}, err
+	}
 	c.ensureInvoices(ctx, tenant, &o)
 	return o, nil
 }
@@ -219,7 +222,8 @@ func (c *Checkout) ensureInvoices(ctx context.Context, tenant uuid.UUID, o *Orde
 
 // invoicer asks the provider for the invoice of every pending payment of an
 // order that has none yet and is still open. The provider's idempotency per
-// payment keeps retries from billing twice.
+// payment keeps retries from billing twice. A refund the shop owes is
+// pending too, but is nothing to bill.
 type invoicer struct {
 	provider payments.Provider
 	ledger   Ledger
@@ -232,7 +236,7 @@ func (v invoicer) ensure(ctx context.Context, tenant uuid.UUID, o *Order) error 
 	var errs []error
 	for i := range o.Payments {
 		p := &o.Payments[i]
-		if p.State != payments.StatePending || p.CheckoutURL != "" || (p.ExpiresAt != nil && !p.ExpiresAt.After(now)) {
+		if p.Kind == payments.KindRefund || p.State != payments.StatePending || p.CheckoutURL != "" || (p.ExpiresAt != nil && !p.ExpiresAt.After(now)) {
 			continue
 		}
 		inv, err := v.provider.CreateInvoice(ctx, payments.InvoiceRequest{

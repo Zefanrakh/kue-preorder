@@ -62,6 +62,32 @@ func (q *Queries) ActiveOrderDays(ctx context.Context, arg ActiveOrderDaysParams
 	return items, nil
 }
 
+const answerOrderReschedule = `-- name: AnswerOrderReschedule :execrows
+update order_reschedules
+set customer_response = $1, responded_at = $2::timestamptz
+where tenant_id = $3 and id = $4 and customer_response = 'pending'
+`
+
+type AnswerOrderRescheduleParams struct {
+	CustomerResponse string
+	Now              time.Time
+	TenantID         uuid.UUID
+	ID               uuid.UUID
+}
+
+func (q *Queries) AnswerOrderReschedule(ctx context.Context, arg AnswerOrderRescheduleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, answerOrderReschedule,
+		arg.CustomerResponse,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const batchCutoffs = `-- name: BatchCutoffs :many
 
 select production_date, min(shopping_cutoff_at)::timestamptz as cutoff
@@ -493,9 +519,9 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 }
 
 const insertOrderReschedule = `-- name: InsertOrderReschedule :exec
-insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by)
+insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date)
 values ($1, $2, $3, $4, $5,
-        $6, $7, $8)
+        $6, $7)
 `
 
 type InsertOrderRescheduleParams struct {
@@ -506,7 +532,6 @@ type InsertOrderRescheduleParams struct {
 	NewPickupAt       time.Time
 	OldProductionDate pgtype.Date
 	NewProductionDate pgtype.Date
-	RespondBy         time.Time
 }
 
 func (q *Queries) InsertOrderReschedule(ctx context.Context, arg InsertOrderRescheduleParams) error {
@@ -518,7 +543,6 @@ func (q *Queries) InsertOrderReschedule(ctx context.Context, arg InsertOrderResc
 		arg.NewPickupAt,
 		arg.OldProductionDate,
 		arg.NewProductionDate,
-		arg.RespondBy,
 	)
 	return err
 }
@@ -562,6 +586,49 @@ func (q *Queries) InsertRescheduleRequest(ctx context.Context, arg InsertResched
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const latestOrderReschedule = `-- name: LatestOrderReschedule :one
+select r.id, r.old_pickup_at, r.new_pickup_at, r.customer_response, r.respond_by, r.responded_at, q.reason_code, q.reason_text
+from order_reschedules r
+join reschedule_requests q on q.tenant_id = r.tenant_id and q.id = r.request_id
+where r.tenant_id = $1 and r.order_id = $2 and r.customer_response <> 'superseded'
+order by q.created_at desc, r.id desc
+limit 1
+`
+
+type LatestOrderRescheduleParams struct {
+	TenantID uuid.UUID
+	OrderID  uuid.UUID
+}
+
+type LatestOrderRescheduleRow struct {
+	ID               uuid.UUID
+	OldPickupAt      time.Time
+	NewPickupAt      time.Time
+	CustomerResponse string
+	RespondBy        *time.Time
+	RespondedAt      *time.Time
+	ReasonCode       string
+	ReasonText       string
+}
+
+// The move that counts for an order: the last one, whose answer the shop
+// waits for or has.
+func (q *Queries) LatestOrderReschedule(ctx context.Context, arg LatestOrderRescheduleParams) (LatestOrderRescheduleRow, error) {
+	row := q.db.QueryRow(ctx, latestOrderReschedule, arg.TenantID, arg.OrderID)
+	var i LatestOrderRescheduleRow
+	err := row.Scan(
+		&i.ID,
+		&i.OldPickupAt,
+		&i.NewPickupAt,
+		&i.CustomerResponse,
+		&i.RespondBy,
+		&i.RespondedAt,
+		&i.ReasonCode,
+		&i.ReasonText,
+	)
+	return i, err
 }
 
 const listCustomerOrders = `-- name: ListCustomerOrders :many
