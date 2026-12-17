@@ -48,7 +48,9 @@ const (
 // cacheControl is how long a browser or CDN may keep a photo of purpose
 // p. Paths are never reused, so a product photo may be kept for a year. A
 // payment proof can show bank details and is opened on shared kitchen
-// devices, so it is never kept.
+// devices, so it must never be kept. Storage does not send this value on a
+// signed link, though: whoever opens the link has to fetch it with
+// cache "no-store" (§9.10).
 func (p Purpose) cacheControl() string {
 	if p == PurposePaymentProof {
 		return "no-store"

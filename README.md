@@ -12,7 +12,7 @@ Status: **M0 (fondasi) selesai**: skeleton + `platform`, migrasi awal + sqlc, ko
 
 | Tool | Versi | Untuk |
 |---|---|---|
-| Go | 1.26 (`go.mod` memasang toolchain go1.26.12 otomatis; Go lokal yang lebih baru juga boleh) | build dan test |
+| Go | 1.26 (`go.mod` memasang toolchain go1.26.12 otomatis; Go lokal yang lebih baru juga boleh; kalau 1.27.x, minimal go1.27.5 supaya govulncheck lolos) | build dan test |
 | golangci-lint | v2.15.0 (v2.13.x tidak bisa membaca paket Go 1.27.3) | lint |
 | goose | v3.28.0 | migrasi |
 | buf | v1.73.0 | kontrak API (mulai M0.3) |
@@ -143,6 +143,8 @@ buf lint && buf format --diff --exit-code && buf breaking --against '.git#branch
 go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...          # celah keamanan yang sudah dikenal
 (cd api && npm ci && npm audit signatures && npm run typecheck)  # client TS lolos tsc strict
 ```
+
+Di Windows, jalankan integration test tanpa `make` dengan `TESTCONTAINERS_RYUK_DISABLED=true` di depannya (`make` sudah menyetelnya). Pembersih container testcontainers (Ryuk) tidak bisa menyala di Docker Desktop Windows, dan test-nya gagal setelah beberapa menit dengan pesan `reaper: … wait until ready`.
 
 ## CI
 

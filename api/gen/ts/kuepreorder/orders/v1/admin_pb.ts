@@ -473,6 +473,10 @@ export const OrderAdminService: GenService<{
    * without a photo, or not of this order, is NotFound. When Storage is
    * down or not set up, Unavailable.
    *
+   * The photo can show bank details and Storage sends no Cache-Control on
+   * the link: fetch it with `cache: "no-store"` and show the blob, never the
+   * link itself in an <img> or a tab.
+   *
    * @generated from rpc kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl
    */
   getPaymentProofUrl: {
