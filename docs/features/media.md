@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002).
+- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76).
 - **Berikutnya:**
   - layar C2 dan C3 di `web/` (M5, menunggu desain disetujui);
   - job worker yang membersihkan foto yang tidak terpakai.
@@ -11,6 +11,7 @@
   - Kunci `sb_secret_…` tidak boleh menjadi bearer token (Traps 2).
   - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB, dengan batas yang dihitung untuk JSON (Traps 3).
   - Token, peran owner, dan jumlah upload dicek sebelum body dibaca, dalam urutan itu (Traps 4).
+  - Signed URL tidak membawa `no-store`: client yang harus mengambil foto bukti tanpa cache (Traps 5, ADR 0003).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -128,7 +129,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Jangan memasang handler `MediaService` langsung ke mux.
 5. **`no-store` di objek tidak sampai ke browser lewat signed URL.**
    - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
-   - Yang mencegah foto bukti tertinggal di perangkat adalah client: `fetch(url, { cache: "no-store" })`, lalu blob.
+   - Yang mencegah foto bukti tertinggal di perangkat adalah client: `fetch(url, { cache: "no-store" })`, lalu blob. Service worker juga tidak boleh menyimpannya (ADR 0003).
 
 ## Changelog
 

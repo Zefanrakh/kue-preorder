@@ -144,7 +144,7 @@ go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...          # celah keamanan 
 (cd api && npm ci && npm audit signatures && npm run typecheck)  # client TS lolos tsc strict
 ```
 
-Di Windows, jalankan integration test tanpa `make` dengan `TESTCONTAINERS_RYUK_DISABLED=true` di depannya (`make` sudah menyetelnya). Pembersih container testcontainers (Ryuk) tidak bisa menyala di Docker Desktop Windows, dan test-nya gagal setelah beberapa menit dengan pesan `reaper: … wait until ready`.
+Di Windows, jalankan integration test tanpa `make` dengan `TESTCONTAINERS_RYUK_DISABLED=true` di depannya di Git Bash, atau `$env:TESTCONTAINERS_RYUK_DISABLED = 'true'` dulu di PowerShell (`make` sudah menyetelnya). Pembersih container testcontainers (Ryuk) tidak bisa menyala di Docker Desktop Windows, dan test-nya gagal setelah beberapa menit dengan pesan `reaper: … wait until ready`.
 
 ## CI
 

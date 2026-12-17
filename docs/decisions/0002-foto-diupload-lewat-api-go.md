@@ -1,6 +1,6 @@
 # 0002. Foto di-upload lewat API Go ke Supabase Storage, dan path-nya hanya diterima kalau tercatat
 
-- **Status:** diterima
+- **Status:** diterima; kalimat tentang `no-store` di butir 5 digantikan oleh 0003
 - **Tanggal:** 2026-12-03
 - **Pemutus:** [Operator]
 - **Relasi:** §9.10, §14, §28 architecture.md; `docs/screens.md` C2, C3, dan "Celah API" no. 5; issue #68
@@ -29,7 +29,7 @@
    - `image_path` produk dan `proof_path` pembayaran manual hanya diterima kalau path itu tercatat untuk tenant dan tujuan yang sama. Selain itu ditolak dengan pesan per field.
    - Pemeriksaannya lewat port: `catalog.Photos` dan `orders.Proofs`, yang diimplementasikan `media.Service`.
 4. **Simpan dulu, catat kemudian.** Kalau Storage gagal, tidak ada yang dicatat. Kalau pencatatan gagal, yang tersisa hanya file yatim di Storage.
-5. **Foto tidak pernah ditimpa** (`x-upsert: false`, path selalu baru), jadi foto produk boleh di-cache setahun. Foto bukti disimpan dengan `no-store`, dan CMS mengambilnya dengan `cache: "no-store"` (lihat "Perlu dijaga").
+5. **Foto tidak pernah ditimpa** (`x-upsert: false`, path selalu baru), jadi foto produk boleh di-cache setahun. Foto bukti memakai `no-store`.
 6. **Upload ke Storage tidak lewat `outbox`.** Aturan proyek meminta efek lintas sistem ditulis ke `outbox` dalam transaksi yang sama. Upload tidak termasuk, karena byte foto datang bersama request dan hasilnya adalah jawaban request itu. Tidak ada efek yang perlu diulang nanti, dan kalau Storage gagal tidak ada data yang perlu dibatalkan.
 7. **Metadata kamera dibuang di browser.** CMS meng-encode ulang foto sebelum upload, dan server menyimpan byte apa adanya.
 8. **Nama env menjadi `SUPABASE_SECRET_KEY`.** Sebelumnya nama yang direncanakan `SUPABASE_SERVICE_ROLE_KEY`; nama baru sesuai rencana pindah ke kunci baru `sb_secret_…` menjelang go-live (§8).
@@ -56,7 +56,6 @@
   - Foto toko lain dan path yang tidak pernah di-upload tidak bisa dipakai, karena database ikut menjaga tenant di path.
 - **Perlu dijaga:**
   - **Bucket dibuat sekali di dashboard Supabase** (README "Storage"), dengan jenis file yang sama dan batas ukuran 6 MB. Batas itu hanya pengaman: Go sudah membatasi 5 MiB, sekitar 5,24 MB, jadi foto yang lolos Go tidak ditolak Storage.
-  - **Cache browser untuk foto bukti** (ditambahkan 2026-12-17, setelah diuji ke Storage asli): GET lewat signed URL tidak membawa `Cache-Control` walaupun objeknya disimpan dengan `no-store`. Jadi client yang harus meminta `cache: "no-store"` saat mengambil foto, dan tidak memasang tautannya di `src`.
   - **Client lain selain CMS** wajib membuang metadata kamera sendiri sebelum upload foto produk. Server tidak melakukannya.
   - Production wajib punya `SUPABASE_SECRET_KEY`.
   - **Foto yang tidak terpakai** (di-upload lalu batal, atau diganti) tetap ada di Storage. Pembersihannya menyusul sebagai job worker.

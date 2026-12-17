@@ -56,8 +56,9 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("storage: HTTP %d (%s): %s", e.Status, e.Code, e.Message)
 }
 
-// Put stores body at path in bucket, served later with cacheControl. A path
-// that exists already is an error, never an overwrite.
+// Put stores body at path in bucket with cacheControl, which Storage sends
+// with a public object but not on a signed link (ADR 0003). A path that
+// exists already is an error, never an overwrite.
 func (c *Client) Put(ctx context.Context, bucket, path, contentType, cacheControl string, body []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/object/"+objectPath(bucket, path), bytes.NewReader(body))
 	if err != nil {
