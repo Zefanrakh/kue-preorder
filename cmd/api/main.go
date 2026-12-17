@@ -55,6 +55,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/httpserver"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/log"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/ratelimit"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/rpctext"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/storage"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/telemetry"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/webhook"
@@ -305,7 +306,7 @@ var cacheable = map[string]time.Duration{
 // newHandler builds every route with the middleware order production uses:
 //
 //	CorrelationID → Recover → ClientIP → CacheControl → mux
-//	Connect: tracing → rate limit → auth → handler; a panic becomes Internal
+//	Connect: tracing → rate limit → auth → NUL dropped → handler; a panic becomes Internal
 //
 // Tracing runs first so refused requests are traced too; the rate limit runs
 // before auth so a flood costs no token verification.
@@ -319,7 +320,7 @@ func newHandler(d handlerDeps) (http.Handler, error) {
 	}
 	auth := identityrpc.NewAuthInterceptor(d.verifier, d.logger)
 	connectOpts := []connect.HandlerOption{
-		connect.WithInterceptors(tracing, d.limiter.Interceptor(), auth),
+		connect.WithInterceptors(tracing, d.limiter.Interceptor(), auth, rpctext.Interceptor()),
 		httpserver.ConnectRecover(d.logger),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	}
