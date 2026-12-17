@@ -11,7 +11,7 @@ export TESTCONTAINERS_RYUK_DISABLED := true
 endif
 # Tools run with `go run` take their version from ci.yml, so the two cannot drift.
 ci_tool = $(shell grep -oE '$(1)@v[0-9.]+' .github/workflows/ci.yml | head -1)
-.PHONY: help setup check versions lint test test-changed codegen eod session-start session-close
+.PHONY: help setup check versions lint test test-changed codegen ts eod session-start session-close
 
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -20,9 +20,8 @@ setup: ## turn on the git hooks and install the TypeScript client's packages
 	git config core.hooksPath .githooks
 	cd api && npm ci --ignore-scripts
 
-check: versions lint codegen test ## the full quality gate, the same as .github/workflows/ci.yml
-	cd api && npm audit signatures
-	cd api && npm run typecheck
+check: ## the full quality gate, the same as .github/workflows/ci.yml; ends with one `check:` line to quote
+	@MAKE="$(MAKE)" bash scripts/check.sh
 
 versions: ## local golangci-lint, sqlc and buf are the versions ci.yml pins
 	@bash scripts/check-versions.sh
@@ -44,11 +43,15 @@ codegen: ## generated code is committed, the contract is clean, the workflows pa
 	sqlc diff
 	buf lint
 	buf format --diff --exit-code
-	buf breaking --against ".git#ref=$(BASE)"
+	buf breaking --against "$$(git rev-parse --git-common-dir)#format=git,ref=$(BASE)"
 	buf generate
 	@if [ -n "$$(git status --porcelain -- api/gen)" ]; then git status --short -- api/gen; \
 	  echo "api/gen is out of date: run 'buf generate' and commit the result"; exit 1; fi
 	go run $(call ci_tool,github.com/rhysd/actionlint/cmd/actionlint)
+
+ts: ## the TypeScript client: registry signatures, strict typecheck
+	cd api && npm audit signatures
+	cd api && npm run typecheck
 
 eod: ## project state in a few lines, without tokens
 	@bash scripts/eod.sh

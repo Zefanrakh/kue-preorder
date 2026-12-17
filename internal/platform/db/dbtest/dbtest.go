@@ -120,11 +120,16 @@ func pinDockerHost(ctx context.Context) {
 	}
 }
 
+// maxConns is the size of New's pool: what pgx gives a server with 4 CPUs,
+// and CI's runner. On a bigger laptop pgx's default hides code that needs
+// more connections than such a server has (#80, #82).
+const maxConns = 4
+
 // New returns a pool on a fresh database migrated to the latest version. The
 // database is dropped when the test ends.
 func New(t *testing.T) *db.DB {
 	t.Helper()
-	return open(t)
+	return open(t, maxConns)
 }
 
 // NewOneConnection is New with a pool of a single connection: code that
@@ -133,13 +138,13 @@ func New(t *testing.T) *db.DB {
 // a deadline.
 func NewOneConnection(t *testing.T) *db.DB {
 	t.Helper()
-	return open(t, func(cfg *pgxpool.Config) { cfg.MaxConns = 1 })
+	return open(t, 1)
 }
 
-func open(t *testing.T, opts ...db.Option) *db.DB {
+func open(t *testing.T, conns int32) *db.DB {
 	t.Helper()
 	name := createDatabase(t, templateName)
-	d, err := db.Open(t.Context(), urlFor(name), opts...)
+	d, err := db.Open(t.Context(), urlFor(name), func(cfg *pgxpool.Config) { cfg.MaxConns = conns })
 	if err != nil {
 		t.Fatalf("dbtest: open %s: %v", name, err)
 	}

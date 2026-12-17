@@ -18,7 +18,8 @@ while (($#)); do
   esac
 done
 branch=$(git branch --show-current)
-read -r d t start_sha 2>/dev/null < .git/kp-session || true
+marker=$(git rev-parse --git-path kp-session) # in a worktree .git is a file
+read -r d t start_sha 2>/dev/null < "$marker" || true
 started=${d:+$d $t}
 [[ -z "${start_sha:-}" ]] && start_sha=$(git merge-base HEAD origin/main 2>/dev/null)
 
@@ -69,15 +70,20 @@ if ((apply)) && [[ -n "$pr" ]]; then
   if grep -q '<fill>' <<<"$log"; then
     echo "!  not written to PR #$pr: fill --done, --tests and --next first"; warn=1
   else
-    gh pr view "$pr" --json body -q .body > .git/kp-pr-body
-    LOG="$log" awk '
+    # Read in full first: a failed read must not write a body with only the log.
+    if old=$(gh pr view "$pr" --json body -q .body) && new=$(LOG="$log" awk '
       /^## Session log/ { print ENVIRON["LOG"]; skip=1; done=1; next }
       /^## / { skip=0 }
       !skip { print }
-      END { if (!done) { print ""; print ENVIRON["LOG"] } }' .git/kp-pr-body > .git/kp-pr-body.new
-    gh pr edit "$pr" --body-file .git/kp-pr-body.new >/dev/null && echo "ok Session log written to PR #$pr"
-    rm -f .git/kp-pr-body .git/kp-pr-body.new
+      END { if (!done) { print ""; print ENVIRON["LOG"] } }' <<<"$old") \
+      && gh pr edit "$pr" --body-file - <<<"$new" >/dev/null; then
+      echo "ok Session log written to PR #$pr"
+    else
+      echo "!  Session log not written to PR #$pr - paste it by hand"; warn=1
+    fi
   fi
+elif ((apply)); then
+  echo "!  Session log not written: no PR found (gh installed and logged in? branch pushed?)"; warn=1
 elif [[ -n "$pr" ]]; then
   echo "-> paste this into PR #$pr, or run again with --apply"
 fi
@@ -86,8 +92,8 @@ fi
 if [[ -n "$lesson" && "$lesson" != "none" ]] && command -v gh >/dev/null 2>&1; then
   body=$(printf 'Branch: %s%s\nFrom: make session-close\n\n%s\n' "$branch" "${pr:+ · PR #$pr}" "$lesson")
   url=$(gh issue create --title "${lesson:0:90}" --label lesson --body "$body" 2>/dev/null) \
-    && echo "ok lesson filed: $url" || echo "!  lesson not filed - add an issue with label 'lesson' by hand"
+    && echo "ok lesson filed: $url" || { echo "!  lesson not filed - add an issue with label 'lesson' by hand"; warn=1; }
 fi
-rm -f .git/kp-session
+: > "$marker" # the session is over; an empty marker reads as none
 ((warn)) && echo "-- session closed with warnings above" || echo "-- session closed clean"
 exit 0
