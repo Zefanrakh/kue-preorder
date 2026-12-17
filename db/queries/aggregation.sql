@@ -8,8 +8,9 @@ on conflict (tenant_id, batch_date) do nothing;
 -- name: LockTenantBatches :exec
 -- Batches share one stock: computing one reads what the earlier ones claim.
 -- Held until the transaction ends, this lets one computation of a tenant run
--- at a time, so none reads claims another is about to change (§11). Taken
--- before any batch's row, always.
+-- at a time, so none reads claims another is about to change (§11). Lock in
+-- this order, always: purchase order, this, the batch's row, an ingredient's
+-- stock.
 select pg_advisory_xact_lock(hashtextextended('aggregation:' || sqlc.arg(tenant_id)::text, 0));
 
 -- name: LockBatch :one

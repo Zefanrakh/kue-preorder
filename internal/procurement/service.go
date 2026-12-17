@@ -298,6 +298,11 @@ func (s *Service) Receive(ctx context.Context, orderID uuid.UUID, in ReceiveInpu
 		if o.Status != OrderOrdered {
 			return ErrOrderClosed
 		}
+		// The batch before the stock, as finishing a batch takes them: the
+		// other way round, a delivery and a finished batch wait for each other.
+		if _, _, err := s.shopping.LockShoppingList(ctx, p.TenantID, o.BatchDate); err != nil {
+			return err
+		}
 		items := make(map[uuid.UUID]Item, len(o.Items))
 		for _, it := range o.Items {
 			items[it.ID] = it

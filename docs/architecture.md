@@ -851,7 +851,7 @@ RecomputeBatch(ctx, tenantID, date):
   - Karena itu, hitungan ulang batch D selalu diikuti batch-batch sesudahnya, berurutan (`Engine.RecomputeFrom`). Batch yang lebih awal bisa mengambil kembali jatah dari batch yang lebih akhir.
   - Jatah batch sebelumnya dikurangkan utuh, walaupun sebagian berasal dari lot yang sudah tidak berlaku lagi di tanggal D. Akibatnya paling banter batch D membeli sedikit lebih banyak, tidak pernah kurang (§12).
 - **Hitungan batch satu toko bergantian** (sejak M6.1), karena semua batch berbagi satu stok:
-  - Setiap transaksi yang mengunci batch mengambil advisory lock per tenant dulu (`EnsureBatch` dan `LockBatch` di repo), baru baris batch-nya. Urutannya selalu begitu, supaya tidak saling mengunci.
+  - Setiap transaksi yang mengunci batch mengambil advisory lock per tenant dulu (`EnsureBatch` dan `LockBatch` di repo), baru baris batch-nya. **Urutan kunci selalu sama**, supaya dua transaksi tidak saling menunggu: pesanan pembelian → kunci tenant → baris batch → stok bahan. Karena itu "barang datang" mengunci batch-nya sebelum menyentuh stok, sama seperti "Produksi selesai".
   - Hitungan berantai menanyakan batch berikutnya setelah setiap batch, bukan membaca daftarnya sekali di awal. Batch yang ditambahkan hitungan lain di tengah jalan jadi ikut dihitung ulang.
   - Tanpa keduanya, dua hari yang pindah bersamaan bisa sama-sama menghitung stok yang sama, dan bahannya kurang tanpa peringatan (temuan review #79).
 - **Kalau resep rusak**:
