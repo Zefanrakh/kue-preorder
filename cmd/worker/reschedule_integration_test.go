@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
+	"github.com/Zefanrakh/kue-preorder/internal/inventory"
+	inventorypg "github.com/Zefanrakh/kue-preorder/internal/inventory/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	orderspg "github.com/Zefanrakh/kue-preorder/internal/orders/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
@@ -106,5 +108,65 @@ func TestWorker_ReschedulesFiveOrders(t *testing.T) {
 	})
 	if !both() {
 		t.Error("the moves sent again changed a list or billed twice")
+	}
+}
+
+// Orders of two days move at once, with flour in stock for only one of them,
+// over and over: however the jobs interleave, the two new days never count
+// the same flour, and one of them buys (#79).
+func TestWorker_MovedDaysNeverShareTheStock(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	repo := orderspg.NewRepository(d)
+	now := wib(5, 10, 0)
+
+	first := placed(t, d, now)
+	flour := withRecipe(t, d, first)
+	second := first
+	second.ID, second.Code = uuid.New(), orders.NewCode()
+	day := 24 * time.Hour
+	second.PickupAt, second.ProductionStart, second.ProductionDate = first.PickupAt.Add(day), first.ProductionStart.Add(day), first.ProductionDate.AddDays(1)
+	second.ShoppingCutoffAt, second.BalanceDueAt = first.ShoppingCutoffAt.Add(day), first.BalanceDueAt.Add(day)
+	if ok, err := repo.Insert(ctx, tenant, second, uuid.New(), now); err != nil || !ok {
+		t.Fatalf("Insert() = %v, %v", ok, err)
+	}
+	_, err := d.Pool().Exec(ctx, "update orders set status = 'confirmed', payment_status = 'paid_in_full'")
+	noErr(t, err)
+	lot := inventory.Lot{ID: uuid.New(), IngredientID: flour, ReceivedAt: now, Status: inventory.LotAvailable, Source: inventory.SourceManual}
+	stock := inventorypg.NewRepository(d)
+	noErr(t, stock.InsertLot(ctx, tenant, lot, uuid.New(), now))
+	noErr(t, stock.InsertMovement(ctx, tenant, inventory.Movement{LotID: lot.ID, IngredientID: flour, Kind: inventory.MoveReceive, Qty: 100, ActorID: uuid.New(), At: now}))
+	emit(t, d, "order.confirmed", first, now)
+	emit(t, d, "order.confirmed", second, now)
+	publisher := start(t, d, now)
+	admin := orders.NewAdmin(orders.AdminDeps{
+		Repo: repo, Ledger: payments.NewLedger(paymentspg.NewRepository(d)), Principals: owner{}, Tx: d, Clock: clock.NewFake(now),
+		Schedules: scheduling.NewReader(schedulingpg.NewRepository(d)),
+	})
+	settled := func() bool {
+		var open int
+		err := d.Pool().QueryRow(ctx, "select count(*) from river.river_job where state not in ('completed', 'cancelled', 'discarded') and kind = 'recompute-batch'").Scan(&open)
+		return err == nil && open == 0
+	}
+
+	for round := range 12 {
+		if _, err := publisher.PublishBatch(ctx); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the batches computed", settled)
+		var usable, toBuy int64
+		noErr(t, d.Pool().QueryRow(ctx, "select coalesce(sum(qty_usable_stock), 0)::bigint, coalesce(sum(qty_to_buy), 0)::bigint from batch_requirements where ingredient_id = $1", flour).Scan(&usable, &toBuy))
+		if usable != 100 || toBuy != 100 {
+			t.Fatalf("round %d: the days count %d g of the 100 g in stock and buy %d g, want 100 and 100", round, usable, toBuy)
+		}
+		req := orders.RescheduleRequest{IdempotencyKey: uuid.New(), Move: orders.Move{ShiftDays: 2}, Reason: orders.RescheduleShopClosed}
+		for _, id := range []uuid.UUID{first.ID, second.ID} {
+			o, err := repo.Get(ctx, tenant, id)
+			noErr(t, err)
+			req.Items = append(req.Items, orders.RescheduleItem{Code: o.Code, PickupAt: o.PickupAt})
+		}
+		_, err := admin.Reschedule(ctx, req)
+		noErr(t, err)
 	}
 }

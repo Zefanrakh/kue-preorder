@@ -850,13 +850,17 @@ RecomputeBatch(ctx, tenantID, date):
   - Batch tanggal D hanya mendapat stok dikurangi jatah batch sebelum D yang belum `done` (`ClaimedBefore`, dari `qty_usable_stock` mereka).
   - Karena itu, hitungan ulang batch D selalu diikuti batch-batch sesudahnya, berurutan (`Engine.RecomputeFrom`). Batch yang lebih awal bisa mengambil kembali jatah dari batch yang lebih akhir.
   - Jatah batch sebelumnya dikurangkan utuh, walaupun sebagian berasal dari lot yang sudah tidak berlaku lagi di tanggal D. Akibatnya paling banter batch D membeli sedikit lebih banyak, tidak pernah kurang (§12).
+- **Hitungan batch satu toko bergantian** (sejak M6.1), karena semua batch berbagi satu stok:
+  - Setiap transaksi yang mengunci batch mengambil advisory lock per tenant dulu (`EnsureBatch` dan `LockBatch` di repo), baru baris batch-nya. Urutannya selalu begitu, supaya tidak saling mengunci.
+  - Hitungan berantai menanyakan batch berikutnya setelah setiap batch, bukan membaca daftarnya sekali di awal. Batch yang ditambahkan hitungan lain di tengah jalan jadi ikut dihitung ulang.
+  - Tanpa keduanya, dua hari yang pindah bersamaan bisa sama-sama menghitung stok yang sama, dan bahannya kurang tanpa peringatan (temuan review #79).
 - **Kalau resep rusak**:
   - Daftar belanja terakhir yang benar tetap disimpan.
   - Batch mendapat `error` berbahasa Indonesia yang menyebut nama komponen dan bahannya.
   - Job-nya dibatalkan (tidak diulang) dengan alert ERROR, karena tidak akan sembuh sampai resepnya diperbaiki. Perbaikan resep sendiri akan memicu hitungan ulang.
 - **Pemicu hitungan ulang**:
   - event `order.confirmed` dan `order.cancelled` → batch tanggal produksi order itu, lalu semua batch sesudahnya;
-  - event `order.rescheduled` (M6.1) → satu job untuk tanggal yang ditinggalkan, tanggal tujuan (walaupun batch-nya belum ada), dan semua batch sesudahnya, urut tanggal. Dua job terpisah bisa berjalan bersamaan, lalu batch tujuan menghitung stok yang masih tercatat dijatah batch lama dan menyuruh membeli bahan yang sudah ada. Order yang masih menunggu DP tidak ada di batch mana pun, jadi tidak memicu hitungan;
+  - event `order.rescheduled` (M6.1) → satu job untuk tanggal yang ditinggalkan, tanggal tujuan (walaupun batch-nya belum ada), dan semua batch sesudahnya, urut tanggal. Dua job terpisah bisa membuat batch tujuan menghitung stok yang masih tercatat dijatah batch lama. Order yang masih menunggu DP tidak ada di batch mana pun, jadi tidak memicu hitungan;
   - `catalog.recipe_changed` dan `inventory.stock_changed` → semua batch dari hari ini yang belum `done`;
   - tombol "Hitung ulang" di CMS, misalnya setelah harga kemasan diubah (perubahan kemasan belum memicu event).
 - **Job hitungan ulang sengaja tidak dibuat unik.** River akan menolak job baru selama job yang sama masih berjalan, dan job yang sedang berjalan itu bisa belum melihat order terbaru. Hitungan tambahan hanya makan waktu, tidak mengubah hasil.
@@ -1164,7 +1168,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 - **Yang tidak bisa dipindah**, dengan alasan stabil untuk CMS:
   - `not_movable`: sudah diproduksi atau sudah berakhir;
   - `not_later`: tanggalnya tidak lebih lambat;
-  - `balance_overdue`: tenggat pelunasannya tetap sudah lewat di jadwal baru (hanya mungkin kalau worker sempat mati berhari-hari);
+  - `balance_overdue`: tenggat pelunasannya tetap sudah lewat di jadwal baru (hanya mungkin kalau worker sempat mati sehari atau lebih);
   - `closed`, `cutoff_passed`, `outside_window`, `too_far`, dan `too_soon`: aturan §15 lewat `Settings.Plan` yang sama dengan checkout. Minimal pemberitahuan item tidak berlaku, karena yang meminta adalah toko;
   - order yang menunggu DP juga ditolak (`cutoff_passed`) kalau belanja tanggal baru ditutup sebelum tenggat DP-nya, supaya tenggat yang sudah dijanjikan tidak dipercepat.
 - **Cutoff batch tujuan tidak menghitung order yang ikut pindah dari tanggal itu.** Dengan begitu "mundurkan semuanya satu hari" bisa dilakukan sekali jalan, walaupun ibu sudah belanja untuk besok. Order yang ternyata tidak bisa pindah tetap menahan cutoff tanggalnya, juga di pratinjau.

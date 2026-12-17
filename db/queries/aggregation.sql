@@ -5,6 +5,13 @@ insert into production_batches (tenant_id, batch_date, created_at, updated_at)
 values (sqlc.arg(tenant_id), sqlc.arg(batch_date), sqlc.arg(now), sqlc.arg(now))
 on conflict (tenant_id, batch_date) do nothing;
 
+-- name: LockTenantBatches :exec
+-- Batches share one stock: computing one reads what the earlier ones claim.
+-- Held until the transaction ends, this lets one computation of a tenant run
+-- at a time, so none reads claims another is about to change (§11). Taken
+-- before any batch's row, always.
+select pg_advisory_xact_lock(hashtextextended('aggregation:' || sqlc.arg(tenant_id)::text, 0));
+
 -- name: LockBatch :one
 -- A computation holds its batch's row until the transaction ends, so two
 -- computations of one batch take turns and the last one wins whole.

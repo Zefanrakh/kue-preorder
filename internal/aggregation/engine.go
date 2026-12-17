@@ -88,7 +88,9 @@ type Result struct {
 // Repository is the persistence port of aggregation. It works in the
 // caller's transaction.
 type Repository interface {
-	// EnsureBatch creates the batch of date unless it exists.
+	// EnsureBatch creates the batch of date unless it exists. Like LockBatch
+	// it first waits for any other transaction holding a batch of the tenant:
+	// batches share one stock, so their computations take turns.
 	EnsureBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date, at time.Time) error
 	// LockBatch returns the batch of date and holds its row until the
 	// transaction ends. GetBatch reads it with a share lock: in a
@@ -304,13 +306,7 @@ func (e *Engine) describe(ctx context.Context, tenant uuid.UUID, re *RecipeError
 // still claims. It returns how many it computed and every failure; one
 // failing batch does not stop the others.
 func (e *Engine) RecomputeFrom(ctx context.Context, tenant uuid.UUID, date clock.Date, also ...clock.Date) (int, error) {
-	dates, err := e.repo.UpcomingDates(ctx, tenant, date)
-	if err != nil {
-		return 0, err
-	}
-	dates = append(append(dates, date), also...)
-	slices.SortFunc(dates, clock.Date.Compare)
-	return e.recomputeAll(ctx, tenant, slices.Compact(dates))
+	return e.recomputeOnward(ctx, tenant, date, append([]clock.Date{date}, also...))
 }
 
 // RecomputeUpcoming computes again every batch from today on that is not
@@ -318,24 +314,39 @@ func (e *Engine) RecomputeFrom(ctx context.Context, tenant uuid.UUID, date clock
 // many it computed and every failure; one failing batch does not stop the
 // others.
 func (e *Engine) RecomputeUpcoming(ctx context.Context, tenant uuid.UUID) (int, error) {
-	dates, err := e.repo.UpcomingDates(ctx, tenant, clock.DateOf(e.clock.Now()))
-	if err != nil {
-		return 0, err
-	}
-	return e.recomputeAll(ctx, tenant, dates)
+	return e.recomputeOnward(ctx, tenant, clock.DateOf(e.clock.Now()), nil)
 }
 
-func (e *Engine) recomputeAll(ctx context.Context, tenant uuid.UUID, dates []clock.Date) (int, error) {
+// recomputeOnward computes the batches from from on, and the dates in due, in
+// date order. It asks for the next batch after each one instead of listing
+// them once: while it runs, another computation may add a batch later on that
+// counted stock this one has just claimed for an earlier day. Computations
+// take turns (EnsureBatch), so such a batch is either seen here, and computed
+// again, or computed after this claim is in.
+func (e *Engine) recomputeOnward(ctx context.Context, tenant uuid.UUID, from clock.Date, due []clock.Date) (int, error) {
 	n := 0
 	var errs []error
-	for _, d := range dates {
-		if err := e.Recompute(ctx, tenant, d); err != nil {
-			errs = append(errs, err)
-			continue
+	for {
+		dates, err := e.repo.UpcomingDates(ctx, tenant, from)
+		if err != nil {
+			return n, errors.Join(append(errs, err)...)
 		}
-		n++
+		for _, d := range due {
+			if !d.Before(from) {
+				dates = append(dates, d)
+			}
+		}
+		if len(dates) == 0 {
+			return n, errors.Join(errs...)
+		}
+		next := slices.MinFunc(dates, clock.Date.Compare)
+		if err := e.Recompute(ctx, tenant, next); err != nil {
+			errs = append(errs, err)
+		} else {
+			n++
+		}
+		from = next.AddDays(1)
 	}
-	return n, errors.Join(errs...)
 }
 
 // ErrBrokenRecipe refuses a manual recomputation that hit a broken recipe;

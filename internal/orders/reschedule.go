@@ -509,7 +509,7 @@ func (r moveRules) plan(o Order, to time.Time, cutoffs map[clock.Date]time.Time)
 	// As checkout locked it, whatever the payment policy says by now.
 	balanceDue := p.ProductionStart.Add(o.BalanceDueAt.Sub(o.ProductionStart))
 	if o.Payment == payments.DPPaid && !balanceDue.After(r.now) {
-		// Overdue for days, with the worker that ends such orders down: moved,
+		// Overdue for a day or more, with the worker that ends such orders down: moved,
 		// it would still be overdue, and forfeited for it.
 		return Schedule{}, &RescheduleProblem{"balance_overdue", "Tenggat pelunasan pesanan ini tetap sudah lewat di jadwal baru. Pilih tanggal yang lebih lambat."}, nil
 	}

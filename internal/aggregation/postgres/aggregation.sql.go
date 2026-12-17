@@ -434,6 +434,19 @@ func (q *Queries) LockBatch(ctx context.Context, arg LockBatchParams) (Productio
 	return i, err
 }
 
+const lockTenantBatches = `-- name: LockTenantBatches :exec
+select pg_advisory_xact_lock(hashtextextended('aggregation:' || $1::text, 0))
+`
+
+// Batches share one stock: computing one reads what the earlier ones claim.
+// Held until the transaction ends, this lets one computation of a tenant run
+// at a time, so none reads claims another is about to change (§11). Taken
+// before any batch's row, always.
+func (q *Queries) LockTenantBatches(ctx context.Context, tenantID string) error {
+	_, err := q.db.Exec(ctx, lockTenantBatches, tenantID)
+	return err
+}
+
 const markBatchComputed = `-- name: MarkBatchComputed :exec
 update production_batches
 set computed_at = $1, error = null, updated_at = $1

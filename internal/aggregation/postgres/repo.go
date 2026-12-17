@@ -38,12 +38,20 @@ func (r *Repository) q(ctx context.Context) *Queries {
 
 // EnsureBatch implements aggregation.Repository.
 func (r *Repository) EnsureBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date, at time.Time) error {
-	return r.q(ctx).EnsureBatch(ctx, EnsureBatchParams{TenantID: tenantID, BatchDate: db.Date(date), Now: at})
+	q := r.q(ctx)
+	if err := q.LockTenantBatches(ctx, tenantID.String()); err != nil {
+		return err
+	}
+	return q.EnsureBatch(ctx, EnsureBatchParams{TenantID: tenantID, BatchDate: db.Date(date), Now: at})
 }
 
 // LockBatch implements aggregation.Repository.
 func (r *Repository) LockBatch(ctx context.Context, tenantID uuid.UUID, date clock.Date) (aggregation.Batch, error) {
-	row, err := r.q(ctx).LockBatch(ctx, LockBatchParams{TenantID: tenantID, BatchDate: db.Date(date)})
+	q := r.q(ctx)
+	if err := q.LockTenantBatches(ctx, tenantID.String()); err != nil {
+		return aggregation.Batch{}, err
+	}
+	row, err := q.LockBatch(ctx, LockBatchParams{TenantID: tenantID, BatchDate: db.Date(date)})
 	return toBatch(row, err)
 }
 

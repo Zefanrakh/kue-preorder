@@ -79,7 +79,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Changelog
 
-- 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1).
+- 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1). Hitungan batch satu toko bergantian (advisory lock per tenant), dan rantainya membaca batch berikutnya setiap langkah.
 - 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).
 - 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1); tampilan dibaca dalam satu transaksi; batch `done` tidak dihitung ulang. Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · `Purchasing` untuk procurement: `qty_ordered`/`qty_received` (M4.1).
