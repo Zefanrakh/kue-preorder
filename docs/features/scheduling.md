@@ -77,6 +77,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
+- 2026-12-18 · #89 · `FormatInstant` diekspor untuk pesan jadwal ulang.
 - 2026-12-17 · #79 · `Plan` juga dipakai jadwal ulang massal (M6.1); tidak ada perubahan kode di modul ini.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-02 · #60 · `ShopScheduleService.GetShopSchedule`: kalender publik storefront (celah API 2). Dokumen modul ini dibuat.

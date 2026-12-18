@@ -152,8 +152,8 @@ func TestRescheduleSchema_Constraints(t *testing.T) {
 	other := dbtest.CreateTenant(t, d, "Toko Lain")
 	request := `insert into reschedule_requests (id, tenant_id, idempotency_key, request, shift_days, new_date, reason_code, reason_text, created_by, created_at)
 		values (gen_random_uuid(), $1, gen_random_uuid(), '{}', $2, $3, $4, $5, gen_random_uuid(), now())`
-	move := `insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by, customer_response)
-		values ($1, $2, $3, '2026-10-07 02:00Z', $4, '2026-10-07', $5, now(), $6)`
+	move := `insert into order_reschedules (tenant_id, request_id, order_id, old_pickup_at, new_pickup_at, old_production_date, new_production_date, respond_by, notified_at, customer_response)
+		values ($1, $2, $3, '2026-10-07 02:00Z', $4, '2026-10-07', $5, now(), now(), $6)`
 	tests := map[string]struct {
 		sql  string
 		args []any
@@ -181,5 +181,69 @@ func TestRescheduleSchema_Constraints(t *testing.T) {
 	}
 	if _, err := d.Pool().Exec(ctx, move, tenant, r.ID, o.ID, "2026-10-09 02:00Z", "2026-10-09", "pending"); err != nil {
 		t.Errorf("a valid move: %v", err)
+	}
+}
+
+// The first message starts the clock and later ones keep it; the sweep takes
+// what is due, once, and leaves an ended order alone.
+func TestReschedule_NotifyAndAccept(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	customer := newCustomer(t, d, tenant)
+	going := insert(t, d, repo, tenant, order(customer, orders.Confirmed, 7, wib(6, 19, 30)))
+	ended := insert(t, d, repo, tenant, order(customer, orders.Cancelled, 7, wib(6, 19, 30)))
+	r := record(2)
+	if ok, err := repo.AddReschedule(ctx, tenant, r); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	for _, o := range []orders.Order{going, ended} {
+		m, s := moveTo(o, 2)
+		if err := repo.MoveOrder(ctx, tenant, r, m, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move := func(o orders.Order) *orders.OrderMove {
+		t.Helper()
+		m, err := repo.LatestMove(ctx, tenant, o.ID)
+		if err != nil || m == nil {
+			t.Fatal(m, err)
+		}
+		return m
+	}
+	statuses := []orders.Status{orders.AwaitingDP, orders.Confirmed}
+
+	by, ok, err := repo.Notify(ctx, tenant, move(going).ID, now, now.Add(12*time.Hour))
+	if err != nil || !ok || !by.Equal(now.Add(12*time.Hour)) {
+		t.Fatalf("Notify() = %v, %v, %v", by, ok, err)
+	}
+	if by, ok, err := repo.Notify(ctx, tenant, move(going).ID, now.Add(time.Hour), now.Add(13*time.Hour)); err != nil || !ok || !by.Equal(now.Add(12*time.Hour)) {
+		t.Errorf("Notify(again) = %v, %v, %v; want the first deadline", by, ok, err)
+	}
+	if _, _, err := repo.Notify(ctx, tenant, move(ended).ID, now, now.Add(12*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := repo.AcceptUnanswered(ctx, tenant, now.Add(12*time.Hour-time.Second), statuses, 10); err != nil || len(ids) != 0 {
+		t.Errorf("a second early: %v, %v", ids, err)
+	}
+	ids, err := repo.AcceptUnanswered(ctx, tenant, now.Add(12*time.Hour), statuses, 10)
+	if err != nil || len(ids) != 1 || ids[0] != going.ID {
+		t.Fatalf("AcceptUnanswered() = %v, %v; want the order still going", ids, err)
+	}
+	if m := move(going); m.Answer != orders.MoveAutoAccepted || m.AnsweredAt == nil {
+		t.Errorf("move = %+v", m)
+	}
+	if m := move(ended); m.Answer != orders.MovePending {
+		t.Errorf("the ended order's move = %+v, want it left alone", m)
+	}
+	if ids, _ := repo.AcceptUnanswered(ctx, tenant, now.Add(13*time.Hour), statuses, 10); len(ids) != 0 {
+		t.Errorf("swept twice: %v", ids)
+	}
+	if _, ok, err := repo.Notify(ctx, tenant, move(going).ID, now, now); err != nil || ok {
+		t.Errorf("Notify(answered) = %v, %v; want false", ok, err)
+	}
+	if _, err := d.Pool().Exec(ctx, "update order_reschedules set respond_by = null where order_id = $1", ended.ID); err == nil {
+		t.Error("a deadline without notified_at was accepted")
 	}
 }

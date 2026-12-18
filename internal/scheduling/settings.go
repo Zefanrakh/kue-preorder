@@ -105,6 +105,10 @@ func formatDate(d clock.Date) string {
 	return fmt.Sprintf("%s, %d %s %d", dayNames[d.At(0).Weekday()], d.Day, monthNames[d.Month], d.Year)
 }
 
+// FormatInstant writes an instant for customers: Senin, 5 Oktober 2026
+// pukul 09.00 WIB.
+func FormatInstant(t time.Time) string { return formatInstant(t) }
+
 // formatInstant writes an instant for customers: Senin, 5 Oktober 2026 pukul 09.00 WIB.
 func formatInstant(t time.Time) string {
 	return formatDate(clock.DateOf(t)) + " pukul " + timeOfDay(t).indonesian() + " WIB"

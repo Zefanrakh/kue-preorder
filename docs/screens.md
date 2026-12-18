@@ -406,7 +406,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah;
   - `RescheduleOrders` (M6.1) untuk memindahkan, dengan `idempotency_key` baru per konfirmasi dan jam ambil dari pratinjau;
   - jawaban pelanggan: `AnswerReschedule` (B7) atau `RecordRescheduleAnswer` (C2), M6.2;
-  - pesan permintaan maaf menyusul di M6.3 (§16).
+  - pesan permintaan maaf: `GetRescheduleMessages` (M6.3), satu tombol "Kirim lewat WhatsApp" per pelanggan. Pesan pertama memulai 12 jam pelanggan untuk menjawab.
 - **Keadaan**:
   - order bermasalah tetap ditampilkan dengan pesannya dan harus dikeluarkan dari pilihan, karena pemindahan berlaku semua atau tidak sama sekali;
   - `order_changed` → muat ulang pratinjau.

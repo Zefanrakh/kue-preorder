@@ -3,6 +3,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -302,5 +303,38 @@ func TestReschedule_DeclinesAtOnceOweOnce(t *testing.T) {
 		(select count(*) from outbox where event_type = 'order.reschedule_answered')`).Scan(&refunds, &cancels, &answers))
 	if refunds != 1 || cancels != 1 || answers != 1 {
 		t.Errorf("%d refunds, %d cancellations, %d answers; want one of each", refunds, cancels, answers)
+	}
+}
+
+// After a move the owner asks for the apology: it opens in WhatsApp for the
+// customer's number, and from then on the customer sees until when to answer.
+func TestReschedule_Messages(t *testing.T) {
+	w := newWired(t)
+	ctx := t.Context()
+	owner, _ := w.staff(t, "owner")
+	placed, sari := w.placed(t, 8)
+	code := placed.GetCode()
+	_, err := owner.RescheduleOrders(ctx, connect.NewRequest(&ordersv1.RescheduleOrdersRequest{
+		IdempotencyKey: uuid.NewString(), Orders: []*ordersv1.RescheduleItem{{Code: code, PickupAt: placed.GetSchedule().GetPickupAt()}}, Move: shift(2),
+		Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_SHOP_CLOSED,
+	}))
+	noErr(t, err)
+	kitchen, _ := w.staff(t, "kitchen")
+	if _, err := kitchen.GetRescheduleMessages(ctx, connect.NewRequest(&ordersv1.GetRescheduleMessagesRequest{Codes: []string{code}})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("kitchen: code = %v, want PermissionDenied", connect.CodeOf(err))
+	}
+
+	res, err := owner.GetRescheduleMessages(ctx, connect.NewRequest(&ordersv1.GetRescheduleMessagesRequest{Codes: []string{code}}))
+
+	noErr(t, err)
+	m := res.Msg.GetMessages()
+	if len(m) != 1 || !strings.HasPrefix(m[0].GetWhatsappUrl(), "https://wa.me/6281234567890?text=Halo%20Sari") ||
+		!strings.Contains(m[0].GetText(), "karena toko libur") || !m[0].GetRespondBy().AsTime().Equal(w.clock.Now().Add(12*time.Hour)) {
+		t.Errorf("messages = %v", m)
+	}
+	seen, err := sari.GetMyOrder(ctx, connect.NewRequest(&ordersv1.GetMyOrderRequest{Code: code}))
+	noErr(t, err)
+	if by := seen.Msg.GetOrder().GetReschedule().GetRespondBy(); !by.AsTime().Equal(m[0].GetRespondBy().AsTime()) {
+		t.Errorf("the customer sees respond by %v", by)
 	}
 }

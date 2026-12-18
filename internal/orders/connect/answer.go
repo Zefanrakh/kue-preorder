@@ -108,3 +108,19 @@ func moveToProto(m *orders.OrderMove) *ordersv1.Reschedule {
 	}
 	return out
 }
+
+// GetRescheduleMessages implements ordersv1connect.OrderAdminServiceHandler.
+func (h *AdminHandler) GetRescheduleMessages(ctx context.Context, req *connect.Request[ordersv1.GetRescheduleMessagesRequest]) (*connect.Response[ordersv1.GetRescheduleMessagesResponse], error) {
+	list, err := h.admin.MoveMessages(ctx, req.Msg.GetCodes())
+	if err != nil {
+		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
+	}
+	out := make([]*ordersv1.RescheduleMessage, len(list))
+	for i, m := range list {
+		out[i] = &ordersv1.RescheduleMessage{
+			Code: m.Code, CustomerName: m.CustomerName, CustomerPhone: m.CustomerPhone,
+			Text: m.Text, WhatsappUrl: m.WhatsAppURL, RespondBy: timestamppb.New(m.RespondBy),
+		}
+	}
+	return connect.NewResponse(&ordersv1.GetRescheduleMessagesResponse{Messages: out}), nil
+}

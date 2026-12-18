@@ -213,3 +213,25 @@ limit 1;
 update order_reschedules
 set customer_response = sqlc.arg(customer_response), responded_at = sqlc.arg(now)::timestamptz
 where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id) and customer_response = 'pending';
+
+-- name: NotifyOrderReschedule :one
+-- The first time the customer is told, their time to answer starts; told
+-- again, it stays.
+update order_reschedules
+set notified_at = coalesce(notified_at, sqlc.arg(now)::timestamptz),
+    respond_by = coalesce(respond_by, sqlc.arg(respond_by)::timestamptz)
+where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id) and customer_response = 'pending'
+returning respond_by::timestamptz;
+
+-- name: AcceptUnanswered :many
+-- Moves nobody answered in time count as accepted (§16), unless the order
+-- ended meanwhile. Oldest deadline first.
+update order_reschedules r
+set customer_response = 'auto_accepted', responded_at = sqlc.arg(now)::timestamptz
+from orders o
+where r.tenant_id = sqlc.arg(tenant_id) and r.customer_response = 'pending' and r.respond_by <= sqlc.arg(now)::timestamptz
+  and o.tenant_id = r.tenant_id and o.id = r.order_id and o.status = any(sqlc.arg(statuses)::text[])
+  and r.id in (select id from order_reschedules
+               where tenant_id = sqlc.arg(tenant_id) and customer_response = 'pending' and respond_by <= sqlc.arg(now)::timestamptz
+               order by respond_by, id limit sqlc.arg(max_rows))
+returning r.order_id;

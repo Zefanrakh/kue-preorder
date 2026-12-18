@@ -1879,6 +1879,183 @@ func (x *RecordRefundResponse) GetOrder() *Order {
 	return nil
 }
 
+type GetRescheduleMessagesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1 to 100 order codes.
+	Codes         []string `protobuf:"bytes,1,rep,name=codes,proto3" json:"codes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRescheduleMessagesRequest) Reset() {
+	*x = GetRescheduleMessagesRequest{}
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRescheduleMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRescheduleMessagesRequest) ProtoMessage() {}
+
+func (x *GetRescheduleMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRescheduleMessagesRequest.ProtoReflect.Descriptor instead.
+func (*GetRescheduleMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_orders_v1_admin_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetRescheduleMessagesRequest) GetCodes() []string {
+	if x != nil {
+		return x.Codes
+	}
+	return nil
+}
+
+// RescheduleMessage is the apology for one move, in Indonesian.
+type RescheduleMessage struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Code         string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	CustomerName string                 `protobuf:"bytes,2,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	// E.164, such as "+6281234567890".
+	CustomerPhone string `protobuf:"bytes,3,opt,name=customer_phone,json=customerPhone,proto3" json:"customer_phone,omitempty"`
+	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	// https://wa.me/<number>?text=<text>: opens the chat with the text typed in.
+	WhatsappUrl string `protobuf:"bytes,5,opt,name=whatsapp_url,json=whatsappUrl,proto3" json:"whatsapp_url,omitempty"`
+	// When silence counts as accepted.
+	RespondBy     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=respond_by,json=respondBy,proto3" json:"respond_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RescheduleMessage) Reset() {
+	*x = RescheduleMessage{}
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RescheduleMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RescheduleMessage) ProtoMessage() {}
+
+func (x *RescheduleMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RescheduleMessage.ProtoReflect.Descriptor instead.
+func (*RescheduleMessage) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_orders_v1_admin_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RescheduleMessage) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *RescheduleMessage) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+func (x *RescheduleMessage) GetCustomerPhone() string {
+	if x != nil {
+		return x.CustomerPhone
+	}
+	return ""
+}
+
+func (x *RescheduleMessage) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *RescheduleMessage) GetWhatsappUrl() string {
+	if x != nil {
+		return x.WhatsappUrl
+	}
+	return ""
+}
+
+func (x *RescheduleMessage) GetRespondBy() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RespondBy
+	}
+	return nil
+}
+
+type GetRescheduleMessagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Messages      []*RescheduleMessage   `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRescheduleMessagesResponse) Reset() {
+	*x = GetRescheduleMessagesResponse{}
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRescheduleMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRescheduleMessagesResponse) ProtoMessage() {}
+
+func (x *GetRescheduleMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kuepreorder_orders_v1_admin_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRescheduleMessagesResponse.ProtoReflect.Descriptor instead.
+func (*GetRescheduleMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_kuepreorder_orders_v1_admin_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetRescheduleMessagesResponse) GetMessages() []*RescheduleMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
 var File_kuepreorder_orders_v1_admin_proto protoreflect.FileDescriptor
 
 const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
@@ -1999,7 +2176,19 @@ const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\n" +
 	"proof_path\x18\x04 \x01(\tR\tproofPath\"J\n" +
 	"\x14RecordRefundResponse\x122\n" +
-	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order*r\n" +
+	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"4\n" +
+	"\x1cGetRescheduleMessagesRequest\x12\x14\n" +
+	"\x05codes\x18\x01 \x03(\tR\x05codes\"\xe5\x01\n" +
+	"\x11RescheduleMessage\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12#\n" +
+	"\rcustomer_name\x18\x02 \x01(\tR\fcustomerName\x12%\n" +
+	"\x0ecustomer_phone\x18\x03 \x01(\tR\rcustomerPhone\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x12!\n" +
+	"\fwhatsapp_url\x18\x05 \x01(\tR\vwhatsappUrl\x129\n" +
+	"\n" +
+	"respond_by\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\trespondBy\"e\n" +
+	"\x1dGetRescheduleMessagesResponse\x12D\n" +
+	"\bmessages\x18\x01 \x03(\v2(.kuepreorder.orders.v1.RescheduleMessageR\bmessages*r\n" +
 	"\n" +
 	"CancelMode\x12\x1b\n" +
 	"\x17CANCEL_MODE_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -2012,8 +2201,7 @@ const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\x1dRESCHEDULE_REASON_INGREDIENTS\x10\x02\x12\x1f\n" +
 	"\x1bRESCHEDULE_REASON_EQUIPMENT\x10\x03\x12\x1d\n" +
 	"\x19RESCHEDULE_REASON_ILLNESS\x10\x04\x12\x1b\n" +
-	"\x17RESCHEDULE_REASON_OTHER\x10\x052\x93\n" +
-	"\n" +
+	"\x17RESCHEDULE_REASON_OTHER\x10\x052\x9d\v\n" +
 	"\x11OrderAdminService\x12f\n" +
 	"\n" +
 	"ListOrders\x12(.kuepreorder.orders.v1.ListOrdersRequest\x1a).kuepreorder.orders.v1.ListOrdersResponse\"\x03\x90\x02\x01\x12`\n" +
@@ -2026,7 +2214,8 @@ const file_kuepreorder_orders_v1_admin_proto_rawDesc = "" +
 	"\x10RescheduleOrders\x12..kuepreorder.orders.v1.RescheduleOrdersRequest\x1a/.kuepreorder.orders.v1.RescheduleOrdersResponse\"\x03\x90\x02\x02\x12\x8a\x01\n" +
 	"\x16RecordRescheduleAnswer\x124.kuepreorder.orders.v1.RecordRescheduleAnswerRequest\x1a5.kuepreorder.orders.v1.RecordRescheduleAnswerResponse\"\x03\x90\x02\x02\x12u\n" +
 	"\x0fListRefundsOwed\x12-.kuepreorder.orders.v1.ListRefundsOwedRequest\x1a..kuepreorder.orders.v1.ListRefundsOwedResponse\"\x03\x90\x02\x01\x12g\n" +
-	"\fRecordRefund\x12*.kuepreorder.orders.v1.RecordRefundRequest\x1a+.kuepreorder.orders.v1.RecordRefundResponseB\xea\x01\n" +
+	"\fRecordRefund\x12*.kuepreorder.orders.v1.RecordRefundRequest\x1a+.kuepreorder.orders.v1.RecordRefundResponse\x12\x87\x01\n" +
+	"\x15GetRescheduleMessages\x123.kuepreorder.orders.v1.GetRescheduleMessagesRequest\x1a4.kuepreorder.orders.v1.GetRescheduleMessagesResponse\"\x03\x90\x02\x02B\xea\x01\n" +
 	"\x19com.kuepreorder.orders.v1B\n" +
 	"AdminProtoP\x01ZKgithub.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1;ordersv1\xa2\x02\x03KOX\xaa\x02\x15Kuepreorder.Orders.V1\xca\x02\x15Kuepreorder\\Orders\\V1\xe2\x02!Kuepreorder\\Orders\\V1\\GPBMetadata\xea\x02\x17Kuepreorder::Orders::V1b\x06proto3"
 
@@ -2043,7 +2232,7 @@ func file_kuepreorder_orders_v1_admin_proto_rawDescGZIP() []byte {
 }
 
 var file_kuepreorder_orders_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_kuepreorder_orders_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_kuepreorder_orders_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_kuepreorder_orders_v1_admin_proto_goTypes = []any{
 	(CancelMode)(0),                        // 0: kuepreorder.orders.v1.CancelMode
 	(RescheduleReason)(0),                  // 1: kuepreorder.orders.v1.RescheduleReason
@@ -2076,68 +2265,75 @@ var file_kuepreorder_orders_v1_admin_proto_goTypes = []any{
 	(*ListRefundsOwedResponse)(nil),        // 28: kuepreorder.orders.v1.ListRefundsOwedResponse
 	(*RecordRefundRequest)(nil),            // 29: kuepreorder.orders.v1.RecordRefundRequest
 	(*RecordRefundResponse)(nil),           // 30: kuepreorder.orders.v1.RecordRefundResponse
-	(*OrderSummary)(nil),                   // 31: kuepreorder.orders.v1.OrderSummary
-	(OrderStatus)(0),                       // 32: kuepreorder.orders.v1.OrderStatus
-	(*Order)(nil),                          // 33: kuepreorder.orders.v1.Order
-	(*timestamppb.Timestamp)(nil),          // 34: google.protobuf.Timestamp
-	(RescheduleAnswer)(0),                  // 35: kuepreorder.orders.v1.RescheduleAnswer
+	(*GetRescheduleMessagesRequest)(nil),   // 31: kuepreorder.orders.v1.GetRescheduleMessagesRequest
+	(*RescheduleMessage)(nil),              // 32: kuepreorder.orders.v1.RescheduleMessage
+	(*GetRescheduleMessagesResponse)(nil),  // 33: kuepreorder.orders.v1.GetRescheduleMessagesResponse
+	(*OrderSummary)(nil),                   // 34: kuepreorder.orders.v1.OrderSummary
+	(OrderStatus)(0),                       // 35: kuepreorder.orders.v1.OrderStatus
+	(*Order)(nil),                          // 36: kuepreorder.orders.v1.Order
+	(*timestamppb.Timestamp)(nil),          // 37: google.protobuf.Timestamp
+	(RescheduleAnswer)(0),                  // 38: kuepreorder.orders.v1.RescheduleAnswer
 }
 var file_kuepreorder_orders_v1_admin_proto_depIdxs = []int32{
-	31, // 0: kuepreorder.orders.v1.StaffOrderSummary.summary:type_name -> kuepreorder.orders.v1.OrderSummary
-	32, // 1: kuepreorder.orders.v1.ListOrdersRequest.statuses:type_name -> kuepreorder.orders.v1.OrderStatus
+	34, // 0: kuepreorder.orders.v1.StaffOrderSummary.summary:type_name -> kuepreorder.orders.v1.OrderSummary
+	35, // 1: kuepreorder.orders.v1.ListOrdersRequest.statuses:type_name -> kuepreorder.orders.v1.OrderStatus
 	2,  // 2: kuepreorder.orders.v1.ListOrdersResponse.orders:type_name -> kuepreorder.orders.v1.StaffOrderSummary
-	33, // 3: kuepreorder.orders.v1.GetOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	32, // 4: kuepreorder.orders.v1.AdvanceOrderRequest.status:type_name -> kuepreorder.orders.v1.OrderStatus
-	33, // 5: kuepreorder.orders.v1.AdvanceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	33, // 6: kuepreorder.orders.v1.RecordManualPaymentResponse.order:type_name -> kuepreorder.orders.v1.Order
+	36, // 3: kuepreorder.orders.v1.GetOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	35, // 4: kuepreorder.orders.v1.AdvanceOrderRequest.status:type_name -> kuepreorder.orders.v1.OrderStatus
+	36, // 5: kuepreorder.orders.v1.AdvanceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	36, // 6: kuepreorder.orders.v1.RecordManualPaymentResponse.order:type_name -> kuepreorder.orders.v1.Order
 	0,  // 7: kuepreorder.orders.v1.CancelOrderRequest.mode:type_name -> kuepreorder.orders.v1.CancelMode
-	33, // 8: kuepreorder.orders.v1.CancelOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	34, // 9: kuepreorder.orders.v1.GetPaymentProofUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
-	32, // 10: kuepreorder.orders.v1.RescheduledOrder.status:type_name -> kuepreorder.orders.v1.OrderStatus
-	34, // 11: kuepreorder.orders.v1.RescheduledOrder.old_pickup_at:type_name -> google.protobuf.Timestamp
-	34, // 12: kuepreorder.orders.v1.RescheduledOrder.new_pickup_at:type_name -> google.protobuf.Timestamp
+	36, // 8: kuepreorder.orders.v1.CancelOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	37, // 9: kuepreorder.orders.v1.GetPaymentProofUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
+	35, // 10: kuepreorder.orders.v1.RescheduledOrder.status:type_name -> kuepreorder.orders.v1.OrderStatus
+	37, // 11: kuepreorder.orders.v1.RescheduledOrder.old_pickup_at:type_name -> google.protobuf.Timestamp
+	37, // 12: kuepreorder.orders.v1.RescheduledOrder.new_pickup_at:type_name -> google.protobuf.Timestamp
 	16, // 13: kuepreorder.orders.v1.RescheduledOrder.problem:type_name -> kuepreorder.orders.v1.RescheduleProblem
 	15, // 14: kuepreorder.orders.v1.PreviewRescheduleRequest.move:type_name -> kuepreorder.orders.v1.RescheduleMove
 	17, // 15: kuepreorder.orders.v1.PreviewRescheduleResponse.orders:type_name -> kuepreorder.orders.v1.RescheduledOrder
 	18, // 16: kuepreorder.orders.v1.PreviewRescheduleResponse.batches:type_name -> kuepreorder.orders.v1.BatchChange
-	34, // 17: kuepreorder.orders.v1.RescheduleItem.pickup_at:type_name -> google.protobuf.Timestamp
+	37, // 17: kuepreorder.orders.v1.RescheduleItem.pickup_at:type_name -> google.protobuf.Timestamp
 	21, // 18: kuepreorder.orders.v1.RescheduleOrdersRequest.orders:type_name -> kuepreorder.orders.v1.RescheduleItem
 	15, // 19: kuepreorder.orders.v1.RescheduleOrdersRequest.move:type_name -> kuepreorder.orders.v1.RescheduleMove
 	1,  // 20: kuepreorder.orders.v1.RescheduleOrdersRequest.reason:type_name -> kuepreorder.orders.v1.RescheduleReason
 	17, // 21: kuepreorder.orders.v1.RescheduleOrdersResponse.orders:type_name -> kuepreorder.orders.v1.RescheduledOrder
-	35, // 22: kuepreorder.orders.v1.RecordRescheduleAnswerRequest.answer:type_name -> kuepreorder.orders.v1.RescheduleAnswer
-	34, // 23: kuepreorder.orders.v1.RecordRescheduleAnswerRequest.new_pickup_at:type_name -> google.protobuf.Timestamp
-	33, // 24: kuepreorder.orders.v1.RecordRescheduleAnswerResponse.order:type_name -> kuepreorder.orders.v1.Order
-	34, // 25: kuepreorder.orders.v1.OwedRefund.since:type_name -> google.protobuf.Timestamp
+	38, // 22: kuepreorder.orders.v1.RecordRescheduleAnswerRequest.answer:type_name -> kuepreorder.orders.v1.RescheduleAnswer
+	37, // 23: kuepreorder.orders.v1.RecordRescheduleAnswerRequest.new_pickup_at:type_name -> google.protobuf.Timestamp
+	36, // 24: kuepreorder.orders.v1.RecordRescheduleAnswerResponse.order:type_name -> kuepreorder.orders.v1.Order
+	37, // 25: kuepreorder.orders.v1.OwedRefund.since:type_name -> google.protobuf.Timestamp
 	27, // 26: kuepreorder.orders.v1.ListRefundsOwedResponse.refunds:type_name -> kuepreorder.orders.v1.OwedRefund
-	33, // 27: kuepreorder.orders.v1.RecordRefundResponse.order:type_name -> kuepreorder.orders.v1.Order
-	3,  // 28: kuepreorder.orders.v1.OrderAdminService.ListOrders:input_type -> kuepreorder.orders.v1.ListOrdersRequest
-	5,  // 29: kuepreorder.orders.v1.OrderAdminService.GetOrder:input_type -> kuepreorder.orders.v1.GetOrderRequest
-	7,  // 30: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:input_type -> kuepreorder.orders.v1.AdvanceOrderRequest
-	9,  // 31: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:input_type -> kuepreorder.orders.v1.RecordManualPaymentRequest
-	11, // 32: kuepreorder.orders.v1.OrderAdminService.CancelOrder:input_type -> kuepreorder.orders.v1.CancelOrderRequest
-	13, // 33: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:input_type -> kuepreorder.orders.v1.GetPaymentProofUrlRequest
-	19, // 34: kuepreorder.orders.v1.OrderAdminService.PreviewReschedule:input_type -> kuepreorder.orders.v1.PreviewRescheduleRequest
-	22, // 35: kuepreorder.orders.v1.OrderAdminService.RescheduleOrders:input_type -> kuepreorder.orders.v1.RescheduleOrdersRequest
-	24, // 36: kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer:input_type -> kuepreorder.orders.v1.RecordRescheduleAnswerRequest
-	26, // 37: kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed:input_type -> kuepreorder.orders.v1.ListRefundsOwedRequest
-	29, // 38: kuepreorder.orders.v1.OrderAdminService.RecordRefund:input_type -> kuepreorder.orders.v1.RecordRefundRequest
-	4,  // 39: kuepreorder.orders.v1.OrderAdminService.ListOrders:output_type -> kuepreorder.orders.v1.ListOrdersResponse
-	6,  // 40: kuepreorder.orders.v1.OrderAdminService.GetOrder:output_type -> kuepreorder.orders.v1.GetOrderResponse
-	8,  // 41: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:output_type -> kuepreorder.orders.v1.AdvanceOrderResponse
-	10, // 42: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:output_type -> kuepreorder.orders.v1.RecordManualPaymentResponse
-	12, // 43: kuepreorder.orders.v1.OrderAdminService.CancelOrder:output_type -> kuepreorder.orders.v1.CancelOrderResponse
-	14, // 44: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:output_type -> kuepreorder.orders.v1.GetPaymentProofUrlResponse
-	20, // 45: kuepreorder.orders.v1.OrderAdminService.PreviewReschedule:output_type -> kuepreorder.orders.v1.PreviewRescheduleResponse
-	23, // 46: kuepreorder.orders.v1.OrderAdminService.RescheduleOrders:output_type -> kuepreorder.orders.v1.RescheduleOrdersResponse
-	25, // 47: kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer:output_type -> kuepreorder.orders.v1.RecordRescheduleAnswerResponse
-	28, // 48: kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed:output_type -> kuepreorder.orders.v1.ListRefundsOwedResponse
-	30, // 49: kuepreorder.orders.v1.OrderAdminService.RecordRefund:output_type -> kuepreorder.orders.v1.RecordRefundResponse
-	39, // [39:50] is the sub-list for method output_type
-	28, // [28:39] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	36, // 27: kuepreorder.orders.v1.RecordRefundResponse.order:type_name -> kuepreorder.orders.v1.Order
+	37, // 28: kuepreorder.orders.v1.RescheduleMessage.respond_by:type_name -> google.protobuf.Timestamp
+	32, // 29: kuepreorder.orders.v1.GetRescheduleMessagesResponse.messages:type_name -> kuepreorder.orders.v1.RescheduleMessage
+	3,  // 30: kuepreorder.orders.v1.OrderAdminService.ListOrders:input_type -> kuepreorder.orders.v1.ListOrdersRequest
+	5,  // 31: kuepreorder.orders.v1.OrderAdminService.GetOrder:input_type -> kuepreorder.orders.v1.GetOrderRequest
+	7,  // 32: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:input_type -> kuepreorder.orders.v1.AdvanceOrderRequest
+	9,  // 33: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:input_type -> kuepreorder.orders.v1.RecordManualPaymentRequest
+	11, // 34: kuepreorder.orders.v1.OrderAdminService.CancelOrder:input_type -> kuepreorder.orders.v1.CancelOrderRequest
+	13, // 35: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:input_type -> kuepreorder.orders.v1.GetPaymentProofUrlRequest
+	19, // 36: kuepreorder.orders.v1.OrderAdminService.PreviewReschedule:input_type -> kuepreorder.orders.v1.PreviewRescheduleRequest
+	22, // 37: kuepreorder.orders.v1.OrderAdminService.RescheduleOrders:input_type -> kuepreorder.orders.v1.RescheduleOrdersRequest
+	24, // 38: kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer:input_type -> kuepreorder.orders.v1.RecordRescheduleAnswerRequest
+	26, // 39: kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed:input_type -> kuepreorder.orders.v1.ListRefundsOwedRequest
+	29, // 40: kuepreorder.orders.v1.OrderAdminService.RecordRefund:input_type -> kuepreorder.orders.v1.RecordRefundRequest
+	31, // 41: kuepreorder.orders.v1.OrderAdminService.GetRescheduleMessages:input_type -> kuepreorder.orders.v1.GetRescheduleMessagesRequest
+	4,  // 42: kuepreorder.orders.v1.OrderAdminService.ListOrders:output_type -> kuepreorder.orders.v1.ListOrdersResponse
+	6,  // 43: kuepreorder.orders.v1.OrderAdminService.GetOrder:output_type -> kuepreorder.orders.v1.GetOrderResponse
+	8,  // 44: kuepreorder.orders.v1.OrderAdminService.AdvanceOrder:output_type -> kuepreorder.orders.v1.AdvanceOrderResponse
+	10, // 45: kuepreorder.orders.v1.OrderAdminService.RecordManualPayment:output_type -> kuepreorder.orders.v1.RecordManualPaymentResponse
+	12, // 46: kuepreorder.orders.v1.OrderAdminService.CancelOrder:output_type -> kuepreorder.orders.v1.CancelOrderResponse
+	14, // 47: kuepreorder.orders.v1.OrderAdminService.GetPaymentProofUrl:output_type -> kuepreorder.orders.v1.GetPaymentProofUrlResponse
+	20, // 48: kuepreorder.orders.v1.OrderAdminService.PreviewReschedule:output_type -> kuepreorder.orders.v1.PreviewRescheduleResponse
+	23, // 49: kuepreorder.orders.v1.OrderAdminService.RescheduleOrders:output_type -> kuepreorder.orders.v1.RescheduleOrdersResponse
+	25, // 50: kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer:output_type -> kuepreorder.orders.v1.RecordRescheduleAnswerResponse
+	28, // 51: kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed:output_type -> kuepreorder.orders.v1.ListRefundsOwedResponse
+	30, // 52: kuepreorder.orders.v1.OrderAdminService.RecordRefund:output_type -> kuepreorder.orders.v1.RecordRefundResponse
+	33, // 53: kuepreorder.orders.v1.OrderAdminService.GetRescheduleMessages:output_type -> kuepreorder.orders.v1.GetRescheduleMessagesResponse
+	42, // [42:54] is the sub-list for method output_type
+	30, // [30:42] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_orders_v1_admin_proto_init() }
@@ -2156,7 +2352,7 @@ func file_kuepreorder_orders_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kuepreorder_orders_v1_admin_proto_rawDesc), len(file_kuepreorder_orders_v1_admin_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   29,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

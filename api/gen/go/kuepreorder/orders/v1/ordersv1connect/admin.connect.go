@@ -66,6 +66,9 @@ const (
 	// OrderAdminServiceRecordRefundProcedure is the fully-qualified name of the OrderAdminService's
 	// RecordRefund RPC.
 	OrderAdminServiceRecordRefundProcedure = "/kuepreorder.orders.v1.OrderAdminService/RecordRefund"
+	// OrderAdminServiceGetRescheduleMessagesProcedure is the fully-qualified name of the
+	// OrderAdminService's GetRescheduleMessages RPC.
+	OrderAdminServiceGetRescheduleMessagesProcedure = "/kuepreorder.orders.v1.OrderAdminService/GetRescheduleMessages"
 )
 
 // OrderAdminServiceClient is a client for the kuepreorder.orders.v1.OrderAdminService service.
@@ -116,6 +119,12 @@ type OrderAdminServiceClient interface {
 	// RecordRefund records that the refund an order is owed has been
 	// transferred. Transfer first, then record it. Audited. Owner only.
 	RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error)
+	// GetRescheduleMessages returns the apology for the last move of each
+	// order, with a link that opens it in WhatsApp for the shop to send. The
+	// first one for a move starts the customer's 12 hours to answer; asked
+	// again, it keeps that deadline. FailedPrecondition "not_waiting" when an
+	// order's move has an answer or it was never moved. Owner only.
+	GetRescheduleMessages(context.Context, *connect.Request[v1.GetRescheduleMessagesRequest]) (*connect.Response[v1.GetRescheduleMessagesResponse], error)
 }
 
 // NewOrderAdminServiceClient constructs a client for the kuepreorder.orders.v1.OrderAdminService
@@ -203,6 +212,13 @@ func NewOrderAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(orderAdminServiceMethods.ByName("RecordRefund")),
 			connect.WithClientOptions(opts...),
 		),
+		getRescheduleMessages: connect.NewClient[v1.GetRescheduleMessagesRequest, v1.GetRescheduleMessagesResponse](
+			httpClient,
+			baseURL+OrderAdminServiceGetRescheduleMessagesProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("GetRescheduleMessages")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -219,6 +235,7 @@ type orderAdminServiceClient struct {
 	recordRescheduleAnswer *connect.Client[v1.RecordRescheduleAnswerRequest, v1.RecordRescheduleAnswerResponse]
 	listRefundsOwed        *connect.Client[v1.ListRefundsOwedRequest, v1.ListRefundsOwedResponse]
 	recordRefund           *connect.Client[v1.RecordRefundRequest, v1.RecordRefundResponse]
+	getRescheduleMessages  *connect.Client[v1.GetRescheduleMessagesRequest, v1.GetRescheduleMessagesResponse]
 }
 
 // ListOrders calls kuepreorder.orders.v1.OrderAdminService.ListOrders.
@@ -276,6 +293,11 @@ func (c *orderAdminServiceClient) RecordRefund(ctx context.Context, req *connect
 	return c.recordRefund.CallUnary(ctx, req)
 }
 
+// GetRescheduleMessages calls kuepreorder.orders.v1.OrderAdminService.GetRescheduleMessages.
+func (c *orderAdminServiceClient) GetRescheduleMessages(ctx context.Context, req *connect.Request[v1.GetRescheduleMessagesRequest]) (*connect.Response[v1.GetRescheduleMessagesResponse], error) {
+	return c.getRescheduleMessages.CallUnary(ctx, req)
+}
+
 // OrderAdminServiceHandler is an implementation of the kuepreorder.orders.v1.OrderAdminService
 // service.
 type OrderAdminServiceHandler interface {
@@ -325,6 +347,12 @@ type OrderAdminServiceHandler interface {
 	// RecordRefund records that the refund an order is owed has been
 	// transferred. Transfer first, then record it. Audited. Owner only.
 	RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error)
+	// GetRescheduleMessages returns the apology for the last move of each
+	// order, with a link that opens it in WhatsApp for the shop to send. The
+	// first one for a move starts the customer's 12 hours to answer; asked
+	// again, it keeps that deadline. FailedPrecondition "not_waiting" when an
+	// order's move has an answer or it was never moved. Owner only.
+	GetRescheduleMessages(context.Context, *connect.Request[v1.GetRescheduleMessagesRequest]) (*connect.Response[v1.GetRescheduleMessagesResponse], error)
 }
 
 // NewOrderAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -408,6 +436,13 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 		connect.WithSchema(orderAdminServiceMethods.ByName("RecordRefund")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderAdminServiceGetRescheduleMessagesHandler := connect.NewUnaryHandler(
+		OrderAdminServiceGetRescheduleMessagesProcedure,
+		svc.GetRescheduleMessages,
+		connect.WithSchema(orderAdminServiceMethods.ByName("GetRescheduleMessages")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.orders.v1.OrderAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderAdminServiceListOrdersProcedure:
@@ -432,6 +467,8 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 			orderAdminServiceListRefundsOwedHandler.ServeHTTP(w, r)
 		case OrderAdminServiceRecordRefundProcedure:
 			orderAdminServiceRecordRefundHandler.ServeHTTP(w, r)
+		case OrderAdminServiceGetRescheduleMessagesProcedure:
+			orderAdminServiceGetRescheduleMessagesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -483,4 +520,8 @@ func (UnimplementedOrderAdminServiceHandler) ListRefundsOwed(context.Context, *c
 
 func (UnimplementedOrderAdminServiceHandler) RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.RecordRefund is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) GetRescheduleMessages(context.Context, *connect.Request[v1.GetRescheduleMessagesRequest]) (*connect.Response[v1.GetRescheduleMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.GetRescheduleMessages is not implemented"))
 }

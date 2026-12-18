@@ -254,6 +254,33 @@ func (f *fakeRepo) Answer(_ context.Context, _, moveID uuid.UUID, answer orders.
 	return false, nil
 }
 
+func (f *fakeRepo) Notify(_ context.Context, _, moveID uuid.UUID, at, respondBy time.Time) (time.Time, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.latest {
+		if m.ID == moveID && m.Answer == orders.MovePending {
+			if m.RespondBy == nil {
+				m.RespondBy = &respondBy
+			}
+			return *m.RespondBy, true, nil
+		}
+	}
+	return time.Time{}, false, nil
+}
+
+func (f *fakeRepo) AcceptUnanswered(_ context.Context, _ uuid.UUID, now time.Time, statuses []orders.Status, limit int32) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []uuid.UUID
+	for id, m := range f.latest {
+		if m.Answer == orders.MovePending && m.RespondBy != nil && !m.RespondBy.After(now) && slices.Contains(statuses, f.orders[id].Status) && len(out) < int(limit) {
+			m.Answer, m.AnsweredAt = orders.MoveAutoAccepted, &now
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeRepo) Audit(_ context.Context, e audit.Entry) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

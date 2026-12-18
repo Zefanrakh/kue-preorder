@@ -35,3 +35,13 @@ func TestSubscriptions_BillTheBalance(t *testing.T) {
 		t.Errorf("MaxAttempts = %d, want 10", opts.MaxAttempts)
 	}
 }
+
+// The sweeps run once a minute: DPs, balances, and moves nobody answered.
+func TestPeriodic(t *testing.T) {
+	if n := len(worker.Periodic()); n != 3 {
+		t.Errorf("%d periodic jobs, want 3", n)
+	}
+	if k := (worker.AcceptUnansweredArgs{}).Kind(); k != "reschedule-auto-accept" {
+		t.Errorf("kind = %q", k)
+	}
+}
