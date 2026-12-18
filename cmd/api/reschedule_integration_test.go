@@ -177,3 +177,130 @@ func TestReschedule_RetriesAtOnceMoveOnce(t *testing.T) {
 		t.Errorf("%d requests, %d moves, %d audits, %d events; want two of each", r, n, a, e)
 	}
 }
+
+// A customer declines over the API and the owner pays the DP back: each sees
+// the refund owed, then paid, and only the owner sees its proof.
+func TestReschedule_DeclineAndRefund(t *testing.T) {
+	w := newWired(t)
+	ctx := t.Context()
+	owner, _ := w.staff(t, "owner")
+	placed, sari := w.placed(t, 8)
+	code := placed.GetCode()
+	_, err := owner.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 80000, Reference: "BCA 1", Note: "DP"}))
+	noErr(t, err)
+	_, err = owner.RescheduleOrders(ctx, connect.NewRequest(&ordersv1.RescheduleOrdersRequest{
+		IdempotencyKey: uuid.NewString(), Orders: []*ordersv1.RescheduleItem{{Code: code, PickupAt: placed.GetSchedule().GetPickupAt()}}, Move: shift(2),
+		Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_OTHER, ReasonText: "Oven kami rusak",
+	}))
+	noErr(t, err)
+	seen, err := sari.GetMyOrder(ctx, connect.NewRequest(&ordersv1.GetMyOrderRequest{Code: code}))
+	noErr(t, err)
+	if r := seen.Msg.GetOrder().GetReschedule(); r.GetReason() != "Oven kami rusak" || r.GetAnswer() != ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_PENDING ||
+		!r.GetOldPickupAt().AsTime().Equal(wib(8, 9, 0)) || !r.GetNewPickupAt().AsTime().Equal(wib(10, 9, 0)) || r.GetRespondBy() != nil {
+		t.Errorf("reschedule = %v", r)
+	}
+	if _, err := sari.AnswerReschedule(ctx, connect.NewRequest(&ordersv1.AnswerRescheduleRequest{Code: code})); fieldError(err, "answer") == "" {
+		t.Errorf("no answer: error = %v", err)
+	}
+	budi := w.customer(t, "6285700001111")
+	decline := &ordersv1.AnswerRescheduleRequest{Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED, NewPickupAt: timestamppb.New(wib(10, 9, 0))}
+	if _, err := budi.AnswerReschedule(ctx, connect.NewRequest(decline)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("another customer: code = %v, want NotFound", connect.CodeOf(err))
+	}
+
+	res, err := sari.AnswerReschedule(ctx, connect.NewRequest(decline))
+
+	noErr(t, err)
+	refund := func(o *ordersv1.Order) *ordersv1.Payment {
+		for _, p := range o.GetPayments() {
+			if p.GetKind() == ordersv1.PaymentKind_PAYMENT_KIND_REFUND {
+				return p
+			}
+		}
+		return nil
+	}
+	if o := res.Msg.GetOrder(); o.GetStatus() != ordersv1.OrderStatus_ORDER_STATUS_CANCELLED || o.GetPaymentStatus() != ordersv1.PaymentStatus_PAYMENT_STATUS_REFUNDED ||
+		refund(o).GetAmountIdr() != -80000 || refund(o).GetState() != ordersv1.PaymentState_PAYMENT_STATE_PENDING || refund(o).GetCheckoutUrl() != "" {
+		t.Errorf("declined order = %v", o)
+	}
+	kitchen, _ := w.staff(t, "kitchen")
+	if _, err := kitchen.ListRefundsOwed(ctx, connect.NewRequest(&ordersv1.ListRefundsOwedRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("kitchen ListRefundsOwed(): code = %v", connect.CodeOf(err))
+	}
+	list, err := owner.ListRefundsOwed(ctx, connect.NewRequest(&ordersv1.ListRefundsOwedRequest{}))
+	noErr(t, err)
+	if rs := list.Msg.GetRefunds(); len(rs) != 1 || rs[0].GetCode() != code || rs[0].GetAmountIdr() != 80000 {
+		t.Errorf("refunds owed = %v", rs)
+	}
+	done, err := owner.RecordRefund(ctx, connect.NewRequest(&ordersv1.RecordRefundRequest{Code: code, Reference: "BCA 99", Note: "Refund DP"}))
+	noErr(t, err)
+	if p := refund(done.Msg.GetOrder()); p.GetState() != ordersv1.PaymentState_PAYMENT_STATE_PAID || p.GetManual().GetReference() != "BCA 99" {
+		t.Errorf("refund = %v, want it paid with its proof", p)
+	}
+	seen, err = sari.GetMyOrder(ctx, connect.NewRequest(&ordersv1.GetMyOrderRequest{Code: code}))
+	noErr(t, err)
+	if p := refund(seen.Msg.GetOrder()); p.GetState() != ordersv1.PaymentState_PAYMENT_STATE_PAID || p.GetManual() != nil {
+		t.Errorf("the customer sees %v, want the refund paid without the shop's note", p)
+	}
+	if _, err := owner.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{
+		Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_ACCEPTED, Note: "Berubah pikiran", NewPickupAt: timestamppb.New(wib(10, 9, 0)),
+	})); precondition(t, err) != "already_answered" {
+		t.Errorf("accepting after declining: error = %v", err)
+	}
+}
+
+// The customer taps "batal" twice while the owner writes the same answer
+// down: held until all three wait for the order, then let go, they end it
+// once and owe the money once.
+func TestReschedule_DeclinesAtOnceOweOnce(t *testing.T) {
+	w := newWired(t)
+	ctx := t.Context()
+	owner, _ := w.staff(t, "owner")
+	placed, sari := w.placed(t, 8)
+	code := placed.GetCode()
+	_, err := owner.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 80000, Reference: "BCA 1", Note: "DP"}))
+	noErr(t, err)
+	_, err = owner.RescheduleOrders(ctx, connect.NewRequest(&ordersv1.RescheduleOrdersRequest{
+		IdempotencyKey: uuid.NewString(), Orders: []*ordersv1.RescheduleItem{{Code: code, PickupAt: placed.GetSchedule().GetPickupAt()}}, Move: shift(2),
+		Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_ILLNESS,
+	}))
+	noErr(t, err)
+	hold, err := w.d.Pool().Begin(ctx)
+	noErr(t, err)
+	defer func() { _ = hold.Rollback(ctx) }()
+	_, err = hold.Exec(ctx, "select 1 from orders where code = $1 for update", code)
+	noErr(t, err)
+
+	const declined = ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED
+	errs := make([]error, 3)
+	var wg sync.WaitGroup
+	for i := range 2 {
+		wg.Go(func() {
+			_, errs[i] = sari.AnswerReschedule(ctx, connect.NewRequest(&ordersv1.AnswerRescheduleRequest{Code: code, Answer: declined, NewPickupAt: timestamppb.New(wib(10, 9, 0))}))
+		})
+	}
+	wg.Go(func() {
+		_, errs[2] = owner.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{Code: code, Answer: declined, Note: "Lewat WhatsApp", NewPickupAt: timestamppb.New(wib(10, 9, 0))}))
+	})
+	for waiting, tries := 0, 0; waiting < 3; tries++ {
+		if tries == 200 {
+			t.Fatalf("%d of 3 answers wait for the order", waiting)
+		}
+		time.Sleep(25 * time.Millisecond)
+		noErr(t, hold.QueryRow(ctx, "select count(distinct pid) from pg_locks where not granted").Scan(&waiting))
+	}
+	noErr(t, hold.Rollback(ctx))
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("answer %d: error = %v", i, err)
+		}
+	}
+	var refunds, cancels, answers int
+	noErr(t, w.d.Pool().QueryRow(ctx, `select (select count(*) from payments where kind = 'refund'), (select count(*) from outbox where event_type = 'order.cancelled'),
+		(select count(*) from outbox where event_type = 'order.reschedule_answered')`).Scan(&refunds, &cancels, &answers))
+	if refunds != 1 || cancels != 1 || answers != 1 {
+		t.Errorf("%d refunds, %d cancellations, %d answers; want one of each", refunds, cancels, answers)
+	}
+}

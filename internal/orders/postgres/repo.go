@@ -303,8 +303,30 @@ func (r *Repository) MoveOrder(ctx context.Context, tenantID uuid.UUID, rec orde
 	return q.InsertOrderReschedule(ctx, InsertOrderRescheduleParams{
 		TenantID: tenantID, RequestID: rec.ID, OrderID: m.ID, OldPickupAt: m.OldPickupAt, NewPickupAt: m.NewPickupAt,
 		OldProductionDate: db.Date(m.OldProductionDate), NewProductionDate: db.Date(m.NewProductionDate),
-		RespondBy: rec.At.Add(orders.RescheduleAnswerWithin),
 	})
+}
+
+// LatestMove implements orders.Repository.
+func (r *Repository) LatestMove(ctx context.Context, tenantID, orderID uuid.UUID) (*orders.OrderMove, error) {
+	row, err := r.q(ctx).LatestOrderReschedule(ctx, LatestOrderRescheduleParams{TenantID: tenantID, OrderID: orderID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &orders.OrderMove{
+		ID: row.ID, OldPickupAt: row.OldPickupAt, NewPickupAt: row.NewPickupAt, Reason: orders.RescheduleReason(row.ReasonCode),
+		Text: row.ReasonText, Answer: orders.MoveAnswer(row.CustomerResponse), RespondBy: row.RespondBy, AnsweredAt: row.RespondedAt,
+	}, nil
+}
+
+// Answer implements orders.Repository.
+func (r *Repository) Answer(ctx context.Context, tenantID, moveID uuid.UUID, answer orders.MoveAnswer, at time.Time) (bool, error) {
+	n, err := r.q(ctx).AnswerOrderReschedule(ctx, AnswerOrderRescheduleParams{
+		CustomerResponse: string(answer), Now: at, TenantID: tenantID, ID: moveID,
+	})
+	return n > 0, err
 }
 
 // Audit implements orders.Repository.

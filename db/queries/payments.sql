@@ -29,10 +29,23 @@ order by method;
 
 -- name: ExpirePendingPayments :execrows
 -- Closes an order's open invoices once they are no longer wanted: paid
--- another way, or the order ended.
+-- another way, or the order ended. A refund the shop owes is no invoice.
 update payments
 set status = 'expired', updated_at = sqlc.arg(now)
-where tenant_id = sqlc.arg(tenant_id) and order_id = sqlc.arg(order_id) and status = 'pending';
+where tenant_id = sqlc.arg(tenant_id) and order_id = sqlc.arg(order_id) and status = 'pending' and kind <> 'refund';
+
+-- name: SettleRefund :execrows
+-- A refund owed is paid once the owner has transferred it, with its proof.
+update payments
+set status = 'paid', paid_at = sqlc.arg(now)::timestamptz, raw = sqlc.arg(raw)::jsonb, updated_at = sqlc.arg(now)::timestamptz
+where tenant_id = sqlc.arg(tenant_id) and id = sqlc.arg(id) and kind = 'refund' and status = 'pending';
+
+-- name: RefundsOwed :many
+-- Oldest first.
+select * from payments
+where tenant_id = sqlc.arg(tenant_id) and kind = 'refund' and status = 'pending'
+order by created_at, id
+limit sqlc.arg(max_rows);
 
 -- name: LockPaymentSettings :exec
 -- Serializes a tenant's changes to its payment settings until the

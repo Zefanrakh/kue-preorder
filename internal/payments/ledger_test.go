@@ -14,6 +14,7 @@ import (
 // memLedger keeps what the ledger stores.
 type memLedger struct {
 	payments []payments.Payment
+	settled  []payments.ManualProof
 }
 
 func (m *memLedger) AddPayment(_ context.Context, _ uuid.UUID, p payments.Payment, _ time.Time) error {
@@ -27,6 +28,15 @@ func (m *memLedger) SetInvoice(context.Context, uuid.UUID, uuid.UUID, payments.I
 
 func (m *memLedger) OrderPayments(context.Context, uuid.UUID, uuid.UUID) ([]payments.Payment, error) {
 	return m.payments, nil
+}
+
+func (m *memLedger) SettleRefund(_ context.Context, _, _ uuid.UUID, proof payments.ManualProof, _ time.Time) error {
+	m.settled = append(m.settled, proof)
+	return nil
+}
+
+func (m *memLedger) RefundsOwed(context.Context, uuid.UUID, int32) ([]payments.Payment, error) {
+	return nil, nil
 }
 
 func (m *memLedger) ExpirePending(context.Context, uuid.UUID, uuid.UUID, time.Time) (int64, error) {
@@ -102,5 +112,32 @@ func TestPaid(t *testing.T) {
 	}
 	if got := payments.Paid(ps); got != 0 {
 		t.Errorf("Paid() after the refund = %d, want 0", got)
+	}
+}
+
+func TestLedger_OweAndSettleRefund(t *testing.T) {
+	mem := &memLedger{}
+	l := payments.NewLedger(mem)
+	for _, bad := range []int64{0, -1, payments.MaxOrderTotalIDR + 1} {
+		if err := l.OweRefund(t.Context(), uuid.New(), uuid.New(), bad, at); !errors.Is(err, payments.ErrInvalidAmount) {
+			t.Errorf("OweRefund(%d) error = %v, want ErrInvalidAmount", bad, err)
+		}
+	}
+	if err := l.OweRefund(t.Context(), uuid.New(), uuid.Nil, 1, at); err == nil {
+		t.Error("a refund without an order was accepted")
+	}
+	if err := l.OweRefund(t.Context(), uuid.New(), uuid.New(), 49500, at); err != nil {
+		t.Fatal(err)
+	}
+	if p := mem.payments[0]; len(mem.payments) != 1 || p.Kind != payments.KindRefund || p.AmountIDR != -49500 || p.State != payments.StatePending || p.Provider != payments.ProviderManual {
+		t.Errorf("stored %+v", mem.payments)
+	}
+	if owed, ok := payments.OwedRefund(mem.payments); !ok || owed.AmountIDR != -49500 || payments.Paid(mem.payments) != 0 {
+		t.Errorf("OwedRefund() = %+v, %v", owed, ok)
+	}
+	for _, bad := range []payments.ManualProof{{Reference: "r"}, {RecordedBy: uuid.New()}} {
+		if err := l.SettleRefund(t.Context(), uuid.New(), uuid.New(), bad, at); err == nil {
+			t.Errorf("SettleRefund(%+v) was accepted", bad)
+		}
 	}
 }

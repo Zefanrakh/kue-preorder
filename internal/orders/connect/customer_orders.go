@@ -146,7 +146,7 @@ func orderToProto(o orders.Order) *ordersv1.Order {
 			FullPaymentRequired: o.FullPaymentRequired,
 		},
 		Notes: o.Notes, CustomerName: o.CustomerName, CreatedAt: timestamppb.New(o.CreatedAt),
-		CustomerPhone: o.CustomerPhone, CustomerEmail: o.CustomerEmail,
+		CustomerPhone: o.CustomerPhone, CustomerEmail: o.CustomerEmail, Reschedule: moveToProto(o.Move),
 	}
 	for _, p := range o.Payments {
 		pp := &ordersv1.Payment{

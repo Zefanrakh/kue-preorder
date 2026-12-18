@@ -27,6 +27,17 @@ service CustomerOrderService {
   rpc GetMyOrder(GetMyOrderRequest) returns (GetMyOrderResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // AnswerReschedule answers the shop moving one of the caller's orders to
+  // another day (§16): accept the new day, or decline it and give the order
+  // up. A declined order that was paid is cancelled with everything owed
+  // back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
+  // expires. The same answer again changes nothing. FailedPrecondition
+  // reasons: "nothing_to_answer", "already_answered", "answer_too_late",
+  // "already_in_production", and "order_changed" when the shop moved the
+  // order again since the customer looked.
+  rpc AnswerReschedule(AnswerRescheduleRequest) returns (AnswerRescheduleResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 // OrderStatus is where an order is in its life (§13).
@@ -124,6 +135,44 @@ message Order {
   string customer_phone = 15;
   // Empty when the customer gave none.
   string customer_email = 16;
+  // The last time the shop moved the order to another day; unset when it
+  // never did.
+  Reschedule reschedule = 17;
+}
+
+// RescheduleAnswer is what the customer said to a move.
+enum RescheduleAnswer {
+  RESCHEDULE_ANSWER_UNSPECIFIED = 0;
+  RESCHEDULE_ANSWER_PENDING = 1;
+  RESCHEDULE_ANSWER_ACCEPTED = 2;
+  RESCHEDULE_ANSWER_DECLINED = 3;
+  // No answer in time counts as accepted.
+  RESCHEDULE_ANSWER_AUTO_ACCEPTED = 4;
+}
+
+// Reschedule is the shop moving an order to another day.
+message Reschedule {
+  google.protobuf.Timestamp old_pickup_at = 1;
+  google.protobuf.Timestamp new_pickup_at = 2;
+  // Why, in Indonesian, to show as it is.
+  string reason = 3;
+  // PENDING on an order that has ended asks nothing any more.
+  RescheduleAnswer answer = 4;
+  // When silence counts as accepted; unset until the customer has been told.
+  google.protobuf.Timestamp respond_by = 5;
+  google.protobuf.Timestamp answered_at = 6;
+}
+
+message AnswerRescheduleRequest {
+  string code = 1;
+  // ACCEPTED or DECLINED.
+  RescheduleAnswer answer = 2;
+  // Required: Reschedule.new_pickup_at as the customer saw it.
+  google.protobuf.Timestamp new_pickup_at = 3;
+}
+
+message AnswerRescheduleResponse {
+  Order order = 1;
 }
 
 message OrderSummary {

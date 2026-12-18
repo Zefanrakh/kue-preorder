@@ -57,6 +57,15 @@ const (
 	// OrderAdminServiceRescheduleOrdersProcedure is the fully-qualified name of the OrderAdminService's
 	// RescheduleOrders RPC.
 	OrderAdminServiceRescheduleOrdersProcedure = "/kuepreorder.orders.v1.OrderAdminService/RescheduleOrders"
+	// OrderAdminServiceRecordRescheduleAnswerProcedure is the fully-qualified name of the
+	// OrderAdminService's RecordRescheduleAnswer RPC.
+	OrderAdminServiceRecordRescheduleAnswerProcedure = "/kuepreorder.orders.v1.OrderAdminService/RecordRescheduleAnswer"
+	// OrderAdminServiceListRefundsOwedProcedure is the fully-qualified name of the OrderAdminService's
+	// ListRefundsOwed RPC.
+	OrderAdminServiceListRefundsOwedProcedure = "/kuepreorder.orders.v1.OrderAdminService/ListRefundsOwed"
+	// OrderAdminServiceRecordRefundProcedure is the fully-qualified name of the OrderAdminService's
+	// RecordRefund RPC.
+	OrderAdminServiceRecordRefundProcedure = "/kuepreorder.orders.v1.OrderAdminService/RecordRefund"
 )
 
 // OrderAdminServiceClient is a client for the kuepreorder.orders.v1.OrderAdminService service.
@@ -97,6 +106,16 @@ type OrderAdminServiceClient interface {
 	// again with the same key, it moves nothing twice and answers what it did.
 	// Audited. Owner only.
 	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
+	// RecordRescheduleAnswer records an answer the customer gave the shop,
+	// such as on WhatsApp, with the effects of
+	// CustomerOrderService.AnswerReschedule. Audited. Owner only.
+	RecordRescheduleAnswer(context.Context, *connect.Request[v1.RecordRescheduleAnswerRequest]) (*connect.Response[v1.RecordRescheduleAnswerResponse], error)
+	// ListRefundsOwed lists what the shop still has to transfer back, oldest
+	// first, at most 200. Owner only.
+	ListRefundsOwed(context.Context, *connect.Request[v1.ListRefundsOwedRequest]) (*connect.Response[v1.ListRefundsOwedResponse], error)
+	// RecordRefund records that the refund an order is owed has been
+	// transferred. Transfer first, then record it. Audited. Owner only.
+	RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error)
 }
 
 // NewOrderAdminServiceClient constructs a client for the kuepreorder.orders.v1.OrderAdminService
@@ -164,19 +183,42 @@ func NewOrderAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		recordRescheduleAnswer: connect.NewClient[v1.RecordRescheduleAnswerRequest, v1.RecordRescheduleAnswerResponse](
+			httpClient,
+			baseURL+OrderAdminServiceRecordRescheduleAnswerProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("RecordRescheduleAnswer")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		listRefundsOwed: connect.NewClient[v1.ListRefundsOwedRequest, v1.ListRefundsOwedResponse](
+			httpClient,
+			baseURL+OrderAdminServiceListRefundsOwedProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("ListRefundsOwed")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		recordRefund: connect.NewClient[v1.RecordRefundRequest, v1.RecordRefundResponse](
+			httpClient,
+			baseURL+OrderAdminServiceRecordRefundProcedure,
+			connect.WithSchema(orderAdminServiceMethods.ByName("RecordRefund")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // orderAdminServiceClient implements OrderAdminServiceClient.
 type orderAdminServiceClient struct {
-	listOrders          *connect.Client[v1.ListOrdersRequest, v1.ListOrdersResponse]
-	getOrder            *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
-	advanceOrder        *connect.Client[v1.AdvanceOrderRequest, v1.AdvanceOrderResponse]
-	recordManualPayment *connect.Client[v1.RecordManualPaymentRequest, v1.RecordManualPaymentResponse]
-	cancelOrder         *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
-	getPaymentProofUrl  *connect.Client[v1.GetPaymentProofUrlRequest, v1.GetPaymentProofUrlResponse]
-	previewReschedule   *connect.Client[v1.PreviewRescheduleRequest, v1.PreviewRescheduleResponse]
-	rescheduleOrders    *connect.Client[v1.RescheduleOrdersRequest, v1.RescheduleOrdersResponse]
+	listOrders             *connect.Client[v1.ListOrdersRequest, v1.ListOrdersResponse]
+	getOrder               *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
+	advanceOrder           *connect.Client[v1.AdvanceOrderRequest, v1.AdvanceOrderResponse]
+	recordManualPayment    *connect.Client[v1.RecordManualPaymentRequest, v1.RecordManualPaymentResponse]
+	cancelOrder            *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
+	getPaymentProofUrl     *connect.Client[v1.GetPaymentProofUrlRequest, v1.GetPaymentProofUrlResponse]
+	previewReschedule      *connect.Client[v1.PreviewRescheduleRequest, v1.PreviewRescheduleResponse]
+	rescheduleOrders       *connect.Client[v1.RescheduleOrdersRequest, v1.RescheduleOrdersResponse]
+	recordRescheduleAnswer *connect.Client[v1.RecordRescheduleAnswerRequest, v1.RecordRescheduleAnswerResponse]
+	listRefundsOwed        *connect.Client[v1.ListRefundsOwedRequest, v1.ListRefundsOwedResponse]
+	recordRefund           *connect.Client[v1.RecordRefundRequest, v1.RecordRefundResponse]
 }
 
 // ListOrders calls kuepreorder.orders.v1.OrderAdminService.ListOrders.
@@ -219,6 +261,21 @@ func (c *orderAdminServiceClient) RescheduleOrders(ctx context.Context, req *con
 	return c.rescheduleOrders.CallUnary(ctx, req)
 }
 
+// RecordRescheduleAnswer calls kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer.
+func (c *orderAdminServiceClient) RecordRescheduleAnswer(ctx context.Context, req *connect.Request[v1.RecordRescheduleAnswerRequest]) (*connect.Response[v1.RecordRescheduleAnswerResponse], error) {
+	return c.recordRescheduleAnswer.CallUnary(ctx, req)
+}
+
+// ListRefundsOwed calls kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed.
+func (c *orderAdminServiceClient) ListRefundsOwed(ctx context.Context, req *connect.Request[v1.ListRefundsOwedRequest]) (*connect.Response[v1.ListRefundsOwedResponse], error) {
+	return c.listRefundsOwed.CallUnary(ctx, req)
+}
+
+// RecordRefund calls kuepreorder.orders.v1.OrderAdminService.RecordRefund.
+func (c *orderAdminServiceClient) RecordRefund(ctx context.Context, req *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error) {
+	return c.recordRefund.CallUnary(ctx, req)
+}
+
 // OrderAdminServiceHandler is an implementation of the kuepreorder.orders.v1.OrderAdminService
 // service.
 type OrderAdminServiceHandler interface {
@@ -258,6 +315,16 @@ type OrderAdminServiceHandler interface {
 	// again with the same key, it moves nothing twice and answers what it did.
 	// Audited. Owner only.
 	RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error)
+	// RecordRescheduleAnswer records an answer the customer gave the shop,
+	// such as on WhatsApp, with the effects of
+	// CustomerOrderService.AnswerReschedule. Audited. Owner only.
+	RecordRescheduleAnswer(context.Context, *connect.Request[v1.RecordRescheduleAnswerRequest]) (*connect.Response[v1.RecordRescheduleAnswerResponse], error)
+	// ListRefundsOwed lists what the shop still has to transfer back, oldest
+	// first, at most 200. Owner only.
+	ListRefundsOwed(context.Context, *connect.Request[v1.ListRefundsOwedRequest]) (*connect.Response[v1.ListRefundsOwedResponse], error)
+	// RecordRefund records that the refund an order is owed has been
+	// transferred. Transfer first, then record it. Audited. Owner only.
+	RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error)
 }
 
 // NewOrderAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -321,6 +388,26 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderAdminServiceRecordRescheduleAnswerHandler := connect.NewUnaryHandler(
+		OrderAdminServiceRecordRescheduleAnswerProcedure,
+		svc.RecordRescheduleAnswer,
+		connect.WithSchema(orderAdminServiceMethods.ByName("RecordRescheduleAnswer")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderAdminServiceListRefundsOwedHandler := connect.NewUnaryHandler(
+		OrderAdminServiceListRefundsOwedProcedure,
+		svc.ListRefundsOwed,
+		connect.WithSchema(orderAdminServiceMethods.ByName("ListRefundsOwed")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderAdminServiceRecordRefundHandler := connect.NewUnaryHandler(
+		OrderAdminServiceRecordRefundProcedure,
+		svc.RecordRefund,
+		connect.WithSchema(orderAdminServiceMethods.ByName("RecordRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/kuepreorder.orders.v1.OrderAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderAdminServiceListOrdersProcedure:
@@ -339,6 +426,12 @@ func NewOrderAdminServiceHandler(svc OrderAdminServiceHandler, opts ...connect.H
 			orderAdminServicePreviewRescheduleHandler.ServeHTTP(w, r)
 		case OrderAdminServiceRescheduleOrdersProcedure:
 			orderAdminServiceRescheduleOrdersHandler.ServeHTTP(w, r)
+		case OrderAdminServiceRecordRescheduleAnswerProcedure:
+			orderAdminServiceRecordRescheduleAnswerHandler.ServeHTTP(w, r)
+		case OrderAdminServiceListRefundsOwedProcedure:
+			orderAdminServiceListRefundsOwedHandler.ServeHTTP(w, r)
+		case OrderAdminServiceRecordRefundProcedure:
+			orderAdminServiceRecordRefundHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -378,4 +471,16 @@ func (UnimplementedOrderAdminServiceHandler) PreviewReschedule(context.Context, 
 
 func (UnimplementedOrderAdminServiceHandler) RescheduleOrders(context.Context, *connect.Request[v1.RescheduleOrdersRequest]) (*connect.Response[v1.RescheduleOrdersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.RescheduleOrders is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) RecordRescheduleAnswer(context.Context, *connect.Request[v1.RecordRescheduleAnswerRequest]) (*connect.Response[v1.RecordRescheduleAnswerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.RecordRescheduleAnswer is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) ListRefundsOwed(context.Context, *connect.Request[v1.ListRefundsOwedRequest]) (*connect.Response[v1.ListRefundsOwedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.ListRefundsOwed is not implemented"))
+}
+
+func (UnimplementedOrderAdminServiceHandler) RecordRefund(context.Context, *connect.Request[v1.RecordRefundRequest]) (*connect.Response[v1.RecordRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("kuepreorder.orders.v1.OrderAdminService.RecordRefund is not implemented"))
 }

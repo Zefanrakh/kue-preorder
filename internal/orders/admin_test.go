@@ -132,6 +132,18 @@ func TestAdmin_Roles(t *testing.T) {
 			_, err := o.admin.Reschedule(t.Context(), o.later(2, o.order))
 			return err
 		}},
+		{"RecordAnswer", true, func(t *testing.T, o *office) { o.reschedule(t, o.later(2, o.order)) }, func(t *testing.T, o *office) error {
+			_, err := o.admin.RecordAnswer(t.Context(), o.order.Code, true, o.seen(t), "Lewat WhatsApp")
+			return err
+		}},
+		{"RefundsOwed", true, nil, func(t *testing.T, o *office) error {
+			_, err := o.admin.RefundsOwed(t.Context())
+			return err
+		}},
+		{"RecordRefund", true, func(t *testing.T, o *office) { o.declined(t) }, func(t *testing.T, o *office) error {
+			_, err := o.admin.RecordRefund(t.Context(), o.order.Code, orders.RefundRecord{Reference: "BCA 9", Note: "Refund"})
+			return err
+		}},
 	}
 	callers := []struct {
 		name  string
@@ -491,7 +503,7 @@ func TestAdmin_Invariants(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		o := newOffice(t, identity.RoleOwner)
 		for range rapid.IntRange(1, 12).Draw(rt, "steps") {
-			switch rapid.IntRange(0, 4).Draw(rt, "action") {
+			switch rapid.IntRange(0, 7).Draw(rt, "action") {
 			case 0:
 				amount := rapid.Int64Range(1, 120000).Draw(rt, "amount")
 				_, _ = o.admin.RecordPayment(t.Context(), o.order.Code, orders.ManualPayment{AmountIDR: amount, Reference: "r", Note: "n"})
@@ -507,6 +519,17 @@ func TestAdmin_Invariants(t *testing.T) {
 				_, _ = o.auto.ExpireUnpaid(t.Context(), tenant)
 				_, _ = o.auto.ForfeitUnpaid(t.Context(), tenant)
 				_ = o.auto.EnsureBalanceInvoice(t.Context(), tenant, o.order.ID)
+			case 5:
+				_, _ = o.admin.Reschedule(t.Context(), o.later(rapid.Int32Range(1, 5).Draw(rt, "days"), o.current(t)))
+			case 6:
+				accept := rapid.Bool().Draw(rt, "accept")
+				if rapid.Bool().Draw(rt, "on WhatsApp") {
+					_, _ = o.admin.RecordAnswer(t.Context(), o.order.Code, accept, o.seen(t), "n")
+				} else {
+					_, _ = o.checkout.AnswerMove(t.Context(), o.order.Code, accept, o.seen(t))
+				}
+			case 7:
+				_, _ = o.admin.RecordRefund(t.Context(), o.order.Code, orders.RefundRecord{Reference: "r", Note: "n"})
 			}
 
 			got, err := o.admin.Get(t.Context(), o.order.Code)
@@ -523,8 +546,17 @@ func TestAdmin_Invariants(t *testing.T) {
 			if paid < 0 || paid > got.TotalIDR {
 				rt.Fatalf("paid %d of %d", paid, got.TotalIDR)
 			}
-			if got.Payment == payments.Refunded && paid != 0 {
-				rt.Fatalf("refunded but %d kept", paid)
+			owed, owes := payments.OwedRefund(got.Payments)
+			if got.Payment == payments.Refunded && paid != -owed.AmountIDR {
+				rt.Fatalf("refunded, but %d kept and %d owed", paid, -owed.AmountIDR)
+			}
+			if owes && got.Payment != payments.Refunded {
+				rt.Fatalf("%s owes a refund", got.Payment)
+			}
+			for _, p := range got.Payments {
+				if p.Kind == payments.KindRefund && p.CheckoutURL != "" {
+					rt.Fatal("a refund was billed")
+				}
 			}
 			if !got.Payment.Closed() {
 				want, _ := payments.Settle(payments.Unpaid, payments.Amounts{TotalIDR: got.TotalIDR, DPRequiredIDR: got.DPRequiredIDR, PaidIDR: paid})

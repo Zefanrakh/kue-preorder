@@ -90,18 +90,34 @@ func TestReschedule_StoresAndReads(t *testing.T) {
 	var answers []string
 	for rows.Next() {
 		var answer string
-		var by time.Time
-		var at *time.Time
+		var by, at *time.Time
 		if err := rows.Scan(&answer, &by, &at); err != nil {
 			t.Fatal(err)
 		}
-		if !by.Equal(now.Add(12 * time.Hour)) {
-			t.Errorf("respond by %v, want 12 hours after the move", by)
+		if by != nil {
+			t.Errorf("respond by %v, want none before the customer is told", by)
 		}
 		answers = append(answers, answer)
 	}
 	if len(answers) != 2 || answers[0] != "superseded" || answers[1] != "pending" {
 		t.Errorf("answers = %v, want superseded, pending", answers)
+	}
+
+	latest, err := repo.LatestMove(ctx, tenant, o.ID)
+	if err != nil || latest == nil || latest.Answer != orders.MovePending || latest.Reason != orders.RescheduleShopClosed || !latest.NewPickupAt.Equal(wib(12, 9, 0)) {
+		t.Fatalf("LatestMove() = %+v, %v; want the second move", latest, err)
+	}
+	if ok, err := repo.Answer(ctx, tenant, latest.ID, orders.MoveDeclined, now); err != nil || !ok {
+		t.Errorf("Answer() = %v, %v", ok, err)
+	}
+	if ok, err := repo.Answer(ctx, tenant, latest.ID, orders.MoveAccepted, now); err != nil || ok {
+		t.Errorf("Answer(again) = %v, %v; want false", ok, err)
+	}
+	if got, err := repo.LatestMove(ctx, tenant, o.ID); err != nil || got.Answer != orders.MoveDeclined || got.AnsweredAt == nil {
+		t.Errorf("after the answer: %+v, %v", got, err)
+	}
+	if got, err := repo.LatestMove(ctx, tenant, uuid.New()); err != nil || got != nil {
+		t.Errorf("an order never moved: %+v, %v", got, err)
 	}
 }
 

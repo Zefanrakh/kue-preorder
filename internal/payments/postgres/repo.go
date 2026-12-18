@@ -152,6 +152,35 @@ func (r *Repository) OrderPayments(ctx context.Context, tenantID, orderID uuid.U
 	if err != nil {
 		return nil, err
 	}
+	return toPayments(rows)
+}
+
+// SettleRefund implements payments.LedgerRepository.
+func (r *Repository) SettleRefund(ctx context.Context, tenantID, paymentID uuid.UUID, proof payments.ManualProof, at time.Time) error {
+	raw, err := json.Marshal(proof)
+	if err != nil {
+		return fmt.Errorf("encode proof of refund %s: %w", paymentID, err)
+	}
+	n, err := r.q(ctx).SettleRefund(ctx, SettleRefundParams{Now: at, Raw: raw, TenantID: tenantID, ID: paymentID})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return apperr.ErrNotFound
+	}
+	return nil
+}
+
+// RefundsOwed implements payments.LedgerRepository.
+func (r *Repository) RefundsOwed(ctx context.Context, tenantID uuid.UUID, limit int32) ([]payments.Payment, error) {
+	rows, err := r.q(ctx).RefundsOwed(ctx, RefundsOwedParams{TenantID: tenantID, MaxRows: limit})
+	if err != nil {
+		return nil, err
+	}
+	return toPayments(rows)
+}
+
+func toPayments(rows []Payment) ([]payments.Payment, error) {
 	out := make([]payments.Payment, len(rows))
 	for i, row := range rows {
 		out[i] = payments.Payment{

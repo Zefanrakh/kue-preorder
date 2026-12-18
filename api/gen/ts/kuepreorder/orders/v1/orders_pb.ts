@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kuepreorder/orders/v1/orders.proto.
  */
 export const file_kuepreorder_orders_v1_orders: GenFile = /*@__PURE__*/
-  fileDesc("CiJrdWVwcmVvcmRlci9vcmRlcnMvdjEvb3JkZXJzLnByb3RvEhVrdWVwcmVvcmRlci5vcmRlcnMudjEi/QIKB1BheW1lbnQSCgoCaWQYASABKAkSMAoEa2luZBgCIAEoDjIiLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QYXltZW50S2luZBISCgphbW91bnRfaWRyGAMgASgDEg8KB2ZlZV9pZHIYBCABKAMSMgoFc3RhdGUYBSABKA4yIy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudFN0YXRlEhQKDGNoZWNrb3V0X3VybBgGIAEoCRIuCgpleHBpcmVzX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdwYWlkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0CgZtZXRob2QYCSABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudE1ldGhvZBIyCgZtYW51YWwYCiABKAsyIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuTWFudWFsUHJvb2YiVwoLTWFudWFsUHJvb2YSEQoJcmVmZXJlbmNlGAEgASgJEgwKBG5vdGUYAiABKAkSEwoLcmVjb3JkZWRfYnkYAyABKAkSEgoKcHJvb2ZfcGF0aBgEIAEoCSKDBAoFT3JkZXISCgoCaWQYASABKAkSDAoEY29kZRgCIAEoCRIyCgZzdGF0dXMYAyABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSPAoOcGF5bWVudF9zdGF0dXMYBCABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudFN0YXR1cxIwCgVpdGVtcxgFIAMoCzIhLmt1ZXByZW9yZGVyLm9yZGVycy52MS5RdW90ZWRJdGVtEhQKDHN1YnRvdGFsX2lkchgGIAEoAxIPCgd0YXhfaWRyGAcgASgDEhEKCXRvdGFsX2lkchgIIAEoAxIXCg9kcF9yZXF1aXJlZF9pZHIYCSABKAMSMQoIc2NoZWR1bGUYCiABKAsyHy5rdWVwcmVvcmRlci5vcmRlcnMudjEuU2NoZWR1bGUSDQoFbm90ZXMYCyABKAkSMAoIcGF5bWVudHMYDCADKAsyHi5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudBIVCg1jdXN0b21lcl9uYW1lGA0gASgJEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmN1c3RvbWVyX3Bob25lGA8gASgJEhYKDmN1c3RvbWVyX2VtYWlsGBAgASgJIrQCCgxPcmRlclN1bW1hcnkSCgoCaWQYASABKAkSDAoEY29kZRgCIAEoCRIyCgZzdGF0dXMYAyABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSPAoOcGF5bWVudF9zdGF0dXMYBCABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudFN0YXR1cxItCglwaWNrdXBfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXRvdGFsX2lkchgGIAEoAxISCgpmaXJzdF9pdGVtGAcgASgJEhIKCml0ZW1fY291bnQYCCABKAUSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiswIKEVBsYWNlT3JkZXJSZXF1ZXN0Ei4KBWl0ZW1zGAEgAygLMh8ua3VlcHJlb3JkZXIub3JkZXJzLnYxLkNhcnRJdGVtEi0KCXBpY2t1cF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLcGF5X2luX2Z1bGwYAyABKAgSFQoNdGVybXNfdmVyc2lvbhgEIAEoCRIVCg1jdXN0b21lcl9uYW1lGAUgASgJEhYKDmN1c3RvbWVyX2VtYWlsGAYgASgJEg0KBW5vdGVzGAcgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgIIAEoCRI8Cg5wYXltZW50X21ldGhvZBgJIAEoDjIkLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QYXltZW50TWV0aG9kIkEKElBsYWNlT3JkZXJSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlciIVChNMaXN0TXlPcmRlcnNSZXF1ZXN0IksKFExpc3RNeU9yZGVyc1Jlc3BvbnNlEjMKBm9yZGVycxgBIAMoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkiIQoRR2V0TXlPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSJBChJHZXRNeU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIqkgIKC09yZGVyU3RhdHVzEhwKGE9SREVSX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGE9SREVSX1NUQVRVU19BV0FJVElOR19EUBABEhoKFk9SREVSX1NUQVRVU19DT05GSVJNRUQQAhIYChRPUkRFUl9TVEFUVVNfRVhQSVJFRBADEh4KGk9SREVSX1NUQVRVU19JTl9QUk9EVUNUSU9OEAQSFgoST1JERVJfU1RBVFVTX1JFQURZEAUSIQodT1JERVJfU1RBVFVTX09VVF9GT1JfREVMSVZFUlkQBhIaChZPUkRFUl9TVEFUVVNfQ09NUExFVEVEEAcSGgoWT1JERVJfU1RBVFVTX0NBTkNFTExFRBAIKsIBCg1QYXltZW50U3RhdHVzEh4KGlBBWU1FTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVUEFZTUVOVF9TVEFUVVNfVU5QQUlEEAESGgoWUEFZTUVOVF9TVEFUVVNfRFBfUEFJRBACEh8KG1BBWU1FTlRfU1RBVFVTX1BBSURfSU5fRlVMTBADEhwKGFBBWU1FTlRfU1RBVFVTX0ZPUkZFSVRFRBAEEhsKF1BBWU1FTlRfU1RBVFVTX1JFRlVOREVEEAUqigEKC1BheW1lbnRLaW5kEhwKGFBBWU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEhMKD1BBWU1FTlRfS0lORF9EUBABEhgKFFBBWU1FTlRfS0lORF9CQUxBTkNFEAISFQoRUEFZTUVOVF9LSU5EX0ZVTEwQAxIXChNQQVlNRU5UX0tJTkRfUkVGVU5EEAQqlQEKDFBheW1lbnRTdGF0ZRIdChlQQVlNRU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVUEFZTUVOVF9TVEFURV9QRU5ESU5HEAESFgoSUEFZTUVOVF9TVEFURV9QQUlEEAISGQoVUEFZTUVOVF9TVEFURV9FWFBJUkVEEAMSGAoUUEFZTUVOVF9TVEFURV9GQUlMRUQQBDLPAgoUQ3VzdG9tZXJPcmRlclNlcnZpY2USYQoKUGxhY2VPcmRlchIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QbGFjZU9yZGVyUmVxdWVzdBopLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QbGFjZU9yZGVyUmVzcG9uc2USbAoMTGlzdE15T3JkZXJzEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RNeU9yZGVyc1JlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuTGlzdE15T3JkZXJzUmVzcG9uc2UiA5ACARJmCgpHZXRNeU9yZGVyEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE15T3JkZXJSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE15T3JkZXJSZXNwb25zZSIDkAICQusBChljb20ua3VlcHJlb3JkZXIub3JkZXJzLnYxQgtPcmRlcnNQcm90b1ABWktnaXRodWIuY29tL1plZmFucmFraC9rdWUtcHJlb3JkZXIvYXBpL2dlbi9nby9rdWVwcmVvcmRlci9vcmRlcnMvdjE7b3JkZXJzdjGiAgNLT1iqAhVLdWVwcmVvcmRlci5PcmRlcnMuVjHKAhVLdWVwcmVvcmRlclxPcmRlcnNcVjHiAiFLdWVwcmVvcmRlclxPcmRlcnNcVjFcR1BCTWV0YWRhdGHqAhdLdWVwcmVvcmRlcjo6T3JkZXJzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_checkout]);
+  fileDesc("CiJrdWVwcmVvcmRlci9vcmRlcnMvdjEvb3JkZXJzLnByb3RvEhVrdWVwcmVvcmRlci5vcmRlcnMudjEi/QIKB1BheW1lbnQSCgoCaWQYASABKAkSMAoEa2luZBgCIAEoDjIiLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QYXltZW50S2luZBISCgphbW91bnRfaWRyGAMgASgDEg8KB2ZlZV9pZHIYBCABKAMSMgoFc3RhdGUYBSABKA4yIy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudFN0YXRlEhQKDGNoZWNrb3V0X3VybBgGIAEoCRIuCgpleHBpcmVzX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdwYWlkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0CgZtZXRob2QYCSABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudE1ldGhvZBIyCgZtYW51YWwYCiABKAsyIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuTWFudWFsUHJvb2YiVwoLTWFudWFsUHJvb2YSEQoJcmVmZXJlbmNlGAEgASgJEgwKBG5vdGUYAiABKAkSEwoLcmVjb3JkZWRfYnkYAyABKAkSEgoKcHJvb2ZfcGF0aBgEIAEoCSK6BAoFT3JkZXISCgoCaWQYASABKAkSDAoEY29kZRgCIAEoCRIyCgZzdGF0dXMYAyABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSPAoOcGF5bWVudF9zdGF0dXMYBCABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudFN0YXR1cxIwCgVpdGVtcxgFIAMoCzIhLmt1ZXByZW9yZGVyLm9yZGVycy52MS5RdW90ZWRJdGVtEhQKDHN1YnRvdGFsX2lkchgGIAEoAxIPCgd0YXhfaWRyGAcgASgDEhEKCXRvdGFsX2lkchgIIAEoAxIXCg9kcF9yZXF1aXJlZF9pZHIYCSABKAMSMQoIc2NoZWR1bGUYCiABKAsyHy5rdWVwcmVvcmRlci5vcmRlcnMudjEuU2NoZWR1bGUSDQoFbm90ZXMYCyABKAkSMAoIcGF5bWVudHMYDCADKAsyHi5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudBIVCg1jdXN0b21lcl9uYW1lGA0gASgJEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmN1c3RvbWVyX3Bob25lGA8gASgJEhYKDmN1c3RvbWVyX2VtYWlsGBAgASgJEjUKCnJlc2NoZWR1bGUYESABKAsyIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZSKcAgoKUmVzY2hlZHVsZRIxCg1vbGRfcGlja3VwX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1uZXdfcGlja3VwX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YAyABKAkSNwoGYW5zd2VyGAQgASgOMicua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVBbnN3ZXISLgoKcmVzcG9uZF9ieRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLYW5zd2VyZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpMBChdBbnN3ZXJSZXNjaGVkdWxlUmVxdWVzdBIMCgRjb2RlGAEgASgJEjcKBmFuc3dlchgCIAEoDjInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlQW5zd2VyEjEKDW5ld19waWNrdXBfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkcKGEFuc3dlclJlc2NoZWR1bGVSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlciK0AgoMT3JkZXJTdW1tYXJ5EgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSMgoGc3RhdHVzGAMgASgOMiIua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyU3RhdHVzEjwKDnBheW1lbnRfc3RhdHVzGAQgASgOMiQua3VlcHJlb3JkZXIub3JkZXJzLnYxLlBheW1lbnRTdGF0dXMSLQoJcGlja3VwX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgl0b3RhbF9pZHIYBiABKAMSEgoKZmlyc3RfaXRlbRgHIAEoCRISCgppdGVtX2NvdW50GAggASgFEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrMCChFQbGFjZU9yZGVyUmVxdWVzdBIuCgVpdGVtcxgBIAMoCzIfLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYXJ0SXRlbRItCglwaWNrdXBfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC3BheV9pbl9mdWxsGAMgASgIEhUKDXRlcm1zX3ZlcnNpb24YBCABKAkSFQoNY3VzdG9tZXJfbmFtZRgFIAEoCRIWCg5jdXN0b21lcl9lbWFpbBgGIAEoCRINCgVub3RlcxgHIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYCCABKAkSPAoOcGF5bWVudF9tZXRob2QYCSABKA4yJC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGF5bWVudE1ldGhvZCJBChJQbGFjZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIiFQoTTGlzdE15T3JkZXJzUmVxdWVzdCJLChRMaXN0TXlPcmRlcnNSZXNwb25zZRIzCgZvcmRlcnMYASADKAsyIy5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdW1tYXJ5IiEKEUdldE15T3JkZXJSZXF1ZXN0EgwKBGNvZGUYASABKAkiQQoSR2V0TXlPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyKpICCgtPcmRlclN0YXR1cxIcChhPUkRFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhPUkRFUl9TVEFUVVNfQVdBSVRJTkdfRFAQARIaChZPUkRFUl9TVEFUVVNfQ09ORklSTUVEEAISGAoUT1JERVJfU1RBVFVTX0VYUElSRUQQAxIeChpPUkRFUl9TVEFUVVNfSU5fUFJPRFVDVElPThAEEhYKEk9SREVSX1NUQVRVU19SRUFEWRAFEiEKHU9SREVSX1NUQVRVU19PVVRfRk9SX0RFTElWRVJZEAYSGgoWT1JERVJfU1RBVFVTX0NPTVBMRVRFRBAHEhoKFk9SREVSX1NUQVRVU19DQU5DRUxMRUQQCCrCAQoNUGF5bWVudFN0YXR1cxIeChpQQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVBBWU1FTlRfU1RBVFVTX1VOUEFJRBABEhoKFlBBWU1FTlRfU1RBVFVTX0RQX1BBSUQQAhIfChtQQVlNRU5UX1NUQVRVU19QQUlEX0lOX0ZVTEwQAxIcChhQQVlNRU5UX1NUQVRVU19GT1JGRUlURUQQBBIbChdQQVlNRU5UX1NUQVRVU19SRUZVTkRFRBAFKooBCgtQYXltZW50S2luZBIcChhQQVlNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABITCg9QQVlNRU5UX0tJTkRfRFAQARIYChRQQVlNRU5UX0tJTkRfQkFMQU5DRRACEhUKEVBBWU1FTlRfS0lORF9GVUxMEAMSFwoTUEFZTUVOVF9LSU5EX1JFRlVORBAEKpUBCgxQYXltZW50U3RhdGUSHQoZUEFZTUVOVF9TVEFURV9VTlNQRUNJRklFRBAAEhkKFVBBWU1FTlRfU1RBVEVfUEVORElORxABEhYKElBBWU1FTlRfU1RBVEVfUEFJRBACEhkKFVBBWU1FTlRfU1RBVEVfRVhQSVJFRBADEhgKFFBBWU1FTlRfU1RBVEVfRkFJTEVEEAQquQEKEFJlc2NoZWR1bGVBbnN3ZXISIQodUkVTQ0hFRFVMRV9BTlNXRVJfVU5TUEVDSUZJRUQQABIdChlSRVNDSEVEVUxFX0FOU1dFUl9QRU5ESU5HEAESHgoaUkVTQ0hFRFVMRV9BTlNXRVJfQUNDRVBURUQQAhIeChpSRVNDSEVEVUxFX0FOU1dFUl9ERUNMSU5FRBADEiMKH1JFU0NIRURVTEVfQU5TV0VSX0FVVE9fQUNDRVBURUQQBDLJAwoUQ3VzdG9tZXJPcmRlclNlcnZpY2USYQoKUGxhY2VPcmRlchIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QbGFjZU9yZGVyUmVxdWVzdBopLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QbGFjZU9yZGVyUmVzcG9uc2USbAoMTGlzdE15T3JkZXJzEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RNeU9yZGVyc1JlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuTGlzdE15T3JkZXJzUmVzcG9uc2UiA5ACARJmCgpHZXRNeU9yZGVyEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE15T3JkZXJSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE15T3JkZXJSZXNwb25zZSIDkAICEngKEEFuc3dlclJlc2NoZWR1bGUSLi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQW5zd2VyUmVzY2hlZHVsZVJlcXVlc3QaLy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQW5zd2VyUmVzY2hlZHVsZVJlc3BvbnNlIgOQAgJC6wEKGWNvbS5rdWVwcmVvcmRlci5vcmRlcnMudjFCC09yZGVyc1Byb3RvUAFaS2dpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL29yZGVycy92MTtvcmRlcnN2MaICA0tPWKoCFUt1ZXByZW9yZGVyLk9yZGVycy5WMcoCFUt1ZXByZW9yZGVyXE9yZGVyc1xWMeICIUt1ZXByZW9yZGVyXE9yZGVyc1xWMVxHUEJNZXRhZGF0YeoCF0t1ZXByZW9yZGVyOjpPcmRlcnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_checkout]);
 
 /**
  * @generated from message kuepreorder.orders.v1.Payment
@@ -226,6 +226,14 @@ export type Order = Message<"kuepreorder.orders.v1.Order"> & {
    * @generated from field: string customer_email = 16;
    */
   customerEmail: string;
+
+  /**
+   * The last time the shop moved the order to another day; unset when it
+   * never did.
+   *
+   * @generated from field: kuepreorder.orders.v1.Reschedule reschedule = 17;
+   */
+  reschedule?: Reschedule | undefined;
 };
 
 /**
@@ -234,6 +242,104 @@ export type Order = Message<"kuepreorder.orders.v1.Order"> & {
  */
 export const OrderSchema: GenMessage<Order> = /*@__PURE__*/
   messageDesc(file_kuepreorder_orders_v1_orders, 2);
+
+/**
+ * Reschedule is the shop moving an order to another day.
+ *
+ * @generated from message kuepreorder.orders.v1.Reschedule
+ */
+export type Reschedule = Message<"kuepreorder.orders.v1.Reschedule"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp old_pickup_at = 1;
+   */
+  oldPickupAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp new_pickup_at = 2;
+   */
+  newPickupAt?: Timestamp | undefined;
+
+  /**
+   * Why, in Indonesian, to show as it is.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * PENDING on an order that has ended asks nothing any more.
+   *
+   * @generated from field: kuepreorder.orders.v1.RescheduleAnswer answer = 4;
+   */
+  answer: RescheduleAnswer;
+
+  /**
+   * When silence counts as accepted; unset until the customer has been told.
+   *
+   * @generated from field: google.protobuf.Timestamp respond_by = 5;
+   */
+  respondBy?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp answered_at = 6;
+   */
+  answeredAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.Reschedule.
+ * Use `create(RescheduleSchema)` to create a new message.
+ */
+export const RescheduleSchema: GenMessage<Reschedule> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_orders, 3);
+
+/**
+ * @generated from message kuepreorder.orders.v1.AnswerRescheduleRequest
+ */
+export type AnswerRescheduleRequest = Message<"kuepreorder.orders.v1.AnswerRescheduleRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * ACCEPTED or DECLINED.
+   *
+   * @generated from field: kuepreorder.orders.v1.RescheduleAnswer answer = 2;
+   */
+  answer: RescheduleAnswer;
+
+  /**
+   * Required: Reschedule.new_pickup_at as the customer saw it.
+   *
+   * @generated from field: google.protobuf.Timestamp new_pickup_at = 3;
+   */
+  newPickupAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.AnswerRescheduleRequest.
+ * Use `create(AnswerRescheduleRequestSchema)` to create a new message.
+ */
+export const AnswerRescheduleRequestSchema: GenMessage<AnswerRescheduleRequest> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_orders, 4);
+
+/**
+ * @generated from message kuepreorder.orders.v1.AnswerRescheduleResponse
+ */
+export type AnswerRescheduleResponse = Message<"kuepreorder.orders.v1.AnswerRescheduleResponse"> & {
+  /**
+   * @generated from field: kuepreorder.orders.v1.Order order = 1;
+   */
+  order?: Order | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.AnswerRescheduleResponse.
+ * Use `create(AnswerRescheduleResponseSchema)` to create a new message.
+ */
+export const AnswerRescheduleResponseSchema: GenMessage<AnswerRescheduleResponse> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_orders, 5);
 
 /**
  * @generated from message kuepreorder.orders.v1.OrderSummary
@@ -292,7 +398,7 @@ export type OrderSummary = Message<"kuepreorder.orders.v1.OrderSummary"> & {
  * Use `create(OrderSummarySchema)` to create a new message.
  */
 export const OrderSummarySchema: GenMessage<OrderSummary> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 3);
+  messageDesc(file_kuepreorder_orders_v1_orders, 6);
 
 /**
  * @generated from message kuepreorder.orders.v1.PlaceOrderRequest
@@ -365,7 +471,7 @@ export type PlaceOrderRequest = Message<"kuepreorder.orders.v1.PlaceOrderRequest
  * Use `create(PlaceOrderRequestSchema)` to create a new message.
  */
 export const PlaceOrderRequestSchema: GenMessage<PlaceOrderRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 4);
+  messageDesc(file_kuepreorder_orders_v1_orders, 7);
 
 /**
  * @generated from message kuepreorder.orders.v1.PlaceOrderResponse
@@ -382,7 +488,7 @@ export type PlaceOrderResponse = Message<"kuepreorder.orders.v1.PlaceOrderRespon
  * Use `create(PlaceOrderResponseSchema)` to create a new message.
  */
 export const PlaceOrderResponseSchema: GenMessage<PlaceOrderResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 5);
+  messageDesc(file_kuepreorder_orders_v1_orders, 8);
 
 /**
  * @generated from message kuepreorder.orders.v1.ListMyOrdersRequest
@@ -395,7 +501,7 @@ export type ListMyOrdersRequest = Message<"kuepreorder.orders.v1.ListMyOrdersReq
  * Use `create(ListMyOrdersRequestSchema)` to create a new message.
  */
 export const ListMyOrdersRequestSchema: GenMessage<ListMyOrdersRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 6);
+  messageDesc(file_kuepreorder_orders_v1_orders, 9);
 
 /**
  * @generated from message kuepreorder.orders.v1.ListMyOrdersResponse
@@ -412,7 +518,7 @@ export type ListMyOrdersResponse = Message<"kuepreorder.orders.v1.ListMyOrdersRe
  * Use `create(ListMyOrdersResponseSchema)` to create a new message.
  */
 export const ListMyOrdersResponseSchema: GenMessage<ListMyOrdersResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 7);
+  messageDesc(file_kuepreorder_orders_v1_orders, 10);
 
 /**
  * @generated from message kuepreorder.orders.v1.GetMyOrderRequest
@@ -429,7 +535,7 @@ export type GetMyOrderRequest = Message<"kuepreorder.orders.v1.GetMyOrderRequest
  * Use `create(GetMyOrderRequestSchema)` to create a new message.
  */
 export const GetMyOrderRequestSchema: GenMessage<GetMyOrderRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 8);
+  messageDesc(file_kuepreorder_orders_v1_orders, 11);
 
 /**
  * @generated from message kuepreorder.orders.v1.GetMyOrderResponse
@@ -446,7 +552,7 @@ export type GetMyOrderResponse = Message<"kuepreorder.orders.v1.GetMyOrderRespon
  * Use `create(GetMyOrderResponseSchema)` to create a new message.
  */
 export const GetMyOrderResponseSchema: GenMessage<GetMyOrderResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_orders, 9);
+  messageDesc(file_kuepreorder_orders_v1_orders, 12);
 
 /**
  * OrderStatus is where an order is in its life (§13).
@@ -624,6 +730,46 @@ export const PaymentStateSchema: GenEnum<PaymentState> = /*@__PURE__*/
   enumDesc(file_kuepreorder_orders_v1_orders, 3);
 
 /**
+ * RescheduleAnswer is what the customer said to a move.
+ *
+ * @generated from enum kuepreorder.orders.v1.RescheduleAnswer
+ */
+export enum RescheduleAnswer {
+  /**
+   * @generated from enum value: RESCHEDULE_ANSWER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RESCHEDULE_ANSWER_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: RESCHEDULE_ANSWER_ACCEPTED = 2;
+   */
+  ACCEPTED = 2,
+
+  /**
+   * @generated from enum value: RESCHEDULE_ANSWER_DECLINED = 3;
+   */
+  DECLINED = 3,
+
+  /**
+   * No answer in time counts as accepted.
+   *
+   * @generated from enum value: RESCHEDULE_ANSWER_AUTO_ACCEPTED = 4;
+   */
+  AUTO_ACCEPTED = 4,
+}
+
+/**
+ * Describes the enum kuepreorder.orders.v1.RescheduleAnswer.
+ */
+export const RescheduleAnswerSchema: GenEnum<RescheduleAnswer> = /*@__PURE__*/
+  enumDesc(file_kuepreorder_orders_v1_orders, 4);
+
+/**
  * CustomerOrderService is for a customer signed in with WhatsApp
  * (docs/architecture.md §8): placing an order and following it. A caller
  * signed in without a verified phone number gets FailedPrecondition with a
@@ -668,6 +814,23 @@ export const CustomerOrderService: GenService<{
     methodKind: "unary";
     input: typeof GetMyOrderRequestSchema;
     output: typeof GetMyOrderResponseSchema;
+  },
+  /**
+   * AnswerReschedule answers the shop moving one of the caller's orders to
+   * another day (§16): accept the new day, or decline it and give the order
+   * up. A declined order that was paid is cancelled with everything owed
+   * back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
+   * expires. The same answer again changes nothing. FailedPrecondition
+   * reasons: "nothing_to_answer", "already_answered", "answer_too_late",
+   * "already_in_production", and "order_changed" when the shop moved the
+   * order again since the customer looked.
+   *
+   * @generated from rpc kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule
+   */
+  answerReschedule: {
+    methodKind: "unary";
+    input: typeof AnswerRescheduleRequestSchema;
+    output: typeof AnswerRescheduleResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kuepreorder_orders_v1_orders, 0);

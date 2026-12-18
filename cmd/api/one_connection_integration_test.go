@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	aggregationv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/aggregation/v1"
 	catalogv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1"
@@ -68,6 +69,13 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 		_, err = orders.RescheduleOrders(ctx, connect.NewRequest(&ordersv1.RescheduleOrdersRequest{
 			IdempotencyKey: uuid.NewString(), Move: shift(1), Reason: ordersv1.RescheduleReason_RESCHEDULE_REASON_SHOP_CLOSED,
 			Orders: []*ordersv1.RescheduleItem{{Code: o.GetCode(), PickupAt: o.GetSchedule().GetPickupAt()}},
+		}))
+		if err != nil {
+			return err
+		}
+		_, err = orders.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{
+			Code: o.GetCode(), Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED, Note: "Lewat WhatsApp",
+			NewPickupAt: timestamppb.New(o.GetSchedule().GetPickupAt().AsTime().AddDate(0, 0, 1)),
 		}))
 		return err
 	})

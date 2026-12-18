@@ -293,6 +293,8 @@ var rateLimits = map[string]ratelimit.Rule{
 	ordersv1connect.CustomerOrderServicePlaceOrderProcedure: {Every: 6 * time.Minute, Burst: 10},
 	// Opening an order may ask the payment provider for a missing link.
 	ordersv1connect.CustomerOrderServiceGetMyOrderProcedure: {Every: time.Second, Burst: 30},
+	// Answering a move: a few taps, at most.
+	ordersv1connect.CustomerOrderServiceAnswerRescheduleProcedure: {Every: time.Second, Burst: 30},
 }
 
 // cacheable are the public responses a CDN may keep, and for how long (§22).

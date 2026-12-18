@@ -258,11 +258,14 @@ Peran: siapa saja. Masuk (OTP WhatsApp) hanya saat memesan dan melihat pesanan s
     - **jalan cerita** bergaya ilustrasi: Dipesan → DP masuk → Lunas → Sedang dibuat → Siap diambil → Selesai
     - isi pesanan, total, riwayat pembayaran
     - batas pelunasan
+    - **jadwal ulang** kalau ada (`Order.reschedule`): tanggal lama dan baru, alasan, dan jawabannya
+    - refund yang masih diproses (pembayaran `REFUND` berstatus `PENDING`) atau sudah kembali
     - **alamat toko** dan tautan peta (`GetShopProfile`), serta **jam ambil** (`ShopScheduleService.GetShopSchedule`)
 - **Aksi**:
   - **Lunasi sekarang** (tagihan pelunasan, `checkout_url`).
+  - **Jadwal ulang yang belum dijawab** (`AnswerReschedule`): "Terima jadwal baru" atau "Batalkan pesanan". Konfirmasi batal menyebut jumlah yang dikembalikan, dan bahwa uangnya ditransfer toko, bukan seketika.
   - **Hubungi toko** lewat WhatsApp (`whatsapp_url` dari `GetShopProfile`; tombol disembunyikan kalau toko belum mengisi nomor).
-- **RPC**: `CustomerOrderService.ListMyOrders`, `GetMyOrder`; `StorefrontService.GetShopProfile`; `ShopScheduleService.GetShopSchedule`.
+- **RPC**: `CustomerOrderService.ListMyOrders`, `GetMyOrder`, `AnswerReschedule`; `StorefrontService.GetShopProfile`; `ShopScheduleService.GetShopSchedule`.
 - **Keadaan**: belum ada pesanan → ilustrasi dan "Belum ada pesanan. Yuk pilih kue dulu." `NotFound` → "Pesanan tidak ditemukan."
 
 ---
@@ -279,7 +282,8 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - batch 7 hari ke depan dengan biaya belanja
   - batch yang `error`
   - tanggal libur yang "On hold"
-- **RPC**: `OrderAdminService.ListOrders`, `BatchService.ListBatches`, `ScheduleAdminService.ListClosedDates`.
+  - **refund yang harus ditransfer** (owner, `ListRefundsOwed`), terlama dulu, dengan tombol ke pesanannya
+- **RPC**: `OrderAdminService.ListOrders`, `ListRefundsOwed`, `BatchService.ListBatches`, `ScheduleAdminService.ListClosedDates`.
 
 ### C2 · Order
 - **Tampil**:
@@ -297,6 +301,8 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
       - isian: nominal (paling banyak sisa tagihan), nomor referensi (wajib), catatan (wajib), foto bukti (opsional);
       - foto bukti dikecilkan di browser lalu di-upload dulu (`MediaService.UploadImage`, tujuan `PAYMENT_PROOF`), dan path-nya dikirim sebagai `proof_path`;
       - simpan → `RecordManualPayment`.
+    - **Catat refund** kalau pesanannya punya refund terutang (`RecordRefund`): transfer dulu, lalu isi nomor referensi, catatan, dan foto bukti (opsional).
+    - **Catat jawaban jadwal ulang** yang datang lewat WhatsApp (`RecordRescheduleAnswer`): terima atau batal, dengan catatan.
     - **Batalkan pesanan**: pilih cara, dengan penjelasan masing-masing.
       - "Belum bayar" (`UNPAID`)
       - "DP hangus" (`FORFEIT`, hanya setelah tenggat pelunasan lewat)
@@ -399,7 +405,8 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - `ListOrders` untuk memilih order dari tanggal yang terdampak;
   - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah;
   - `RescheduleOrders` (M6.1) untuk memindahkan, dengan `idempotency_key` baru per konfirmasi dan jam ambil dari pratinjau;
-  - pesan permintaan maaf dan jawaban pelanggan menyusul di M6.2 (§16).
+  - jawaban pelanggan: `AnswerReschedule` (B7) atau `RecordRescheduleAnswer` (C2), M6.2;
+  - pesan permintaan maaf menyusul di M6.3 (§16).
 - **Keadaan**:
   - order bermasalah tetap ditampilkan dengan pesannya dan harus dikeluarkan dari pilihan, karena pemindahan berlaku semua atau tidak sama sekali;
   - `order_changed` → muat ulang pratinjau.

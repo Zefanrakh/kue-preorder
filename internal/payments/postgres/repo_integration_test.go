@@ -370,3 +370,41 @@ func TestSettingsWrites_JoinTheCallersTransaction(t *testing.T) {
 		t.Errorf("after a commit: %d rules, %d audits; want one of each", r, a)
 	}
 }
+
+// Money owed back is pending until it is transferred: no invoice sweep ends
+// it, an order owes at most one, and settling it keeps the proof.
+func TestLedger_RefundsOwed(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	ledger := payments.NewLedger(postgres.NewRepository(d))
+	order := newOrder(t, d)
+
+	if err := ledger.OweRefund(ctx, tenant, order, 8000, now); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := ledger.ExpirePending(ctx, tenant, order, now); err != nil || n != 0 {
+		t.Errorf("ExpirePending() = %d, %v; want the refund left alone", n, err)
+	}
+	if err := ledger.OweRefund(ctx, tenant, order, 8000, now); err == nil {
+		t.Error("an order owes two refunds at once")
+	}
+	owed, err := ledger.RefundsOwed(ctx, tenant, 10)
+	if err != nil || len(owed) != 1 || owed[0].OrderID != order || owed[0].AmountIDR != -8000 || owed[0].Manual != nil {
+		t.Fatalf("RefundsOwed() = %+v, %v", owed, err)
+	}
+	if other, err := ledger.RefundsOwed(ctx, dbtest.CreateTenant(t, d, "Toko Lain"), 10); err != nil || len(other) != 0 {
+		t.Errorf("another tenant owes %+v, %v", other, err)
+	}
+	proof := payments.ManualProof{Reference: "BCA 9", Note: "Refund", RecordedBy: uuid.New()}
+	if err := ledger.SettleRefund(ctx, tenant, owed[0].ID, proof, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ledger.SettleRefund(ctx, tenant, owed[0].ID, proof, now); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("settling twice: error = %v, want ErrNotFound", err)
+	}
+	ps, err := ledger.OrderPayments(ctx, tenant, order)
+	if err != nil || len(ps) != 1 || ps[0].State != payments.StatePaid || ps[0].PaidAt == nil || ps[0].Manual == nil || ps[0].Manual.Reference != "BCA 9" {
+		t.Errorf("OrderPayments() = %+v, %v; want the refund paid with its proof", ps, err)
+	}
+}

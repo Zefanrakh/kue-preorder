@@ -31,8 +31,8 @@ const (
 	maxNamedProblems = 5
 )
 
-// RescheduleAnswerWithin is how long a customer has to answer a move before
-// it counts as accepted (§16).
+// RescheduleAnswerWithin is how long a customer has to answer a move, from
+// when they are told, before it counts as accepted (§16).
 const RescheduleAnswerWithin = 12 * time.Hour
 
 // RescheduleReason is why the shop moves orders.
@@ -347,6 +347,36 @@ func scheduleAudit(s Schedule, extra map[string]any) map[string]any {
 // reasonText is the reason in the words the customer reads.
 func (r RescheduleRecord) reasonText() string {
 	return cmp.Or(r.Text, rescheduleReasons[r.Reason])
+}
+
+// MoveAnswer is what a customer said to a move (§16).
+type MoveAnswer string
+
+// Answers to a move. An order moved again before its customer answered has
+// its earlier move superseded.
+const (
+	MovePending      MoveAnswer = "pending"
+	MoveAccepted     MoveAnswer = "accepted"
+	MoveDeclined     MoveAnswer = "declined"
+	MoveAutoAccepted MoveAnswer = "auto_accepted" // no answer in time
+)
+
+// OrderMove is the shop moving one order to another day, and the answer.
+type OrderMove struct {
+	ID                       uuid.UUID
+	OldPickupAt, NewPickupAt time.Time
+	Reason                   RescheduleReason
+	Text                     string // the owner's words
+	Answer                   MoveAnswer
+	// RespondBy is when silence counts as accepted; nil until the customer
+	// has been told.
+	RespondBy  *time.Time
+	AnsweredAt *time.Time
+}
+
+// ReasonText is why the order moved, in the words the customer reads.
+func (m OrderMove) ReasonText() string {
+	return cmp.Or(m.Text, rescheduleReasons[m.Reason])
 }
 
 // repeated answers a request whose key was used before with what it did.

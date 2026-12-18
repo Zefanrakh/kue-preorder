@@ -135,8 +135,14 @@ type LedgerRepository interface {
 	SetInvoice(ctx context.Context, tenantID, paymentID uuid.UUID, inv Invoice, at time.Time) error
 	// OrderPayments returns an order's payments, oldest first.
 	OrderPayments(ctx context.Context, tenantID, orderID uuid.UUID) ([]Payment, error)
-	// ExpirePending marks an order's pending payments expired and returns
-	// how many there were.
+	// SettleRefund marks a refund owed paid, with its proof; ErrNotFound
+	// when the payment is not one.
+	SettleRefund(ctx context.Context, tenantID, paymentID uuid.UUID, proof ManualProof, at time.Time) error
+	// RefundsOwed returns up to limit refunds not transferred yet, oldest
+	// first.
+	RefundsOwed(ctx context.Context, tenantID uuid.UUID, limit int32) ([]Payment, error)
+	// ExpirePending marks an order's pending invoices expired and returns
+	// how many there were. A refund owed stays.
 	ExpirePending(ctx context.Context, tenantID, orderID uuid.UUID, at time.Time) (int64, error)
 }
 
@@ -188,6 +194,44 @@ func (l *Ledger) AddManual(ctx context.Context, tenantID uuid.UUID, p Payment, a
 	p.Provider, p.Method, p.ExternalID, p.CheckoutURL = ProviderManual, "", "", ""
 	p.FeeIDR, p.State, p.ExpiresAt, p.PaidAt = 0, StatePaid, nil, &paidAt
 	return l.repo.AddPayment(ctx, tenantID, p, at)
+}
+
+// OweRefund records money the shop has to return: a refund that is pending
+// until the owner has transferred it and SettleRefund says so (ADR 0004).
+// amountIDR is positive; the ledger holds it as a negative refund.
+func (l *Ledger) OweRefund(ctx context.Context, tenantID, orderID uuid.UUID, amountIDR int64, at time.Time) error {
+	if amountIDR <= 0 || amountIDR > MaxOrderTotalIDR {
+		return fmt.Errorf("%w: refund of %d owed", ErrInvalidAmount, amountIDR)
+	}
+	if orderID == uuid.Nil {
+		return errors.New("refund owed without an order")
+	}
+	return l.repo.AddPayment(ctx, tenantID, Payment{
+		ID: uuid.New(), OrderID: orderID, Kind: KindRefund, Provider: ProviderManual, AmountIDR: -amountIDR, State: StatePending,
+	}, at)
+}
+
+// SettleRefund records that a refund owed has been transferred.
+func (l *Ledger) SettleRefund(ctx context.Context, tenantID, paymentID uuid.UUID, proof ManualProof, at time.Time) error {
+	if proof.RecordedBy == uuid.Nil || proof.Reference == "" {
+		return errors.New("refund settled without its proof")
+	}
+	return l.repo.SettleRefund(ctx, tenantID, paymentID, proof, at)
+}
+
+// RefundsOwed returns up to limit refunds not transferred yet, oldest first.
+func (l *Ledger) RefundsOwed(ctx context.Context, tenantID uuid.UUID, limit int32) ([]Payment, error) {
+	return l.repo.RefundsOwed(ctx, tenantID, limit)
+}
+
+// OwedRefund returns the refund of ps not transferred yet, if any.
+func OwedRefund(ps []Payment) (Payment, bool) {
+	for _, p := range ps {
+		if p.Kind == KindRefund && p.State == StatePending {
+			return p, true
+		}
+	}
+	return Payment{}, false
 }
 
 // ExpirePending closes an order's open invoices once they are not wanted:

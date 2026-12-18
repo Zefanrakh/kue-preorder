@@ -47,6 +47,9 @@ type Order struct {
 
 	// Payments is the order's ledger, oldest first.
 	Payments []payments.Payment
+	// Move is the last time the shop moved the order to another day; nil
+	// when it never did.
+	Move *OrderMove
 }
 
 // Summary is an order as a list of orders shows it.

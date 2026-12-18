@@ -40,6 +40,7 @@ type fakeRepo struct {
 	holds          map[uuid.UUID]bool  // orders whose own cutoff BatchCutoffs counts
 	moves          []orders.RescheduleRecord
 	moved          map[uuid.UUID][]orders.RescheduledOrder // by idempotency key
+	latest         map[uuid.UUID]*orders.OrderMove         // by order
 }
 
 func newFakeRepo() *fakeRepo {
@@ -220,9 +221,37 @@ func (f *fakeRepo) MoveOrder(_ context.Context, _ uuid.UUID, r orders.Reschedule
 	if f.moved == nil {
 		f.moved = map[uuid.UUID][]orders.RescheduledOrder{}
 	}
+	if f.latest == nil {
+		f.latest = map[uuid.UUID]*orders.OrderMove{}
+	}
+	f.latest[m.ID] = &orders.OrderMove{
+		ID: uuid.New(), OldPickupAt: m.OldPickupAt, NewPickupAt: m.NewPickupAt, Reason: r.Reason, Text: r.Text, Answer: orders.MovePending,
+	}
 	m.PaidIDR = 0 // the repository does not know it
 	f.moved[r.IdempotencyKey] = append(f.moved[r.IdempotencyKey], m)
 	return nil
+}
+
+func (f *fakeRepo) LatestMove(_ context.Context, _, orderID uuid.UUID) (*orders.OrderMove, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if m := f.latest[orderID]; m != nil {
+		c := *m
+		return &c, nil
+	}
+	return nil, nil
+}
+
+func (f *fakeRepo) Answer(_ context.Context, _, moveID uuid.UUID, answer orders.MoveAnswer, at time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.latest {
+		if m.ID == moveID && m.Answer == orders.MovePending {
+			m.Answer, m.AnsweredAt = answer, &at
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (f *fakeRepo) Audit(_ context.Context, e audit.Entry) error {
@@ -382,12 +411,36 @@ func (f *fakeLedger) ExpirePending(_ context.Context, _, orderID uuid.UUID, _ ti
 	defer f.mu.Unlock()
 	var n int64
 	for i := range f.payments {
-		if p := &f.payments[i]; p.OrderID == orderID && p.State == payments.StatePending {
+		if p := &f.payments[i]; p.OrderID == orderID && p.State == payments.StatePending && p.Kind != payments.KindRefund {
 			p.State = payments.StateExpired
 			n++
 		}
 	}
 	return n, nil
+}
+
+func (f *fakeLedger) SettleRefund(_ context.Context, _, paymentID uuid.UUID, proof payments.ManualProof, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.payments {
+		if p := &f.payments[i]; p.ID == paymentID && p.Kind == payments.KindRefund && p.State == payments.StatePending {
+			p.State, p.PaidAt, p.Manual = payments.StatePaid, &at, &proof
+			return nil
+		}
+	}
+	return apperr.ErrNotFound
+}
+
+func (f *fakeLedger) RefundsOwed(context.Context, uuid.UUID, int32) ([]payments.Payment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []payments.Payment
+	for _, p := range f.payments {
+		if p.Kind == payments.KindRefund && p.State == payments.StatePending {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeLedger) OrderPayments(_ context.Context, _, orderID uuid.UUID) ([]payments.Payment, error) {

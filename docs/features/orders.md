@@ -8,14 +8,16 @@
   - Tenggat otomatis (`Automation`, M2.7a).
   - Pembayaran manual bisa membawa foto bukti, dan staf membukanya lewat signed URL (M5.7, #69, ADR 0002).
   - Jadwal ulang massal: pratinjau dan pemindahan (M6.1, #79, §16).
+  - Jawaban pelanggan dan refund terutang (M6.2, #86, ADR 0004).
 - **Berikutnya:**
-  - jawaban pelanggan atas jadwal ulang, setuju otomatis, refund, dan pesan permintaan maaf lewat `wa.me` (M6.2, §16);
+  - pesan permintaan maaf lewat `wa.me` dan setuju otomatis (M6.3, §16);
   - adapter Midtrans dan pembatalan tagihan di provider (M2.6b, §14);
   - layar C1 dan C2 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
   - Transisi status hanya lewat `Transition` (Traps 1).
   - `proof_path` dicek lewat `media`, bukan dari format (Traps 2).
   - Jadwal order hanya berubah lewat `Admin.Reschedule`, dan hanya lebih lambat (Traps 3).
+  - Pembayaran `pending` tidak selalu tagihan: refund terutang juga `pending` (Traps 4).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -53,6 +55,8 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
      2. kunci order urut kode, lalu cocokkan jam ambilnya dengan yang dilihat owner;
      3. `planMoves`: aturan §15 lewat `scheduling.Settings.Plan`, tanpa minimal pemberitahuan. Satu order bermasalah membatalkan semuanya;
      4. `MoveOrder`, tagihan pelunasan terbuka ditutup, audit, dan event `order.rescheduled`.
+   - **Jawaban jadwal ulang** (`answer.go`): `Checkout.AnswerMove` (pelanggan) dan `Admin.RecordAnswer` (owner) memakai `answerer` yang sama: baris order dikunci, jawaban dicatat sekali, lalu penolakan mengakhiri pesanan dan mencatat refund terutang.
+   - **Refund:** `Admin.RefundsOwed`, lalu `Admin.RecordRefund` setelah uangnya ditransfer.
 3. **Bukti:** `Admin.PaymentProofURL`:
    1. staf;
    2. baca order dan pembayarannya;
@@ -75,6 +79,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 | `internal/orders/order.go`, `status.go` | `Order`, status, `Transition` |
 | `internal/orders/checkout.go`, `place.go` | `Checkout`: penawaran, pesan, pesanan pelanggan; port ke modul lain |
 | `internal/orders/admin.go` | `Admin` (staf), port `Proofs`, `PaymentProofURL` |
+| `internal/orders/answer.go` | jawaban jadwal ulang (`answerer`), refund terutang |
 | `internal/orders/reschedule.go` | `PreviewReschedule`, `Reschedule`, `Move`, aturan per order (`moveRules.plan`) |
 | `internal/orders/automation.go`, `worker/` | `Automation` dan job River-nya |
 | `internal/orders/postgres/` | `Repository` (sqlc) |
@@ -111,7 +116,8 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 - Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti, hanya nomor referensi.
 - Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14). Ini juga berlaku untuk tagihan pelunasan lama setelah jadwal ulang.
-- Jawaban pelanggan atas jadwal ulang tercatat `pending`, tetapi belum ada yang mengubahnya (M6.2).
+- Jadwal ulang yang tidak dijawab tetap `pending`: batas waktunya baru ada setelah pelanggan diberi tahu (M6.3).
+- Tidak ada batas waktu atau pengingat untuk mentransfer refund terutang.
 - Batch tujuan yang sudah `done` hanya terdeteksi lewat cutoff-nya. Dengan `shopping_buffer_hours` sangat kecil, order bisa dipindah ke hari ini setelah "Produksi selesai" kalau semua order hari itu ikut pindah. Checkout punya batas yang sama.
 - Batch yang sudah `locked` tetap berlabel `locked` kalau order dengan cutoff paling awal dipindah dari hari itu, walaupun hari itu terbuka lagi untuk order baru. Hanya labelnya yang keliru, dan pembatalan order punya efek yang sama.
 
@@ -124,9 +130,11 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
    - Tenggat pelunasan bergeser dengan jarak yang dikunci saat checkout. Memajukan jadwal bisa membuat tenggat itu langsung lewat, lalu worker menghanguskan DP.
    - Tagihan pelunasan yang terbuka membawa tenggat lama. Tagihan itu harus ditutup di transaksi yang sama, supaya `EnsureBalanceInvoice` membuat yang baru.
    - `BatchCutoffs` dipanggil dengan `except` berisi order yang ikut pindah. Tanpa itu, memundurkan semua order satu hari ditolak karena belanja untuk besok sudah ditutup.
+4. **Refund terutang adalah pembayaran `pending`.** Kode yang mencari tagihan terbuka wajib mengecualikan `KindRefund`. Kalau tidak, refund dikirim ke provider sebagai tagihan bernominal negatif, atau ikut kedaluwarsa dan uang pelanggan hilang dari daftar. Property test `TestAdmin_Invariants` menjaganya: `refunded` selalu berarti yang tersimpan sama dengan yang terutang.
 
 ## Changelog
 
+- 2026-12-17 · #86 · Jawaban jadwal ulang dan refund terutang: `AnswerReschedule`, `RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`, `Order.reschedule`, migrasi `00020` (M6.2, ADR 0004).
 - 2026-12-17 · #79 · Jadwal ulang massal: `PreviewReschedule`, `RescheduleOrders`, migrasi `00019`, event `order.rescheduled` (M6.1).
 - 2026-12-03 · #69 · `RecordManualPayment.proof_path` dan `GetPaymentProofUrl` (port `Proofs`, celah API 5, ADR 0002). Dokumen modul ini dibuat.
 - 2026-09-28 · e7edd68 · Operasi staf: daftar, produksi, pembayaran manual, pembatalan (M2.8a).
