@@ -290,6 +290,9 @@ message RecordRescheduleAnswerRequest {
   // Required, up to 500 characters: how the customer answered. It is the
   // audit reason.
   string note = 3;
+  // Required: the new pickup time the customer answered about
+  // (Reschedule.new_pickup_at); "order_changed" when it moved again since.
+  google.protobuf.Timestamp new_pickup_at = 4;
 }
 
 message RecordRescheduleAnswerResponse {

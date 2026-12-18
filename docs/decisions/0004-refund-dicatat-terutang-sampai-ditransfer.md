@@ -36,4 +36,5 @@
 - Refund otomatis nanti cukup memproses baris `pending` yang sama, satu per pesanan, dan mengganti `provider`-nya.
 - Kode yang membaca pembayaran `pending` wajib mengecualikan `refund`. Saat ini: `invoicer.ensure` dan `ExpirePendingPayments`.
 - **Perlu dijaga:** tidak ada batas waktu transfer di sistem. Owner yang memantau daftarnya.
+- **Menunggu Lead** (issue #87): apakah "Biaya admin" ikut dikembalikan, janji kapan uang kembali, dan apakah pelanggan boleh membatalkan setelah bahan dibeli. Sampai diputuskan, refund sebesar yang masuk ke pesanan (tanpa biaya admin), sama seperti `CancelOrder` dengan `REFUND`.
 - Dokumen yang diperbarui: architecture.md §8, §9.6, §9.8, §13, §14, §16, §21, §26; `docs/screens.md` B7, C1, C2; `docs/features/orders.md` dan `payments.md`.

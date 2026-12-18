@@ -133,7 +133,7 @@ func TestAdmin_Roles(t *testing.T) {
 			return err
 		}},
 		{"RecordAnswer", true, func(t *testing.T, o *office) { o.reschedule(t, o.later(2, o.order)) }, func(t *testing.T, o *office) error {
-			_, err := o.admin.RecordAnswer(t.Context(), o.order.Code, true, "Lewat WhatsApp")
+			_, err := o.admin.RecordAnswer(t.Context(), o.order.Code, true, o.seen(t), "Lewat WhatsApp")
 			return err
 		}},
 		{"RefundsOwed", true, nil, func(t *testing.T, o *office) error {
@@ -524,9 +524,9 @@ func TestAdmin_Invariants(t *testing.T) {
 			case 6:
 				accept := rapid.Bool().Draw(rt, "accept")
 				if rapid.Bool().Draw(rt, "on WhatsApp") {
-					_, _ = o.admin.RecordAnswer(t.Context(), o.order.Code, accept, "n")
+					_, _ = o.admin.RecordAnswer(t.Context(), o.order.Code, accept, o.seen(t), "n")
 				} else {
-					_, _ = o.checkout.AnswerMove(t.Context(), o.order.Code, accept)
+					_, _ = o.checkout.AnswerMove(t.Context(), o.order.Code, accept, o.seen(t))
 				}
 			case 7:
 				_, _ = o.admin.RecordRefund(t.Context(), o.order.Code, orders.RefundRecord{Reference: "r", Note: "n"})

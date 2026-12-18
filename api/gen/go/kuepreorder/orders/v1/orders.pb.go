@@ -699,7 +699,8 @@ type Reschedule struct {
 	OldPickupAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=old_pickup_at,json=oldPickupAt,proto3" json:"old_pickup_at,omitempty"`
 	NewPickupAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=new_pickup_at,json=newPickupAt,proto3" json:"new_pickup_at,omitempty"`
 	// Why, in Indonesian, to show as it is.
-	Reason string           `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// PENDING on an order that has ended asks nothing any more.
 	Answer RescheduleAnswer `protobuf:"varint,4,opt,name=answer,proto3,enum=kuepreorder.orders.v1.RescheduleAnswer" json:"answer,omitempty"`
 	// When silence counts as accepted; unset until the customer has been told.
 	RespondBy     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=respond_by,json=respondBy,proto3" json:"respond_by,omitempty"`
@@ -784,7 +785,9 @@ type AnswerRescheduleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	// ACCEPTED or DECLINED.
-	Answer        RescheduleAnswer `protobuf:"varint,2,opt,name=answer,proto3,enum=kuepreorder.orders.v1.RescheduleAnswer" json:"answer,omitempty"`
+	Answer RescheduleAnswer `protobuf:"varint,2,opt,name=answer,proto3,enum=kuepreorder.orders.v1.RescheduleAnswer" json:"answer,omitempty"`
+	// Required: Reschedule.new_pickup_at as the customer saw it.
+	NewPickupAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=new_pickup_at,json=newPickupAt,proto3" json:"new_pickup_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -831,6 +834,13 @@ func (x *AnswerRescheduleRequest) GetAnswer() RescheduleAnswer {
 		return x.Answer
 	}
 	return RescheduleAnswer_RESCHEDULE_ANSWER_UNSPECIFIED
+}
+
+func (x *AnswerRescheduleRequest) GetNewPickupAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NewPickupAt
+	}
+	return nil
 }
 
 type AnswerRescheduleResponse struct {
@@ -1372,10 +1382,11 @@ const file_kuepreorder_orders_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"respond_by\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\trespondBy\x12;\n" +
 	"\vanswered_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"answeredAt\"n\n" +
+	"answeredAt\"\xae\x01\n" +
 	"\x17AnswerRescheduleRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12?\n" +
-	"\x06answer\x18\x02 \x01(\x0e2'.kuepreorder.orders.v1.RescheduleAnswerR\x06answer\"N\n" +
+	"\x06answer\x18\x02 \x01(\x0e2'.kuepreorder.orders.v1.RescheduleAnswerR\x06answer\x12>\n" +
+	"\rnew_pickup_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vnewPickupAt\"N\n" +
 	"\x18AnswerRescheduleResponse\x122\n" +
 	"\x05order\x18\x01 \x01(\v2\x1c.kuepreorder.orders.v1.OrderR\x05order\"\x8a\x03\n" +
 	"\fOrderSummary\x12\x0e\n" +
@@ -1513,30 +1524,31 @@ var file_kuepreorder_orders_v1_orders_proto_depIdxs = []int32{
 	18, // 16: kuepreorder.orders.v1.Reschedule.respond_by:type_name -> google.protobuf.Timestamp
 	18, // 17: kuepreorder.orders.v1.Reschedule.answered_at:type_name -> google.protobuf.Timestamp
 	4,  // 18: kuepreorder.orders.v1.AnswerRescheduleRequest.answer:type_name -> kuepreorder.orders.v1.RescheduleAnswer
-	7,  // 19: kuepreorder.orders.v1.AnswerRescheduleResponse.order:type_name -> kuepreorder.orders.v1.Order
-	0,  // 20: kuepreorder.orders.v1.OrderSummary.status:type_name -> kuepreorder.orders.v1.OrderStatus
-	1,  // 21: kuepreorder.orders.v1.OrderSummary.payment_status:type_name -> kuepreorder.orders.v1.PaymentStatus
-	18, // 22: kuepreorder.orders.v1.OrderSummary.pickup_at:type_name -> google.protobuf.Timestamp
-	18, // 23: kuepreorder.orders.v1.OrderSummary.created_at:type_name -> google.protobuf.Timestamp
-	22, // 24: kuepreorder.orders.v1.PlaceOrderRequest.items:type_name -> kuepreorder.orders.v1.CartItem
-	18, // 25: kuepreorder.orders.v1.PlaceOrderRequest.pickup_at:type_name -> google.protobuf.Timestamp
-	19, // 26: kuepreorder.orders.v1.PlaceOrderRequest.payment_method:type_name -> kuepreorder.orders.v1.PaymentMethod
-	7,  // 27: kuepreorder.orders.v1.PlaceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	11, // 28: kuepreorder.orders.v1.ListMyOrdersResponse.orders:type_name -> kuepreorder.orders.v1.OrderSummary
-	7,  // 29: kuepreorder.orders.v1.GetMyOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
-	12, // 30: kuepreorder.orders.v1.CustomerOrderService.PlaceOrder:input_type -> kuepreorder.orders.v1.PlaceOrderRequest
-	14, // 31: kuepreorder.orders.v1.CustomerOrderService.ListMyOrders:input_type -> kuepreorder.orders.v1.ListMyOrdersRequest
-	16, // 32: kuepreorder.orders.v1.CustomerOrderService.GetMyOrder:input_type -> kuepreorder.orders.v1.GetMyOrderRequest
-	9,  // 33: kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule:input_type -> kuepreorder.orders.v1.AnswerRescheduleRequest
-	13, // 34: kuepreorder.orders.v1.CustomerOrderService.PlaceOrder:output_type -> kuepreorder.orders.v1.PlaceOrderResponse
-	15, // 35: kuepreorder.orders.v1.CustomerOrderService.ListMyOrders:output_type -> kuepreorder.orders.v1.ListMyOrdersResponse
-	17, // 36: kuepreorder.orders.v1.CustomerOrderService.GetMyOrder:output_type -> kuepreorder.orders.v1.GetMyOrderResponse
-	10, // 37: kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule:output_type -> kuepreorder.orders.v1.AnswerRescheduleResponse
-	34, // [34:38] is the sub-list for method output_type
-	30, // [30:34] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	18, // 19: kuepreorder.orders.v1.AnswerRescheduleRequest.new_pickup_at:type_name -> google.protobuf.Timestamp
+	7,  // 20: kuepreorder.orders.v1.AnswerRescheduleResponse.order:type_name -> kuepreorder.orders.v1.Order
+	0,  // 21: kuepreorder.orders.v1.OrderSummary.status:type_name -> kuepreorder.orders.v1.OrderStatus
+	1,  // 22: kuepreorder.orders.v1.OrderSummary.payment_status:type_name -> kuepreorder.orders.v1.PaymentStatus
+	18, // 23: kuepreorder.orders.v1.OrderSummary.pickup_at:type_name -> google.protobuf.Timestamp
+	18, // 24: kuepreorder.orders.v1.OrderSummary.created_at:type_name -> google.protobuf.Timestamp
+	22, // 25: kuepreorder.orders.v1.PlaceOrderRequest.items:type_name -> kuepreorder.orders.v1.CartItem
+	18, // 26: kuepreorder.orders.v1.PlaceOrderRequest.pickup_at:type_name -> google.protobuf.Timestamp
+	19, // 27: kuepreorder.orders.v1.PlaceOrderRequest.payment_method:type_name -> kuepreorder.orders.v1.PaymentMethod
+	7,  // 28: kuepreorder.orders.v1.PlaceOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	11, // 29: kuepreorder.orders.v1.ListMyOrdersResponse.orders:type_name -> kuepreorder.orders.v1.OrderSummary
+	7,  // 30: kuepreorder.orders.v1.GetMyOrderResponse.order:type_name -> kuepreorder.orders.v1.Order
+	12, // 31: kuepreorder.orders.v1.CustomerOrderService.PlaceOrder:input_type -> kuepreorder.orders.v1.PlaceOrderRequest
+	14, // 32: kuepreorder.orders.v1.CustomerOrderService.ListMyOrders:input_type -> kuepreorder.orders.v1.ListMyOrdersRequest
+	16, // 33: kuepreorder.orders.v1.CustomerOrderService.GetMyOrder:input_type -> kuepreorder.orders.v1.GetMyOrderRequest
+	9,  // 34: kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule:input_type -> kuepreorder.orders.v1.AnswerRescheduleRequest
+	13, // 35: kuepreorder.orders.v1.CustomerOrderService.PlaceOrder:output_type -> kuepreorder.orders.v1.PlaceOrderResponse
+	15, // 36: kuepreorder.orders.v1.CustomerOrderService.ListMyOrders:output_type -> kuepreorder.orders.v1.ListMyOrdersResponse
+	17, // 37: kuepreorder.orders.v1.CustomerOrderService.GetMyOrder:output_type -> kuepreorder.orders.v1.GetMyOrderResponse
+	10, // 38: kuepreorder.orders.v1.CustomerOrderService.AnswerReschedule:output_type -> kuepreorder.orders.v1.AnswerRescheduleResponse
+	35, // [35:39] is the sub-list for method output_type
+	31, // [31:35] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_kuepreorder_orders_v1_orders_proto_init() }

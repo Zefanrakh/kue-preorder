@@ -11,11 +11,21 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 )
 
+// seen is the new pickup time of the order's last move, as its customer sees
+// it; a far-off time when it was never moved.
+func (o *office) seen(t *testing.T) time.Time {
+	t.Helper()
+	if m := o.repo.latest[o.order.ID]; m != nil {
+		return m.NewPickupAt
+	}
+	return wib(30, 9, 0)
+}
+
 // declined leaves the office's order paid with a DP, moved, and declined.
 func (o *office) declined(t *testing.T) orders.Order {
 	t.Helper()
 	o.reschedule(t, o.later(2, o.pay(t, 49500)))
-	got, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, "Lewat WhatsApp")
+	got, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, o.seen(t), "Lewat WhatsApp")
 	if err != nil {
 		t.Fatalf("RecordAnswer(decline) error = %v", err)
 	}
@@ -34,7 +44,7 @@ func TestAnswerMove_Accept(t *testing.T) {
 	}
 	events := len(o.repo.events)
 
-	got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true)
+	got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, o.seen(t))
 
 	if err != nil || got.Status != orders.Confirmed || got.Payment != payments.DPPaid || got.Move.Answer != orders.MoveAccepted || got.Move.AnsweredAt == nil {
 		t.Errorf("AnswerMove(accept) = %+v, %v", got, err)
@@ -42,10 +52,10 @@ func TestAnswerMove_Accept(t *testing.T) {
 	if n := len(o.repo.events) - events; n != 1 || o.lastEvent()["answer"] != orders.MoveAccepted || o.lastEvent()["by"] != "customer" {
 		t.Errorf("%d events, the last %v; want the answer", n, o.lastEvent())
 	}
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true); err != nil || len(o.repo.events) != events+1 {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, o.seen(t)); err != nil || len(o.repo.events) != events+1 {
 		t.Errorf("accepting again: error = %v, %d events", err, len(o.repo.events)-events)
 	}
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false); precondition(err) != "already_answered" {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t)); precondition(err) != "already_answered" {
 		t.Errorf("declining after: error = %v, want already_answered", err)
 	}
 }
@@ -60,7 +70,7 @@ func TestAnswerMove_DeclineOwesTheRefund(t *testing.T) {
 	}
 	asked := o.provider.calls()
 
-	got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false)
+	got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t))
 
 	if err != nil || got.Status != orders.Cancelled || got.Payment != payments.Refunded || got.Move.Answer != orders.MoveDeclined {
 		t.Fatalf("AnswerMove(decline) = %+v, %v", got, err)
@@ -78,7 +88,7 @@ func TestAnswerMove_DeclineOwesTheRefund(t *testing.T) {
 	if e := o.lastEvent(); o.repo.events[len(o.repo.events)-1].Type != "order.cancelled" || e["mode"] != "reschedule_declined" || e["refund_idr"] != int64(49500) {
 		t.Errorf("last event = %v", e)
 	}
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false); err != nil {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t)); err != nil {
 		t.Errorf("declining again: error = %v", err)
 	}
 	if list, err := o.admin.RefundsOwed(t.Context()); err != nil || len(list) != 1 || list[0].Code != o.order.Code || list[0].AmountIDR != 49500 || list[0].CustomerPhone != "+6281234567890" {
@@ -128,7 +138,7 @@ func TestAnswerMove_DeclineByWhatWasPaid(t *testing.T) {
 			}
 			o.reschedule(t, o.later(2, o.current(t)))
 
-			got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false)
+			got, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t))
 
 			owed, _ := payments.OwedRefund(got.Payments)
 			if err != nil || got.Status != tt.want || -owed.AmountIDR != tt.owed {
@@ -183,7 +193,7 @@ func TestAnswerMove_Refusals(t *testing.T) {
 			o := newOffice(t, identity.RoleOwner)
 			tt.prepare(t, o)
 			before, events := o.current(t), len(o.repo.events)
-			_, err := o.checkout.AnswerMove(t.Context(), o.order.Code, tt.accept)
+			_, err := o.checkout.AnswerMove(t.Context(), o.order.Code, tt.accept, o.seen(t))
 			if precondition(err) != tt.want {
 				t.Errorf("error = %v, want %s", err, tt.want)
 			}
@@ -201,11 +211,11 @@ func TestAnswerMove_Refusals(t *testing.T) {
 	o.advance(t, orders.InProduction)
 	by := o.clock.Now().Add(time.Second)
 	o.repo.latest[o.order.ID].RespondBy = &by
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true); err != nil {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, o.seen(t)); err != nil {
 		t.Errorf("accepting a baked order: error = %v", err)
 	}
 	o.repo.latest[o.order.ID].Answer = orders.MoveAutoAccepted
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true); err != nil {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, o.seen(t)); err != nil {
 		t.Errorf("accepting after silence counted: error = %v", err)
 	}
 }
@@ -216,12 +226,12 @@ func TestAnswerMove_OnlyTheCustomer(t *testing.T) {
 	o.reschedule(t, o.later(2, o.order))
 	mine := o.customers.customer.ID
 	o.customers.customer.ID[0]++
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false); !errors.Is(err, apperr.ErrNotFound) {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t)); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("another customer: error = %v, want ErrNotFound", err)
 	}
 	o.customers.customer.ID = mine
 	o.customers.anon = true
-	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false); !errors.Is(err, identity.ErrUnauthenticated) {
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, false, o.seen(t)); !errors.Is(err, identity.ErrUnauthenticated) {
 		t.Errorf("nobody: error = %v, want ErrUnauthenticated", err)
 	}
 	if o.repo.latest[o.order.ID].Answer != orders.MovePending {
@@ -233,12 +243,12 @@ func TestAnswerMove_OnlyTheCustomer(t *testing.T) {
 func TestAdmin_RecordAnswer(t *testing.T) {
 	o := newOffice(t, identity.RoleOwner)
 	o.reschedule(t, o.later(2, o.pay(t, 49500)))
-	if _, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, "  "); fieldError(err, "note") == "" {
+	if _, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, o.seen(t), "  "); fieldError(err, "note") == "" {
 		t.Errorf("no note: error = %v", err)
 	}
 	o.repo.audits = nil
 
-	got, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, " Bilang batal di WhatsApp ")
+	got, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, o.seen(t), " Bilang batal di WhatsApp ")
 
 	if err != nil || got.Status != orders.Cancelled {
 		t.Fatalf("RecordAnswer() = %+v, %v", got, err)
@@ -246,7 +256,32 @@ func TestAdmin_RecordAnswer(t *testing.T) {
 	if len(o.repo.audits) != 1 || o.repo.audits[0].Action != "orders.reschedule.answered" || o.repo.audits[0].Reason != "Bilang batal di WhatsApp" {
 		t.Errorf("audits = %+v", o.repo.audits)
 	}
-	if _, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, "lagi"); err != nil || len(o.repo.audits) != 1 {
+	if _, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, o.seen(t), "lagi"); err != nil || len(o.repo.audits) != 1 {
 		t.Errorf("the same answer again: error = %v, %d audits", err, len(o.repo.audits))
+	}
+}
+
+// An answer names the day it is about: moved again since, it changes nothing,
+// and without the day it is refused.
+func TestAnswerMove_MovedAgainSince(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.reschedule(t, o.later(2, o.pay(t, 49500)))
+	seen := o.seen(t)
+	o.reschedule(t, o.later(1, o.current(t)))
+
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, seen); precondition(err) != "order_changed" {
+		t.Errorf("an answer about the earlier day: error = %v, want order_changed", err)
+	}
+	if _, err := o.admin.RecordAnswer(t.Context(), o.order.Code, false, seen, "WA"); precondition(err) != "order_changed" {
+		t.Errorf("the owner, about the earlier day: error = %v, want order_changed", err)
+	}
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, time.Time{}); fieldError(err, "new_pickup_at") == "" {
+		t.Errorf("no day: error = %v", err)
+	}
+	if o.repo.latest[o.order.ID].Answer != orders.MovePending {
+		t.Error("the move was answered")
+	}
+	if _, err := o.checkout.AnswerMove(t.Context(), o.order.Code, true, o.seen(t)); err != nil {
+		t.Errorf("about the day it is now: error = %v", err)
 	}
 }

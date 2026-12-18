@@ -2,6 +2,7 @@ package connect
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,7 +19,7 @@ func (h *CustomerOrderHandler) AnswerReschedule(ctx context.Context, req *connec
 	if err != nil {
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
-	o, err := h.checkout.AnswerMove(ctx, req.Msg.GetCode(), accept)
+	o, err := h.checkout.AnswerMove(ctx, req.Msg.GetCode(), accept, seenFromProto(req.Msg.GetNewPickupAt()))
 	if err != nil {
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
@@ -31,7 +32,7 @@ func (h *AdminHandler) RecordRescheduleAnswer(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
-	o, err := h.admin.RecordAnswer(ctx, req.Msg.GetCode(), accept, req.Msg.GetNote())
+	o, err := h.admin.RecordAnswer(ctx, req.Msg.GetCode(), accept, seenFromProto(req.Msg.GetNewPickupAt()), req.Msg.GetNote())
 	if err != nil {
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
@@ -61,6 +62,15 @@ func (h *AdminHandler) RecordRefund(ctx context.Context, req *connect.Request[or
 		return nil, rpcerr.Wrap(ctx, h.logger, err, nil)
 	}
 	return connect.NewResponse(&ordersv1.RecordRefundResponse{Order: staffOrderToProto(o)}), nil
+}
+
+// seenFromProto leaves an unset or impossible time zero, which the service
+// refuses in its own words.
+func seenFromProto(t *timestamppb.Timestamp) time.Time {
+	if !t.IsValid() {
+		return time.Time{}
+	}
+	return t.AsTime()
 }
 
 // answerFromProto takes the two answers a person can give.

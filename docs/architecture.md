@@ -1180,7 +1180,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
   1. jadwal order: jam ambil, mulai dan tanggal produksi, cutoff;
   2. **tenggat pelunasan** ikut bergeser, dengan jarak ke produksi yang dikunci saat checkout (bukan setelan sekarang). **Tenggat DP tetap**;
   3. tagihan pelunasan yang terbuka ditutup, lalu worker membuat tagihan baru sampai tenggat baru (event `order.rescheduled`). Tagihan DP tetap terbuka;
-  4. `reschedule_requests`, satu `order_reschedules` per order (`pending`, dijawab paling lambat 12 jam), audit per order, dan event.
+  4. `reschedule_requests`, satu `order_reschedules` per order (`pending`; batas menjawab dihitung sejak pelanggan diberi tahu), audit per order, dan event.
 - **Aman dikirim ulang:**
   - kunci idempotensi yang sama menjawab hasil yang sama tanpa memindahkan lagi;
   - setiap order membawa jam ambil yang dilihat owner di pratinjau. Kalau sudah berubah, semuanya ditolak (`order_changed`), jadi dua orang tidak memundurkan order yang sama dua kali.
@@ -1192,6 +1192,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
   - Sudah membayar → `cancelled` dan `refunded`, semua uangnya menjadi refund terutang, tagihan terbuka ditutup, batch dihitung ulang (`order.cancelled`).
   - Masih menunggu DP → `expired`, tanpa refund.
 - **Refund terutang** tampil di `ListRefundsOwed`. Owner mentransfer dulu, lalu mencatat nomor referensinya (`RecordRefund`).
+- **Jawaban menyebut tanggal baru yang dilihat pelanggan** (`new_pickup_at`). Kalau toko sudah memindah lagi, jawabannya ditolak (`order_changed`), supaya "Terima" tidak menyetujui tanggal yang belum pernah dilihat.
 - **Ditolak** kalau: tidak ada jadwal ulang yang menunggu (`nothing_to_answer`), sudah dijawab lain (`already_answered`), batas waktunya lewat (`answer_too_late`), atau kuenya sudah diproduksi (`already_in_production`). Jawaban yang sama dua kali tidak mengubah apa pun.
 - Jadwal ulang terakhir (tanggal lama dan baru, alasan, jawaban) ikut di detail pesanan, untuk pelanggan dan staf (`Order.reschedule`).
 

@@ -203,7 +203,7 @@ func TestReschedule_DeclineAndRefund(t *testing.T) {
 		t.Errorf("no answer: error = %v", err)
 	}
 	budi := w.customer(t, "6285700001111")
-	decline := &ordersv1.AnswerRescheduleRequest{Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED}
+	decline := &ordersv1.AnswerRescheduleRequest{Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_DECLINED, NewPickupAt: timestamppb.New(wib(10, 9, 0))}
 	if _, err := budi.AnswerReschedule(ctx, connect.NewRequest(decline)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("another customer: code = %v, want NotFound", connect.CodeOf(err))
 	}
@@ -243,7 +243,7 @@ func TestReschedule_DeclineAndRefund(t *testing.T) {
 		t.Errorf("the customer sees %v, want the refund paid without the shop's note", p)
 	}
 	if _, err := owner.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{
-		Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_ACCEPTED, Note: "Berubah pikiran",
+		Code: code, Answer: ordersv1.RescheduleAnswer_RESCHEDULE_ANSWER_ACCEPTED, Note: "Berubah pikiran", NewPickupAt: timestamppb.New(wib(10, 9, 0)),
 	})); precondition(t, err) != "already_answered" {
 		t.Errorf("accepting after declining: error = %v", err)
 	}
@@ -276,11 +276,11 @@ func TestReschedule_DeclinesAtOnceOweOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 2 {
 		wg.Go(func() {
-			_, errs[i] = sari.AnswerReschedule(ctx, connect.NewRequest(&ordersv1.AnswerRescheduleRequest{Code: code, Answer: declined}))
+			_, errs[i] = sari.AnswerReschedule(ctx, connect.NewRequest(&ordersv1.AnswerRescheduleRequest{Code: code, Answer: declined, NewPickupAt: timestamppb.New(wib(10, 9, 0))}))
 		})
 	}
 	wg.Go(func() {
-		_, errs[2] = owner.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{Code: code, Answer: declined, Note: "Lewat WhatsApp"}))
+		_, errs[2] = owner.RecordRescheduleAnswer(ctx, connect.NewRequest(&ordersv1.RecordRescheduleAnswerRequest{Code: code, Answer: declined, Note: "Lewat WhatsApp", NewPickupAt: timestamppb.New(wib(10, 9, 0))}))
 	})
 	for waiting, tries := 0, 0; waiting < 3; tries++ {
 		if tries == 200 {

@@ -68,7 +68,8 @@ type CustomerOrderServiceClient interface {
 	// back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
 	// expires. The same answer again changes nothing. FailedPrecondition
 	// reasons: "nothing_to_answer", "already_answered", "answer_too_late",
-	// "already_in_production".
+	// "already_in_production", and "order_changed" when the shop moved the
+	// order again since the customer looked.
 	AnswerReschedule(context.Context, *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error)
 }
 
@@ -162,7 +163,8 @@ type CustomerOrderServiceHandler interface {
 	// back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
 	// expires. The same answer again changes nothing. FailedPrecondition
 	// reasons: "nothing_to_answer", "already_answered", "answer_too_late",
-	// "already_in_production".
+	// "already_in_production", and "order_changed" when the shop moved the
+	// order again since the customer looked.
 	AnswerReschedule(context.Context, *connect.Request[v1.AnswerRescheduleRequest]) (*connect.Response[v1.AnswerRescheduleResponse], error)
 }
 

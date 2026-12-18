@@ -33,7 +33,8 @@ service CustomerOrderService {
   // back (a pending PAYMENT_KIND_REFUND); one still waiting for its DP
   // expires. The same answer again changes nothing. FailedPrecondition
   // reasons: "nothing_to_answer", "already_answered", "answer_too_late",
-  // "already_in_production".
+  // "already_in_production", and "order_changed" when the shop moved the
+  // order again since the customer looked.
   rpc AnswerReschedule(AnswerRescheduleRequest) returns (AnswerRescheduleResponse) {
     option idempotency_level = IDEMPOTENT;
   }
@@ -155,6 +156,7 @@ message Reschedule {
   google.protobuf.Timestamp new_pickup_at = 2;
   // Why, in Indonesian, to show as it is.
   string reason = 3;
+  // PENDING on an order that has ended asks nothing any more.
   RescheduleAnswer answer = 4;
   // When silence counts as accepted; unset until the customer has been told.
   google.protobuf.Timestamp respond_by = 5;
@@ -165,6 +167,8 @@ message AnswerRescheduleRequest {
   string code = 1;
   // ACCEPTED or DECLINED.
   RescheduleAnswer answer = 2;
+  // Required: Reschedule.new_pickup_at as the customer saw it.
+  google.protobuf.Timestamp new_pickup_at = 3;
 }
 
 message AnswerRescheduleResponse {

@@ -50,12 +50,14 @@ type answerer struct {
 	ledger Ledger
 }
 
-// answer records accept for the last move of o, whose row the caller holds.
+// answer records accept for the last move of o, whose row the caller holds,
+// if it is the move the customer saw: the one to pickup seen. The shop may
+// have moved the order again since; then nothing changes (ErrOrderChanged).
 // Accepting changes nothing else. Declining ends the order: one waiting for
 // its DP expires, and a confirmed one is cancelled with everything paid owed
 // back (ADR 0004), which it returns. The same answer again changes nothing
 // and returns false.
-func (a answerer) answer(ctx context.Context, tenant uuid.UUID, o Order, accept bool, by string, now time.Time) (bool, int64, error) {
+func (a answerer) answer(ctx context.Context, tenant uuid.UUID, o Order, accept bool, seen time.Time, by string, now time.Time) (bool, int64, error) {
 	m, err := a.repo.LatestMove(ctx, tenant, o.ID)
 	if err != nil {
 		return false, 0, err
@@ -67,6 +69,8 @@ func (a answerer) answer(ctx context.Context, tenant uuid.UUID, o Order, accept 
 	switch {
 	case m == nil:
 		return false, 0, ErrNothingToAnswer
+	case !m.NewPickupAt.Equal(seen):
+		return false, 0, ErrOrderChanged
 	case m.Answer == want || (accept && m.Answer == MoveAutoAccepted):
 		return false, 0, nil
 	case m.Answer != MovePending:
@@ -124,10 +128,13 @@ func (a answerer) end(ctx context.Context, tenant uuid.UUID, o Order, now time.T
 // AnswerMove records the caller's answer to the shop moving their order to
 // another day (§16): accept it, or give the order up and get everything back.
 // An order of someone else is apperr.ErrNotFound. The same answer again
-// changes nothing.
-func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool) (Order, error) {
+// changes nothing. seen is the new pickup time the customer answers about.
+func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool, seen time.Time) (Order, error) {
 	p, err := c.customers.Principal(ctx)
 	if err != nil {
+		return Order{}, err
+	}
+	if err := checkSeen(seen); err != nil {
 		return Order{}, err
 	}
 	code, ok := normalizeCode(code)
@@ -143,7 +150,7 @@ func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool) (Or
 		if err != nil {
 			return err
 		}
-		_, _, err = answerer{c.repo, c.ledger}.answer(ctx, p.TenantID, o, accept, "customer", c.clock.Now())
+		_, _, err = answerer{c.repo, c.ledger}.answer(ctx, p.TenantID, o, accept, seen, "customer", c.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -154,8 +161,9 @@ func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool) (Or
 
 // RecordAnswer records an answer the customer gave the shop, such as on
 // WhatsApp. note says how, for the audit entry. Owner only: a declined move
-// is money to give back.
-func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, note string) (Order, error) {
+// is money to give back. seen is the new pickup time the customer answered
+// about.
+func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, seen time.Time, note string) (Order, error) {
 	p, err := a.authorize(ctx, owners)
 	if err != nil {
 		return Order{}, err
@@ -163,7 +171,7 @@ func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, note
 	note = strings.TrimSpace(note)
 	v := apperr.Fields{}
 	checkReason(v, "note", note, "Tulis bagaimana pelanggan menjawab, misalnya lewat WhatsApp.")
-	if err := v.Err(); err != nil {
+	if err := apperr.Join(v.Err(), checkSeen(seen)); err != nil {
 		return Order{}, err
 	}
 	now := a.clock.Now()
@@ -172,7 +180,7 @@ func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, note
 		if err != nil {
 			return err
 		}
-		changed, refund, err := answerer{a.repo, a.ledger}.answer(ctx, p.TenantID, o, accept, "shop", now)
+		changed, refund, err := answerer{a.repo, a.ledger}.answer(ctx, p.TenantID, o, accept, seen, "shop", now)
 		if err != nil || !changed {
 			return err
 		}
@@ -180,13 +188,21 @@ func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, note
 			TenantID: p.TenantID, ActorID: p.AuthUserID, Action: "orders.reschedule.answered",
 			Entity: "order", EntityID: o.ID, Reason: note, At: now,
 			Before: map[string]any{"status": o.Status, "payment_status": o.Payment},
-			After:  map[string]any{"accepted": accept, "refund_owed_idr": refund},
+			After:  map[string]any{"accepted": accept, "new_pickup_at": seen, "refund_owed_idr": refund},
 		})
 	})
 	if err != nil {
 		return Order{}, err
 	}
 	return a.load(ctx, p.TenantID, code)
+}
+
+// checkSeen asks for the new pickup time a customer answered about.
+func checkSeen(seen time.Time) error {
+	if seen.IsZero() {
+		return &apperr.ValidationError{Fields: map[string]string{"new_pickup_at": "Muat ulang halaman lalu coba lagi."}}
+	}
+	return nil
 }
 
 // OwedRefund is money the shop has to transfer back to a customer.
