@@ -13,6 +13,60 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acceptUnanswered = `-- name: AcceptUnanswered :many
+with due as (
+    select r.id
+    from order_reschedules r
+    join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+    where r.tenant_id = $2 and r.customer_response = 'pending'
+      and r.respond_by <= $1::timestamptz and o.status = any($3::text[])
+    order by r.respond_by, r.id
+    limit $4
+    for update of o, r skip locked
+)
+update order_reschedules r
+set customer_response = 'auto_accepted', responded_at = $1::timestamptz
+from due
+where r.id = due.id
+returning r.order_id
+`
+
+type AcceptUnansweredParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	Statuses []string
+	MaxRows  int32
+}
+
+// Moves nobody answered in time count as accepted (§16), unless the order
+// ended meanwhile. Oldest deadline first. The order's row is locked as every
+// change to an order locks it; one held by someone else right now is left
+// for the next sweep.
+func (q *Queries) AcceptUnanswered(ctx context.Context, arg AcceptUnansweredParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, acceptUnanswered,
+		arg.Now,
+		arg.TenantID,
+		arg.Statuses,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var order_id uuid.UUID
+		if err := rows.Scan(&order_id); err != nil {
+			return nil, err
+		}
+		items = append(items, order_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const activeOrderDays = `-- name: ActiveOrderDays :many
 select id, production_date, (pickup_at at time zone 'Asia/Jakarta')::date as pickup_date
 from orders
@@ -943,6 +997,35 @@ func (q *Queries) LockOrderByCode(ctx context.Context, arg LockOrderByCodeParams
 		&i.CustomerEmail,
 	)
 	return i, err
+}
+
+const notifyOrderReschedule = `-- name: NotifyOrderReschedule :one
+update order_reschedules
+set notified_at = coalesce(notified_at, $1::timestamptz),
+    respond_by = coalesce(respond_by, $2::timestamptz)
+where tenant_id = $3 and id = $4 and customer_response = 'pending'
+returning respond_by::timestamptz
+`
+
+type NotifyOrderRescheduleParams struct {
+	Now       time.Time
+	RespondBy time.Time
+	TenantID  uuid.UUID
+	ID        uuid.UUID
+}
+
+// The first time the customer is told, their time to answer starts; told
+// again, it stays.
+func (q *Queries) NotifyOrderReschedule(ctx context.Context, arg NotifyOrderRescheduleParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, notifyOrderReschedule,
+		arg.Now,
+		arg.RespondBy,
+		arg.TenantID,
+		arg.ID,
+	)
+	var respond_by time.Time
+	err := row.Scan(&respond_by)
+	return respond_by, err
 }
 
 const orderItems = `-- name: OrderItems :many

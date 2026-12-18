@@ -9,8 +9,9 @@
   - Pembayaran manual bisa membawa foto bukti, dan staf membukanya lewat signed URL (M5.7, #69, ADR 0002).
   - Jadwal ulang massal: pratinjau dan pemindahan (M6.1, #79, §16).
   - Jawaban pelanggan dan refund terutang (M6.2, #86, ADR 0004).
+  - Pesan permintaan maaf lewat `wa.me` dan setuju otomatis setelah 12 jam (M6.3, #89).
 - **Berikutnya:**
-  - pesan permintaan maaf lewat `wa.me` dan setuju otomatis (M6.3, §16);
+  - bahan mudah rusak di pratinjau jadwal ulang (M6.4);
   - adapter Midtrans dan pembatalan tagihan di provider (M2.6b, §14);
   - layar C1 dan C2 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
@@ -79,6 +80,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 | `internal/orders/order.go`, `status.go` | `Order`, status, `Transition` |
 | `internal/orders/checkout.go`, `place.go` | `Checkout`: penawaran, pesan, pesanan pelanggan; port ke modul lain |
 | `internal/orders/admin.go` | `Admin` (staf), port `Proofs`, `PaymentProofURL` |
+| `internal/orders/message.go` | pesan permintaan maaf (`moveText`), tautan `wa.me`, `Automation.AcceptUnanswered` |
 | `internal/orders/answer.go` | jawaban jadwal ulang (`answerer`), refund terutang |
 | `internal/orders/reschedule.go` | `PreviewReschedule`, `Reschedule`, `Move`, aturan per order (`moveRules.plan`) |
 | `internal/orders/automation.go`, `worker/` | `Automation` dan job River-nya |
@@ -116,7 +118,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 - Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti, hanya nomor referensi.
 - Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14). Ini juga berlaku untuk tagihan pelunasan lama setelah jadwal ulang.
-- Jadwal ulang yang tidak dijawab tetap `pending`: batas waktunya baru ada setelah pelanggan diberi tahu (M6.3).
+- Jadwal ulang yang pesannya tidak pernah diminta, atau yang pesanannya berakhir sebelum dijawab, tetap `pending` tanpa batas waktu dan tidak pernah disetujui otomatis. Teks pesan dibuat Go, dan template Meta-nya (`jadwal_ulang`) harus diubah bersamaan.
 - Tidak ada batas waktu atau pengingat untuk mentransfer refund terutang.
 - Batch tujuan yang sudah `done` hanya terdeteksi lewat cutoff-nya. Dengan `shopping_buffer_hours` sangat kecil, order bisa dipindah ke hari ini setelah "Produksi selesai" kalau semua order hari itu ikut pindah. Checkout punya batas yang sama.
 - Batch yang sudah `locked` tetap berlabel `locked` kalau order dengan cutoff paling awal dipindah dari hari itu, walaupun hari itu terbuka lagi untuk order baru. Hanya labelnya yang keliru, dan pembatalan order punya efek yang sama.
@@ -134,6 +136,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
+- 2026-12-18 · #89 · `GetRescheduleMessages` (teks dan tautan `wa.me`, memulai 12 jam) dan job `reschedule-auto-accept`; migrasi `00021` (M6.3).
 - 2026-12-17 · #86 · Jawaban jadwal ulang dan refund terutang: `AnswerReschedule`, `RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`, `Order.reschedule`, migrasi `00020` (M6.2, ADR 0004).
 - 2026-12-17 · #79 · Jadwal ulang massal: `PreviewReschedule`, `RescheduleOrders`, migrasi `00019`, event `order.rescheduled` (M6.1).
 - 2026-12-03 · #69 · `RecordManualPayment.proof_path` dan `GetPaymentProofUrl` (port `Proofs`, celah API 5, ADR 0002). Dokumen modul ini dibuat.

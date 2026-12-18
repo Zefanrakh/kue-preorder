@@ -6,7 +6,7 @@ Daftar template pesan WhatsApp yang dikirim sistem ke pelanggan. Setiap template
 
 Kalau teks diubah saat pengajuan, ubah juga dokumen ini di commit yang sama.
 
-**Akun tanpa verifikasi bisnis** (diputuskan 2026-10-19, `architecture.md` §27): toko memakai Cloud API tanpa NIB, dengan batas sekitar 250 percakapan yang dimulai toko per 24 jam. Sebelum Cloud API siap, teks template 1–8 juga dipakai untuk tombol manual "Kirim lewat WhatsApp" (`wa.me`), jadi teksnya cukup dirawat di satu tempat ini.
+**Akun tanpa verifikasi bisnis** (diputuskan 2026-10-19, `architecture.md` §27): toko memakai Cloud API tanpa NIB, dengan batas sekitar 250 percakapan yang dimulai toko per 24 jam. Sebelum Cloud API siap, teks template 1–9 juga dipakai untuk tombol manual "Kirim lewat WhatsApp" (`wa.me`), jadi teksnya cukup dirawat di satu tempat ini.
 
 ## Ringkasan
 
@@ -21,8 +21,9 @@ Kalau teks diubah saat pengajuan, ubah juga dokumen ini di commit yang sama.
 | 6 | `pesanan_kedaluwarsa` | Utility | Pembayaran pertama tidak masuk sampai tenggat | — |
 | 7 | `pesanan_batal_dp_hangus` | Utility | Pelunasan tidak masuk sampai tenggat; DP hangus | — |
 | 8 | `pesanan_dibatalkan_refund` | Utility | Toko membatalkan order dan mengembalikan dana | — |
+| 9 | `jadwal_ulang` | Utility | Toko memindahkan pesanan ke hari lain (§16) | — (pelanggan membalas SETUJU atau BATAL) |
 
-Template permintaan maaf untuk jadwal ulang ada di §16 `architecture.md`, dan baru diajukan menjelang M6.
+Template 9 juga dipakai tombol "Kirim lewat WhatsApp" di CMS sejak M6.3 (`GetRescheduleMessages`).
 
 Semua template memakai bahasa **Indonesian** (`id`). Variabelnya **bernomor**, `{{1}}`, `{{2}}`, dan seterusnya: pilih "Number" saat membuat template.
 
@@ -35,6 +36,7 @@ Dari [Template review](https://developers.facebook.com/documentation/business-me
 - **Jangan terlalu banyak variabel** dibanding panjang teks.
 - **Template Utility tidak boleh berisi promosi.** Kalau ada promosi, Meta memindahkannya ke kategori Marketing, yang lebih mahal. Jangan menambahkan diskon atau ajakan membeli produk lain.
 - Batas panjang: isi maksimal 1.024 karakter, footer 60 karakter, label tombol 25 karakter.
+- **Nilai variabel tidak boleh berisi baris baru, tab, atau lebih dari 4 spasi berturut-turut.** Alasan jadwal ulang yang ditulis owner (`{{5}}` template 9) dicek Go untuk itu.
 
 ## Tombol link bayar
 
@@ -51,7 +53,7 @@ https://DOMAIN/bayar/{{1}}
 - Kalau nanti ada tombol "ganti cara bayar", link yang sama tetap berlaku.
 - Kalau harus login dulu di halaman pesanan, pelanggan perlu kode OTP, yang juga berbayar.
 
-**Akibatnya, template 1–3 baru bisa diajukan setelah domain dibeli**, karena alamat dasar tombol harus diisi saat pengajuan. Ganti `DOMAIN` dengan domain toko. Template 4–8 bisa diajukan kapan saja.
+**Akibatnya, template 1–3 baru bisa diajukan setelah domain dibeli**, karena alamat dasar tombol harus diisi saat pengajuan. Ganti `DOMAIN` dengan domain toko. Template 4–9 bisa diajukan kapan saja.
 
 ## Isi template
 
@@ -206,6 +208,31 @@ Kalau ada pertanyaan, hubungi kami di {{5}}.
 | `{{5}}` | Kontak toko | 0812-3456-7890 |
 
 Alasan pembatalan yang diisi owner di CMS **tidak** dikirim ke pelanggan, karena alasan itu catatan internal untuk audit.
+
+### 9. `jadwal_ulang`
+
+**Isi:**
+```
+Halo {{1}}, mohon maaf sekali. Pesanan {{2}} yang dijadwalkan diambil {{3}} perlu kami mundurkan ke {{4}} karena {{5}}.
+
+Balas pesan ini dengan:
+• SETUJU untuk jadwal baru, atau
+• BATAL untuk membatalkan pesanan. {{6}}
+
+Kalau tidak ada balasan sampai {{7}}, kami anggap jadwal baru disetujui. Terima kasih atas pengertiannya.
+```
+
+| Variabel | Isi | Contoh |
+|---|---|---|
+| `{{1}}` | Nama pelanggan | Sari |
+| `{{2}}` | Kode pesanan | K7M3QX |
+| `{{3}}` | Waktu ambil lama | Kamis, 8 Oktober 2026 pukul 09.00 WIB |
+| `{{4}}` | Waktu ambil baru | Sabtu, 10 Oktober 2026 pukul 09.00 WIB |
+| `{{5}}` | Alasan: kata-kata owner, atau alasan pilihan ("toko libur", "bahan belum tersedia", "alat produksi kami bermasalah", "pembuat kue kami sedang sakit") | toko libur |
+| `{{6}}` | Uang: "Pembayaran Anda sebesar Rp80.000 kami kembalikan penuh." atau "Tidak ada biaya yang dikenakan." | Pembayaran Anda sebesar Rp80.000 kami kembalikan penuh. |
+| `{{7}}` | Batas menjawab: 12 jam setelah pesan pertama dibuat | Kamis, 8 Oktober 2026 pukul 01.00 WIB |
+
+**Balasan pelanggan** dicatat owner lewat `RecordRescheduleAnswer` sampai webhook WhatsApp ada, atau dijawab pelanggan sendiri di halaman pesanannya (`AnswerReschedule`). Teksnya dibuat Go (`orders.moveText`); ubah keduanya bersamaan.
 
 ## Perkiraan biaya
 

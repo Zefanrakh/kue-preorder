@@ -123,6 +123,15 @@ type Repository interface {
 	// it returns false when the move already had one.
 	LatestMove(ctx context.Context, tenantID, orderID uuid.UUID) (*OrderMove, error)
 	Answer(ctx context.Context, tenantID, moveID uuid.UUID, answer MoveAnswer, at time.Time) (bool, error)
+	// Notify records that the customer was told of a pending move, the
+	// first time only, and returns when silence counts as accepted:
+	// respondBy, or the deadline set by an earlier call. It returns false
+	// when the move has an answer already.
+	Notify(ctx context.Context, tenantID, moveID uuid.UUID, at, respondBy time.Time) (time.Time, bool, error)
+	// AcceptUnanswered marks up to limit moves whose deadline is at or
+	// before now accepted, unless their order is no longer in statuses, and
+	// returns those orders.
+	AcceptUnanswered(ctx context.Context, tenantID uuid.UUID, now time.Time, statuses []Status, limit int32) ([]uuid.UUID, error)
 	// MoveOrder stores an order's new schedule and its place in move r,
 	// waiting for the customer's answer; an answer still awaited for an
 	// earlier move is superseded.

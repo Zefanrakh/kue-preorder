@@ -606,6 +606,8 @@ func (r *RescheduleRequest) normalize() (map[string]time.Time, error) {
 	f.Check(known, "reason", "Pilih alasan jadwal ulang.")
 	f.Check(r.Reason != RescheduleOther || r.Text != "", "reason_text", "Tulis alasannya; pelanggan akan membacanya.")
 	f.Check(utf8.RuneCountInString(r.Text) <= maxReasonText, "reason_text", "Alasan paling panjang 300 karakter.")
+	// It goes into a WhatsApp template variable, which takes one line.
+	f.Check(!strings.ContainsAny(r.Text, "\n\r\t") && !strings.Contains(r.Text, "    "), "reason_text", "Tulis alasannya dalam satu baris.")
 	if err := f.Err(); err != nil {
 		return nil, err
 	}

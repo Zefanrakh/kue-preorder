@@ -564,7 +564,8 @@ order_reschedules (
   old_pickup_at timestamptz, new_pickup_at timestamptz,             -- check: hanya lebih lambat
   old_production_date date, new_production_date date,
   customer_response text,             -- 'pending' | 'accepted' | 'declined' | 'auto_accepted' | 'superseded'
-  respond_by timestamptz null,        -- lewat itu dianggap setuju; null sampai pelanggan diberi tahu (M6.3)
+  respond_by timestamptz null,        -- lewat itu dianggap setuju; null sampai pelanggan diberi tahu
+  notified_at timestamptz null,       -- pesan pertama dibuat (M6.3); check: terisi bersama respond_by
   responded_at timestamptz null,
   unique (request_id, order_id)       -- dan paling banyak satu 'pending' per order
 )
@@ -1196,7 +1197,11 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 - **Ditolak** kalau: tidak ada jadwal ulang yang menunggu (`nothing_to_answer`), sudah dijawab lain (`already_answered`), batas waktunya lewat (`answer_too_late`), atau kuenya sudah diproduksi (`already_in_production`). Jawaban yang sama dua kali tidak mengubah apa pun.
 - Jadwal ulang terakhir (tanggal lama dan baru, alasan, jawaban) ikut di detail pesanan, untuk pelanggan dan staf (`Order.reschedule`).
 
-Menyusul di M6.3: pesan permintaan maaf (lewat tautan `wa.me` sampai template WA siap) dan setuju otomatis. Waktu 12 jam dihitung sejak pelanggan diberi tahu, bukan sejak pesanannya dipindah, jadi sampai M6.3 belum ada batas waktu.
+**Pesan dan setuju otomatis** (sejak M6.3):
+- `GetRescheduleMessages` (owner) memberi teks permintaan maaf dan tautan `wa.me` per pesanan, untuk dikirim owner dari aplikasi WhatsApp sampai Cloud API siap.
+- **Waktu 12 jam dihitung sejak pesan pertama dibuat**, bukan sejak pesanannya dipindah (`notified_at`, `respond_by`), dibulatkan ke menit seperti di teksnya. Pelanggan yang belum diberi tahu tidak pernah dianggap setuju. Pesan yang diminta lagi memakai batas waktu yang sama.
+- **Batas menjawab tidak pernah lewat dari tenggat pelunasan** pesanan yang baru membayar DP. Kalau lewat, DP bisa hangus padahal pesannya masih menjanjikan refund penuh. Pesan ditolak (`not_waiting`) kalau tenggat itu sudah lewat, kalau batas menjawab sudah lewat, atau kalau kuenya sudah diproduksi.
+- Job `reschedule-auto-accept` tiap menit mencatat `auto_accepted` untuk jadwal ulang yang lewat batas tanpa jawaban, kecuali pesanannya sudah berakhir. Jawaban setelah batas ditolak (`answer_too_late`).
 
 **Setelah konfirmasi** (job, idempoten per `request_id` + `order_id`):
 - Hitung ulang batch lama **dan** batch baru.
@@ -1209,19 +1214,7 @@ Menyusul di M6.3: pesan permintaan maaf (lewat tautan `wa.me` sampai template WA
 
 Kalau tidak ada jawaban dalam 12 jam (`orders.RescheduleAnswerWithin`, disebutkan di pesan; belum bisa diubah di CMS), dianggap setuju. Tenggat pelunasan ikut bergeser bersama jadwal produksi.
 
-**Template permintaan maaf** (template WA harus disetujui Meta):
-
-```
-Halo {{1}}, mohon maaf sekali. Pesanan {{2}} yang dijadwalkan {{3}}
-perlu kami mundurkan ke {{4}} karena {{5}}.
-
-Balas / klik:
-• Terima jadwal baru: {{6}}
-• Batalkan & refund penuh: {{7}}
-
-Kalau tidak ada balasan sampai {{8}}, kami anggap jadwal baru disetujui.
-Terima kasih atas pengertiannya.
-```
+**Template permintaan maaf**: `jadwal_ulang` di `docs/whatsapp-templates.md` (no. 9). Pelanggan membalas SETUJU atau BATAL, karena tombol bertautan butuh domain toko yang belum ada.
 
 Semua aksi tercatat (siapa, kapan, alasan, order mana), jadi riwayat jadwal ulang selalu bisa ditelusuri.
 
@@ -1345,8 +1338,8 @@ type Adapter interface {
 | `create-balance-invoice` (M2.7a) | outbox `order.confirmed`, `order.payment_received`, `order.rescheduled` (M6.1) | Tidak dibuat kalau sudah ada tagihan pelunasan terbuka; provider idempoten per pembayaran |
 | `balance-reminder` | H-2, H-1, 3 jam sebelum tenggat | Tandai terkirim per (order, tahap) |
 | `forfeit-unpaid` (M2.7a) | tiap menit: tenggat pelunasan + 30 menit lewat | Baris order dikunci dan status dicek ulang |
-| `reschedule-notify` | outbox `order.rescheduled` | Dedupe per (request, order) |
-| `reschedule-auto-accept` | batas waktu jawaban lewat | Hanya ubah yang masih `pending` |
+| `reschedule-notify` | outbox `order.rescheduled`; menyusul bersama Cloud API (M2.7b). Sebelum itu owner mengirim lewat `wa.me` (`GetRescheduleMessages`) | Dedupe per (request, order) |
+| `reschedule-auto-accept` (M6.3) | tiap menit: batas waktu jawaban lewat | Hanya ubah yang masih `pending`, dan pesanannya belum berakhir |
 | `refund` | refund terutang di ledger (ADR 0004); menyusul bersama Midtrans, sebelum itu owner mentransfer sendiri | Satu refund terutang per order |
 | `biteship-draft-sync` | order confirmed / jadwal ulang | `reference_id` unik |
 | `send-procurement-order` | admin menekan "Pesan via WA" | Cek status `sent` sebelum kirim |

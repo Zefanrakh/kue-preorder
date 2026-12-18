@@ -38,6 +38,12 @@ type ForfeitUnpaidArgs struct{}
 // Kind implements river.JobArgs.
 func (ForfeitUnpaidArgs) Kind() string { return "forfeit-unpaid" }
 
+// AcceptUnansweredArgs asks for a sweep of moves nobody answered in time.
+type AcceptUnansweredArgs struct{}
+
+// Kind implements river.JobArgs.
+func (AcceptUnansweredArgs) Kind() string { return "reschedule-auto-accept" }
+
 // BalanceInvoiceArgs asks for the balance invoice of one order.
 type BalanceInvoiceArgs struct {
 	TenantID uuid.UUID `json:"tenant_id"`
@@ -65,6 +71,7 @@ func Register(workers *river.Workers, d Deps) {
 	river.AddWorker(workers, &expireWorker{deps: d})
 	river.AddWorker(workers, &forfeitWorker{deps: d})
 	river.AddWorker(workers, &balanceInvoiceWorker{deps: d})
+	river.AddWorker(workers, &acceptWorker{deps: d})
 }
 
 // Periodic lists the sweeps. Each runs once a minute and at start; a
@@ -76,6 +83,7 @@ func Periodic() []*river.PeriodicJob {
 	return []*river.PeriodicJob{
 		river.NewPeriodicJob(every, func() (river.JobArgs, *river.InsertOpts) { return ExpireUnpaidDPArgs{}, opts }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(every, func() (river.JobArgs, *river.InsertOpts) { return ForfeitUnpaidArgs{}, opts }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(every, func() (river.JobArgs, *river.InsertOpts) { return AcceptUnansweredArgs{}, opts }, &river.PeriodicJobOpts{RunOnStart: true}),
 	}
 }
 
@@ -136,4 +144,17 @@ type balanceInvoiceWorker struct {
 
 func (w *balanceInvoiceWorker) Work(ctx context.Context, job *river.Job[BalanceInvoiceArgs]) error {
 	return w.deps.Automation.EnsureBalanceInvoice(ctx, job.Args.TenantID, job.Args.OrderID)
+}
+
+type acceptWorker struct {
+	river.WorkerDefaults[AcceptUnansweredArgs]
+	deps Deps
+}
+
+func (w *acceptWorker) Work(ctx context.Context, _ *river.Job[AcceptUnansweredArgs]) error {
+	n, err := w.deps.Automation.AcceptUnanswered(ctx, w.deps.Tenants.TenantID(ctx))
+	if n > 0 {
+		w.deps.Logger.InfoContext(ctx, "moves accepted for want of an answer", slog.Int("orders", n))
+	}
+	return err
 }

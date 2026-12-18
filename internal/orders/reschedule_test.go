@@ -301,6 +301,8 @@ func TestReschedule_RefusesBadRequests(t *testing.T) {
 		"no reason":       {func(r *orders.RescheduleRequest) { r.Reason = "" }, "reason"},
 		"other, unsaid":   {func(r *orders.RescheduleRequest) { r.Reason, r.Text = orders.RescheduleOther, "  " }, "reason_text"},
 		"long words":      {func(r *orders.RescheduleRequest) { r.Text = strings.Repeat("a", 301) }, "reason_text"},
+		"two lines":       {func(r *orders.RescheduleRequest) { r.Text = "oven rusak\nmaaf" }, "reason_text"},
+		"wide spaces":     {func(r *orders.RescheduleRequest) { r.Text = "oven     rusak" }, "reason_text"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

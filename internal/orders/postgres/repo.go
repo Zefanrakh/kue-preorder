@@ -321,6 +321,20 @@ func (r *Repository) LatestMove(ctx context.Context, tenantID, orderID uuid.UUID
 	}, nil
 }
 
+// Notify implements orders.Repository.
+func (r *Repository) Notify(ctx context.Context, tenantID, moveID uuid.UUID, at, respondBy time.Time) (time.Time, bool, error) {
+	by, err := r.q(ctx).NotifyOrderReschedule(ctx, NotifyOrderRescheduleParams{Now: at, RespondBy: respondBy, TenantID: tenantID, ID: moveID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	return by, err == nil, err
+}
+
+// AcceptUnanswered implements orders.Repository.
+func (r *Repository) AcceptUnanswered(ctx context.Context, tenantID uuid.UUID, now time.Time, statuses []orders.Status, limit int32) ([]uuid.UUID, error) {
+	return r.q(ctx).AcceptUnanswered(ctx, AcceptUnansweredParams{Now: now, TenantID: tenantID, Statuses: statusNames(statuses), MaxRows: limit})
+}
+
 // Answer implements orders.Repository.
 func (r *Repository) Answer(ctx context.Context, tenantID, moveID uuid.UUID, answer orders.MoveAnswer, at time.Time) (bool, error) {
 	n, err := r.q(ctx).AnswerOrderReschedule(ctx, AnswerOrderRescheduleParams{

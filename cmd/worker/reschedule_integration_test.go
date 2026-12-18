@@ -170,3 +170,37 @@ func TestWorker_MovedDaysNeverShareTheStock(t *testing.T) {
 		noErr(t, err)
 	}
 }
+
+// The worker's minute sweep counts a move nobody answered as accepted once
+// the customer's 12 hours from the message are over.
+func TestWorker_AcceptsUnansweredMoves(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	now := wib(5, 10, 0)
+	o := placed(t, d, now)
+	// The DP is in, so the DP sweep has nothing to end, and the balance is due
+	// after the customer's 12 hours.
+	_, err := d.Pool().Exec(ctx, "update payments set status = 'paid', paid_at = $2 where order_id = $1", o.ID, now)
+	noErr(t, err)
+	_, err = d.Pool().Exec(ctx, "update orders set status = 'confirmed', payment_status = 'dp_paid' where id = $1", o.ID)
+	noErr(t, err)
+	admin := orders.NewAdmin(orders.AdminDeps{
+		Repo: orderspg.NewRepository(d), Ledger: payments.NewLedger(paymentspg.NewRepository(d)), Principals: owner{}, Tx: d,
+		Clock: clock.NewFake(now), Schedules: scheduling.NewReader(schedulingpg.NewRepository(d)),
+	})
+	_, err = admin.Reschedule(ctx, orders.RescheduleRequest{
+		IdempotencyKey: uuid.New(), Move: orders.Move{ShiftDays: 2}, Reason: orders.RescheduleIllness,
+		Items: []orders.RescheduleItem{{Code: o.Code, PickupAt: o.PickupAt}},
+	})
+	noErr(t, err)
+	_, err = admin.MoveMessages(ctx, []string{o.Code})
+	noErr(t, err)
+
+	start(t, d, now.Add(orders.RescheduleAnswerWithin))
+
+	eventually(t, "the move accepted", func() bool {
+		var answer string
+		err := d.Pool().QueryRow(ctx, "select customer_response from order_reschedules where order_id = $1", o.ID).Scan(&answer)
+		return err == nil && answer == "auto_accepted"
+	})
+}
