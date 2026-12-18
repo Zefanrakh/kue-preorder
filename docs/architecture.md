@@ -1199,7 +1199,8 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 
 **Pesan dan setuju otomatis** (sejak M6.3):
 - `GetRescheduleMessages` (owner) memberi teks permintaan maaf dan tautan `wa.me` per pesanan, untuk dikirim owner dari aplikasi WhatsApp sampai Cloud API siap.
-- **Waktu 12 jam dihitung sejak pesan pertama dibuat**, bukan sejak pesanannya dipindah (`notified_at`, `respond_by`). Pelanggan yang belum diberi tahu tidak pernah dianggap setuju. Pesan yang diminta lagi memakai batas waktu yang sama.
+- **Waktu 12 jam dihitung sejak pesan pertama dibuat**, bukan sejak pesanannya dipindah (`notified_at`, `respond_by`), dibulatkan ke menit seperti di teksnya. Pelanggan yang belum diberi tahu tidak pernah dianggap setuju. Pesan yang diminta lagi memakai batas waktu yang sama.
+- **Batas menjawab tidak pernah lewat dari tenggat pelunasan** pesanan yang baru membayar DP. Kalau lewat, DP bisa hangus padahal pesannya masih menjanjikan refund penuh. Pesan ditolak (`not_waiting`) kalau tenggat itu sudah lewat, kalau batas menjawab sudah lewat, atau kalau kuenya sudah diproduksi.
 - Job `reschedule-auto-accept` tiap menit mencatat `auto_accepted` untuk jadwal ulang yang lewat batas tanpa jawaban, kecuali pesanannya sudah berakhir. Jawaban setelah batas ditolak (`answer_too_late`).
 
 **Setelah konfirmasi** (job, idempoten per `request_id` + `order_id`):

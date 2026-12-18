@@ -118,7 +118,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 - Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti, hanya nomor referensi.
 - Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14). Ini juga berlaku untuk tagihan pelunasan lama setelah jadwal ulang.
-- Jadwal ulang yang pesannya tidak pernah diminta tetap `pending` tanpa batas waktu. Teks pesan dibuat Go, dan template Meta-nya (`jadwal_ulang`) harus diubah bersamaan.
+- Jadwal ulang yang pesannya tidak pernah diminta, atau yang pesanannya berakhir sebelum dijawab, tetap `pending` tanpa batas waktu dan tidak pernah disetujui otomatis. Teks pesan dibuat Go, dan template Meta-nya (`jadwal_ulang`) harus diubah bersamaan.
 - Tidak ada batas waktu atau pengingat untuk mentransfer refund terutang.
 - Batch tujuan yang sudah `done` hanya terdeteksi lewat cutoff-nya. Dengan `shopping_buffer_hours` sangat kecil, order bisa dipindah ke hari ini setelah "Produksi selesai" kalau semua order hari itu ikut pindah. Checkout punya batas yang sama.
 - Batch yang sudah `locked` tetap berlabel `locked` kalau order dengan cutoff paling awal dipindah dari hari itu, walaupun hari itu terbuka lagi untuk order baru. Hanya labelnya yang keliru, dan pembatalan order punya efek yang sama.

@@ -240,6 +240,23 @@ func TestReschedule_NotifyAndAccept(t *testing.T) {
 	if ids, _ := repo.AcceptUnanswered(ctx, tenant, now.Add(13*time.Hour), statuses, 10); len(ids) != 0 {
 		t.Errorf("swept twice: %v", ids)
 	}
+
+	// Ended orders' moves, due first, never fill the sweep's limit.
+	late := insert(t, d, repo, tenant, order(customer, orders.Confirmed, 8, wib(7, 19, 30)))
+	r2 := record(2)
+	if ok, err := repo.AddReschedule(ctx, tenant, r2); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	m, s := moveTo(late, 2)
+	if err := repo.MoveOrder(ctx, tenant, r2, m, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.Notify(ctx, tenant, move(late).ID, now.Add(time.Hour), now.Add(13*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := repo.AcceptUnanswered(ctx, tenant, now.Add(14*time.Hour), statuses, 1); err != nil || len(ids) != 1 || ids[0] != late.ID {
+		t.Errorf("with the ended order's move due first and a limit of one: %v, %v; want the live order", ids, err)
+	}
 	if _, ok, err := repo.Notify(ctx, tenant, move(going).ID, now, now); err != nil || ok {
 		t.Errorf("Notify(answered) = %v, %v; want false", ok, err)
 	}

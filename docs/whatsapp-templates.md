@@ -36,6 +36,7 @@ Dari [Template review](https://developers.facebook.com/documentation/business-me
 - **Jangan terlalu banyak variabel** dibanding panjang teks.
 - **Template Utility tidak boleh berisi promosi.** Kalau ada promosi, Meta memindahkannya ke kategori Marketing, yang lebih mahal. Jangan menambahkan diskon atau ajakan membeli produk lain.
 - Batas panjang: isi maksimal 1.024 karakter, footer 60 karakter, label tombol 25 karakter.
+- **Nilai variabel tidak boleh berisi baris baru, tab, atau lebih dari 4 spasi berturut-turut.** Alasan jadwal ulang yang ditulis owner (`{{5}}` template 9) dicek Go untuk itu.
 
 ## Tombol link bayar
 

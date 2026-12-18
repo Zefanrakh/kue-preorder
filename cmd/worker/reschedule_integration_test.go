@@ -178,11 +178,17 @@ func TestWorker_AcceptsUnansweredMoves(t *testing.T) {
 	ctx := t.Context()
 	now := wib(5, 10, 0)
 	o := placed(t, d, now)
+	// The DP is in, so the DP sweep has nothing to end, and the balance is due
+	// after the customer's 12 hours.
+	_, err := d.Pool().Exec(ctx, "update payments set status = 'paid', paid_at = $2 where order_id = $1", o.ID, now)
+	noErr(t, err)
+	_, err = d.Pool().Exec(ctx, "update orders set status = 'confirmed', payment_status = 'dp_paid' where id = $1", o.ID)
+	noErr(t, err)
 	admin := orders.NewAdmin(orders.AdminDeps{
 		Repo: orderspg.NewRepository(d), Ledger: payments.NewLedger(paymentspg.NewRepository(d)), Principals: owner{}, Tx: d,
 		Clock: clock.NewFake(now), Schedules: scheduling.NewReader(schedulingpg.NewRepository(d)),
 	})
-	_, err := admin.Reschedule(ctx, orders.RescheduleRequest{
+	_, err = admin.Reschedule(ctx, orders.RescheduleRequest{
 		IdempotencyKey: uuid.New(), Move: orders.Move{ShiftDays: 2}, Reason: orders.RescheduleIllness,
 		Items: []orders.RescheduleItem{{Code: o.Code, PickupAt: o.PickupAt}},
 	})

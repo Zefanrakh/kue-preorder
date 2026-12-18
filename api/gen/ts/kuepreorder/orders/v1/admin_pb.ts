@@ -1181,8 +1181,10 @@ export const OrderAdminService: GenService<{
    * GetRescheduleMessages returns the apology for the last move of each
    * order, with a link that opens it in WhatsApp for the shop to send. The
    * first one for a move starts the customer's 12 hours to answer; asked
-   * again, it keeps that deadline. FailedPrecondition "not_waiting" when an
-   * order's move has an answer or it was never moved. Owner only.
+   * again, it keeps that deadline. The deadline is never after the balance is
+   * due. FailedPrecondition "not_waiting", with the order named, when an
+   * order's move has an answer, it was never moved, the order ended or is
+   * being made, or its time to answer is over. Owner only.
    *
    * @generated from rpc kuepreorder.orders.v1.OrderAdminService.GetRescheduleMessages
    */

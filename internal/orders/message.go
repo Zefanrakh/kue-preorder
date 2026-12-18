@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/payments"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/scheduling"
 )
@@ -62,14 +63,14 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 			if err != nil {
 				return err
 			}
-			if m == nil || m.Answer != MovePending || o.Status.Terminal() {
-				return notWaiting(o.Code)
+			if err := askable(o, m, now); err != nil {
+				return err
 			}
 			moves[i] = *m
 		}
 		for i, o := range list {
 			m := moves[i]
-			by, ok, err := a.repo.Notify(ctx, p.TenantID, m.ID, now, now.Add(RescheduleAnswerWithin))
+			by, ok, err := a.repo.Notify(ctx, p.TenantID, m.ID, now, answerBy(o, now))
 			if err != nil {
 				return err
 			}
@@ -92,6 +93,35 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 		return nil, err
 	}
 	return out, nil
+}
+
+// askable says why the customer of o cannot be asked about move m: there is
+// nothing to ask, the time to answer is over, or the cake is being made and
+// can no longer be given up.
+func askable(o Order, m *OrderMove, now time.Time) error {
+	switch {
+	case m == nil || m.Answer != MovePending || o.Status.Terminal():
+		return notWaiting(o.Code)
+	case m.RespondBy != nil && !now.Before(*m.RespondBy):
+		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Batas menjawab pesanan " + o.Code + " sudah lewat; jadwal barunya dianggap disetujui."}
+	case o.Status != AwaitingDP && o.Status != Confirmed:
+		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Pesanan " + o.Code + " sudah diproduksi, jadi tidak bisa dibatalkan lagi."}
+	case o.Payment == payments.DPPaid && !answerBy(o, now).After(now):
+		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Tenggat pelunasan pesanan " + o.Code + " sudah lewat."}
+	}
+	return nil
+}
+
+// answerBy is the customer's deadline for a message sent at now: the time
+// RescheduleAnswerWithin gives, to the whole minute the text shows, but never
+// after the balance is due. The terms forfeit an unpaid DP at that deadline,
+// and a customer still entitled to everything back must have decided by then.
+func answerBy(o Order, now time.Time) time.Time {
+	by := now.Add(RescheduleAnswerWithin).Truncate(time.Minute)
+	if o.Payment == payments.DPPaid && o.BalanceDueAt.Before(by) {
+		by = o.BalanceDueAt
+	}
+	return by
 }
 
 // moveText is template jadwal_ulang filled in for o: keep the two in step

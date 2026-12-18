@@ -148,3 +148,49 @@ func TestAutomation_AcceptUnanswered(t *testing.T) {
 		t.Errorf("an ended order's move was accepted (%d)", n)
 	}
 }
+
+// The deadline is never after the balance is due: a customer who may still
+// get everything back has to decide before the DP could be forfeited. With
+// the balance overdue, or the cake being made, nothing is asked any more.
+func TestMoveMessages_Deadline(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.reschedule(t, o.later(2, o.pay(t, 49500))) // the balance is due Thursday 19.30
+	o.clock.Set(wib(8, 12, 0))
+
+	got, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+
+	if err != nil || !got[0].RespondBy.Equal(wib(8, 19, 30)) || !strings.Contains(got[0].Text, "sampai Kamis, 8 Oktober 2026 pukul 19.30 WIB") {
+		t.Errorf("MoveMessages() = %+v, %v; want the balance deadline", got, err)
+	}
+
+	late := newOffice(t, identity.RoleOwner)
+	late.reschedule(t, late.later(2, late.pay(t, 49500)))
+	late.clock.Set(wib(8, 19, 30))
+	if _, err := late.admin.MoveMessages(t.Context(), []string{late.order.Code}); precondition(err) != "not_waiting" {
+		t.Errorf("the balance due: error = %v, want not_waiting", err)
+	}
+
+	baked := newOffice(t, identity.RoleOwner)
+	baked.reschedule(t, baked.later(2, baked.pay(t, 99000)))
+	baked.advance(t, orders.InProduction)
+	if _, err := baked.admin.MoveMessages(t.Context(), []string{baked.order.Code}); precondition(err) != "not_waiting" || !strings.Contains(err.Error(), "diproduksi") {
+		t.Errorf("baked: error = %v, want not_waiting", err)
+	}
+}
+
+// Asked for once the time to answer is over, before the sweep came, no
+// message goes out with a deadline in the past; the stored deadline is the
+// whole minute the text shows.
+func TestMoveMessages_AfterTheDeadline(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.reschedule(t, o.later(2, o.pay(t, 99000)))
+	o.clock.Advance(30 * time.Second)
+	first, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+	if err != nil || first[0].RespondBy.Second() != 0 || !first[0].RespondBy.Equal(wib(5, 22, 0)) {
+		t.Fatalf("MoveMessages() = %+v, %v; want 22.00 sharp", first, err)
+	}
+	o.clock.Set(first[0].RespondBy)
+	if _, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code}); precondition(err) != "not_waiting" || !strings.Contains(err.Error(), "sudah lewat") {
+		t.Errorf("after the deadline: error = %v, want not_waiting", err)
+	}
+}

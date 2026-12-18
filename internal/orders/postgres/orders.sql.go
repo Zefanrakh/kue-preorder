@@ -14,14 +14,20 @@ import (
 )
 
 const acceptUnanswered = `-- name: AcceptUnanswered :many
+with due as (
+    select r.id
+    from order_reschedules r
+    join orders o on o.tenant_id = r.tenant_id and o.id = r.order_id
+    where r.tenant_id = $2 and r.customer_response = 'pending'
+      and r.respond_by <= $1::timestamptz and o.status = any($3::text[])
+    order by r.respond_by, r.id
+    limit $4
+    for update of o, r skip locked
+)
 update order_reschedules r
 set customer_response = 'auto_accepted', responded_at = $1::timestamptz
-from orders o
-where r.tenant_id = $2 and r.customer_response = 'pending' and r.respond_by <= $1::timestamptz
-  and o.tenant_id = r.tenant_id and o.id = r.order_id and o.status = any($3::text[])
-  and r.id in (select id from order_reschedules
-               where tenant_id = $2 and customer_response = 'pending' and respond_by <= $1::timestamptz
-               order by respond_by, id limit $4)
+from due
+where r.id = due.id
 returning r.order_id
 `
 
@@ -33,7 +39,9 @@ type AcceptUnansweredParams struct {
 }
 
 // Moves nobody answered in time count as accepted (§16), unless the order
-// ended meanwhile. Oldest deadline first.
+// ended meanwhile. Oldest deadline first. The order's row is locked as every
+// change to an order locks it; one held by someone else right now is left
+// for the next sweep.
 func (q *Queries) AcceptUnanswered(ctx context.Context, arg AcceptUnansweredParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, acceptUnanswered,
 		arg.Now,
