@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76). Foto yang 7 hari tidak dirujuk dihapus oleh job worker lewat outbox, dan path yang dirujuk dijaga kunci baris (#PR, ADR 0005).
+- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76). Foto yang 7 hari tidak dirujuk dihapus oleh job worker lewat outbox, dan path yang dirujuk dijaga kunci baris (#97, ADR 0005).
 - **Berikutnya:**
   - layar C2 dan C3 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
@@ -44,11 +44,11 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 2. **Memakai path** (dipanggil `catalog` dan `orders` setelah mereka mengotorisasi pemanggil):
    - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`;
    - pemanggil mengubah `ErrNotFound` menjadi pesan per field.
+3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage. CMS mengambil fotonya dengan `cache: "no-store"` (Traps 5).
 4. **Pembersihan** (worker, `Cleaner`, ADR 0005):
    1. `clean-uploads` harian 03.30 WIB (juga saat start): `Sweep` menanyakan rujukan semua upload hidup (`InUse` dari `catalog` dan `payments`), mengisi atau mengosongkan `unreferenced_since`.
    2. Upload yang tandanya berumur `UnusedFor` (7 hari): di transaksinya sendiri, baris dikunci `FOR UPDATE`, rujukan ditanya ulang, lalu `deleted_at` + outbox `media.upload.deleted`.
    3. `purge-upload` (dari outbox): `Purge` menghapus objeknya di Storage, lalu `purged_at`. Upload yang belum ditandai ditolak (`ErrNotDeleted`, job dibatalkan).
-3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage. CMS mengambil fotonya dengan `cache: "no-store"` (Traps 5).
 
 ## Akses
 
@@ -154,6 +154,6 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 
 ## Changelog
 
-- 2026-12-23 · #PR · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
+- 2026-12-23 · #97 · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
 - 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).
 - 2026-12-03 · #69 · Modul dibuat: `MediaService.UploadImage`, tabel `uploads`, client `platform/storage`, `SUPABASE_SECRET_KEY` (celah API 5, ADR 0002).

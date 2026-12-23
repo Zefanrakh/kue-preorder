@@ -88,7 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
-- 2026-12-23 · #PR · `CreateProduct`/`UpdateProduct` memeriksa foto dan menyimpan produk dalam satu transaksi (`NewService` menerima `Transactor`), supaya pembersihan foto tidak menghapus foto yang sedang dipasang; `Reader.ProductPhotosInUse` untuk `media.InUse` (#96, ADR 0005).
+- 2026-12-23 · #97 · `CreateProduct`/`UpdateProduct` memeriksa foto dan menyimpan produk dalam satu transaksi (`NewService` menerima `Transactor`), supaya pembersihan foto tidak menghapus foto yang sedang dipasang; `Reader.ProductPhotosInUse` untuk `media.InUse` (#96, ADR 0005).
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-17 · #78 · NUL di semua teks katalog dibuang sebelum handler (`platform/rpctext`, §7), jadi tidak lagi menjadi error internal.
 - 2026-12-03 · #69 · `image_path` hanya menerima foto produk yang di-upload toko itu (port `Photos`, celah API 5, ADR 0002).
