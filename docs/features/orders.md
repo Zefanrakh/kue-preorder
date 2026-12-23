@@ -143,7 +143,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
-- 2026-12-23 · #100 · Waktu menjawab jadwal ulang dibaca dari setelan jadwal (`scheduling.Settings.RescheduleAnswerHours`) saat pesan pertama dibuat; konstanta `RescheduleAnswerWithin` dihapus (#99).
+- 2026-12-23 · #100 · Waktu menjawab jadwal ulang dibaca dari setelan jadwal (`scheduling.Settings.RescheduleAnswerHours`) saat pesan pertama dibuat; konstanta `RescheduleAnswerWithin` dihapus; batas menjawab tidak pernah lewat dari mulai produksi tanggal baru, untuk semua pesanan (#99).
 - 2026-12-23 · #97 · Foto bukti pembayaran manual dan refund diperiksa di dalam transaksinya, setelah order dikunci, supaya pembersihan foto tidak menghapusnya di antara cek dan simpan (#96, ADR 0005).
 - 2026-12-23 · #91 · `PreviewReschedule.perishables`: bahan mudah rusak per batch yang ditinggalkan yang mungkin tidak tahan sampai tanggal baru, lewat port `Perishables` (M6.4).
 - 2026-12-18 · #89 · `GetRescheduleMessages` (teks dan tautan `wa.me`, memulai 12 jam) dan job `reschedule-auto-accept`; migrasi `00021` (M6.3).

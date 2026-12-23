@@ -13,9 +13,9 @@ Menentukan kapan sebuah order bisa diambil dan kapan dapur harus belanja, produk
 
 ## Data
 
-Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat mengubah kode:
+Tabel di §9.5 (migrasi `00005_scheduling.sql`, `00024_reschedule_answer_hours.sql`). Yang perlu diingat saat mengubah kode:
 
-- Tenant tanpa baris `schedule_settings` memakai `DefaultSettings()`; default hanya ada di Go.
+- Tenant tanpa baris `schedule_settings` memakai `DefaultSettings()`; default hanya ada di Go. Migrasi `00024` memakai default 12 hanya untuk mengisi baris lama, lalu membuangnya.
 - `closed_dates.reason` wajib diisi dan tampil ke pelanggan apa adanya (label kalender, pesan penolakan `Plan`).
 - Cutoff batch tidak disimpan di modul ini; dibaca dari `orders` (`BatchCutoffs`, order yang dihitung produksi).
 
@@ -48,6 +48,7 @@ Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat menguba
 **Dipakai oleh:**
 - `orders` (checkout): `Reader`, `Settings.Plan`, `Settings.Suggest`, `Rejection`.
 - `orders` (jadwal ulang, M6.1): `Settings.Plan` dengan `MinNoticeHours` 0, karena yang meminta adalah toko, dan cutoff batch tanpa order yang ikut pindah.
+- `orders` (pesan jadwal ulang, #100): `Settings.RescheduleAnswerWithin` untuk batas menjawab.
 - `cmd/api`: wiring; `orders.Reader` memberi `ActiveOrders` dan `BatchCutoffs`.
 
 ## Verifikasi

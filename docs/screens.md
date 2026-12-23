@@ -374,6 +374,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - waktu belanja sebelum produksi (jam)
   - jam ambil
   - kapasitas harian, dengan keterangan "disimpan, belum dipakai" (§27)
+  - batas menjawab jadwal ulang (1–72 jam, bawaan 12; `reschedule_answer_hours`, §16)
 - **Tanggal libur** (owner dan kitchen):
   - daftar dengan label untuk pelanggan ("Libur Lebaran")
   - **On hold** kalau masih ada order aktif: "On hold · 3 order perlu dipindah"

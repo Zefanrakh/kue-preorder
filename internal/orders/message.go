@@ -69,7 +69,7 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 			if err != nil {
 				return err
 			}
-			if err := askable(o, m, now, within); err != nil {
+			if err := askable(o, m, now); err != nil {
 				return err
 			}
 			moves[i] = *m
@@ -102,9 +102,9 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 }
 
 // askable says why the customer of o cannot be asked about move m: there is
-// nothing to ask, the time to answer is over, or the cake is being made and
-// can no longer be given up.
-func askable(o Order, m *OrderMove, now time.Time, within time.Duration) error {
+// nothing to ask, the time to answer is over, the balance is due, or the
+// cake is being made, or is due to be, and can no longer be given up.
+func askable(o Order, m *OrderMove, now time.Time) error {
 	switch {
 	case m == nil || m.Answer != MovePending || o.Status.Terminal():
 		return notWaiting(o.Code)
@@ -112,18 +112,24 @@ func askable(o Order, m *OrderMove, now time.Time, within time.Duration) error {
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Batas menjawab pesanan " + o.Code + " sudah lewat; jadwal barunya dianggap disetujui."}
 	case o.Status != AwaitingDP && o.Status != Confirmed:
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Pesanan " + o.Code + " sudah diproduksi, jadi tidak bisa dibatalkan lagi."}
-	case o.Payment == payments.DPPaid && !answerBy(o, now, within).After(now):
+	case o.Payment == payments.DPPaid && !o.BalanceDueAt.After(now):
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Tenggat pelunasan pesanan " + o.Code + " sudah lewat."}
+	case !o.ProductionStart.After(now):
+		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Produksi pesanan " + o.Code + " sudah dimulai, jadi tidak bisa dibatalkan lagi."}
 	}
 	return nil
 }
 
 // answerBy is the customer's deadline for a message sent at now: within
-// after it, to the whole minute the text shows, but never after the balance
-// is due. The terms forfeit an unpaid DP at that deadline,
-// and a customer still entitled to everything back must have decided by then.
+// after it, to the whole minute the text shows, but never after production
+// of the new day starts, when cancelling is refused, nor after the balance
+// is due. The terms forfeit an unpaid DP at that deadline, and a customer
+// still entitled to everything back must have decided by then.
 func answerBy(o Order, now time.Time, within time.Duration) time.Time {
 	by := now.Add(within).Truncate(time.Minute)
+	if o.ProductionStart.Before(by) {
+		by = o.ProductionStart
+	}
 	if o.Payment == payments.DPPaid && o.BalanceDueAt.Before(by) {
 		by = o.BalanceDueAt
 	}
