@@ -10,10 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/clock"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/outbox"
 )
@@ -43,7 +45,8 @@ func (r *Repository) LockIngredient(ctx context.Context, ingredientID uuid.UUID)
 func (r *Repository) InsertLot(ctx context.Context, tenantID uuid.UUID, l inventory.Lot, createdBy uuid.UUID, at time.Time) error {
 	return r.q(ctx).InsertLot(ctx, InsertLotParams{
 		ID: l.ID, TenantID: tenantID, IngredientID: l.IngredientID, ReceivedAt: l.ReceivedAt, ExpiresAt: l.ExpiresAt,
-		Source: string(l.Source), ProcurementItemID: l.ProcurementItemID, Note: optional(l.Note), CreatedBy: createdBy, Now: at,
+		Source: string(l.Source), ProcurementItemID: l.ProcurementItemID, BatchDate: optionalDate(l.BatchDate), Note: optional(l.Note),
+		CreatedBy: createdBy, Now: at,
 	})
 }
 
@@ -89,7 +92,7 @@ func (r *Repository) Lots(ctx context.Context, tenantID uuid.UUID, ingredientIDs
 		lots[i] = inventory.Lot{
 			ID: row.ID, IngredientID: row.IngredientID, ReceivedAt: row.ReceivedAt, ExpiresAt: row.ExpiresAt,
 			Status: inventory.LotStatus(row.Status), Source: inventory.Source(row.Source), Note: deref(row.Note),
-			Balance: row.Balance, CreatedAt: row.CreatedAt, ProcurementItemID: row.ProcurementItemID,
+			Balance: row.Balance, CreatedAt: row.CreatedAt, ProcurementItemID: row.ProcurementItemID, BatchDate: dateOf(row.BatchDate),
 		}
 		ids[i] = row.ID
 	}
@@ -108,7 +111,7 @@ func (r *Repository) GetLot(ctx context.Context, tenantID, lotID uuid.UUID) (inv
 	lots := []inventory.Lot{{
 		ID: row.ID, IngredientID: row.IngredientID, ReceivedAt: row.ReceivedAt, ExpiresAt: row.ExpiresAt,
 		Status: inventory.LotStatus(row.Status), Source: inventory.Source(row.Source), Note: deref(row.Note),
-		Balance: row.Balance, CreatedAt: row.CreatedAt, ProcurementItemID: row.ProcurementItemID,
+		Balance: row.Balance, CreatedAt: row.CreatedAt, ProcurementItemID: row.ProcurementItemID, BatchDate: dateOf(row.BatchDate),
 	}}
 	if err := r.withChecks(ctx, tenantID, lots, []uuid.UUID{row.ID}); err != nil {
 		return inventory.Lot{}, err
@@ -199,4 +202,21 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// optionalDate is d as a nullable date.
+func optionalDate(d *clock.Date) pgtype.Date {
+	if d == nil {
+		return pgtype.Date{}
+	}
+	return db.Date(*d)
+}
+
+// dateOf is a nullable date as a day, nil when null.
+func dateOf(d pgtype.Date) *clock.Date {
+	if !d.Valid {
+		return nil
+	}
+	day := db.FromDate(d)
+	return &day
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const claimRequest = `-- name: ClaimRequest :execrows
@@ -68,7 +69,8 @@ func (q *Queries) ExpireLots(ctx context.Context, arg ExpireLotsParams) (int64, 
 }
 
 const getLot = `-- name: GetLot :one
-select l.id, l.ingredient_id, l.received_at, l.expires_at, l.status, l.source, l.procurement_item_id, l.note, l.created_at,
+select l.id, l.ingredient_id, l.received_at, l.expires_at, l.status, l.source, l.procurement_item_id, l.batch_date, l.note,
+       l.created_at,
        coalesce((select sum(m.qty) from stock_movements m where m.tenant_id = l.tenant_id and m.lot_id = l.id), 0)::bigint as balance
 from stock_lots l
 where l.tenant_id = $1 and l.id = $2
@@ -87,6 +89,7 @@ type GetLotRow struct {
 	Status            string
 	Source            string
 	ProcurementItemID *uuid.UUID
+	BatchDate         pgtype.Date
 	Note              *string
 	CreatedAt         time.Time
 	Balance           int64
@@ -103,6 +106,7 @@ func (q *Queries) GetLot(ctx context.Context, arg GetLotParams) (GetLotRow, erro
 		&i.Status,
 		&i.Source,
 		&i.ProcurementItemID,
+		&i.BatchDate,
 		&i.Note,
 		&i.CreatedAt,
 		&i.Balance,
@@ -175,10 +179,11 @@ func (q *Queries) InsertCheck(ctx context.Context, arg InsertCheckParams) error 
 }
 
 const insertLot = `-- name: InsertLot :exec
-insert into stock_lots (id, tenant_id, ingredient_id, received_at, expires_at, source, procurement_item_id, note,
+insert into stock_lots (id, tenant_id, ingredient_id, received_at, expires_at, source, procurement_item_id, batch_date, note,
                         created_by, created_at, updated_at)
 values ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, $10)
+        $6, $7, $8, $9, $10,
+        $11, $11)
 `
 
 type InsertLotParams struct {
@@ -189,6 +194,7 @@ type InsertLotParams struct {
 	ExpiresAt         *time.Time
 	Source            string
 	ProcurementItemID *uuid.UUID
+	BatchDate         pgtype.Date
 	Note              *string
 	CreatedBy         uuid.UUID
 	Now               time.Time
@@ -203,6 +209,7 @@ func (q *Queries) InsertLot(ctx context.Context, arg InsertLotParams) error {
 		arg.ExpiresAt,
 		arg.Source,
 		arg.ProcurementItemID,
+		arg.BatchDate,
 		arg.Note,
 		arg.CreatedBy,
 		arg.Now,
@@ -295,7 +302,8 @@ func (q *Queries) LockIngredientStock(ctx context.Context, ingredientID string) 
 }
 
 const lots = `-- name: Lots :many
-select l.id, l.ingredient_id, l.received_at, l.expires_at, l.status, l.source, l.procurement_item_id, l.note, l.created_at,
+select l.id, l.ingredient_id, l.received_at, l.expires_at, l.status, l.source, l.procurement_item_id, l.batch_date, l.note,
+       l.created_at,
        coalesce((select sum(m.qty) from stock_movements m where m.tenant_id = l.tenant_id and m.lot_id = l.id), 0)::bigint as balance
 from stock_lots l
 where l.tenant_id = $1
@@ -318,6 +326,7 @@ type LotsRow struct {
 	Status            string
 	Source            string
 	ProcurementItemID *uuid.UUID
+	BatchDate         pgtype.Date
 	Note              *string
 	CreatedAt         time.Time
 	Balance           int64
@@ -343,6 +352,7 @@ func (q *Queries) Lots(ctx context.Context, arg LotsParams) ([]LotsRow, error) {
 			&i.Status,
 			&i.Source,
 			&i.ProcurementItemID,
+			&i.BatchDate,
 			&i.Note,
 			&i.CreatedAt,
 			&i.Balance,

@@ -294,8 +294,9 @@ func TestReceive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := k.shelf.deliveries; len(d) != 1 || d[0].IngredientID != k.flour || d[0].Qty != 1800 || d[0].ProcurementItemID != flour.ID || !d[0].ReceivedAt.Equal(wib(7, 16, 0)) {
-		t.Errorf("deliveries = %+v, want 1,800 g of flour for the item", d)
+	if d := k.shelf.deliveries; len(d) != 1 || d[0].IngredientID != k.flour || d[0].Qty != 1800 || d[0].ProcurementItemID != flour.ID || !d[0].ReceivedAt.Equal(wib(7, 16, 0)) ||
+		d[0].BatchDate != thursday {
+		t.Errorf("deliveries = %+v, want 1,800 g of flour for the item, ordered for Thursday's batch", d)
 	}
 	if want := []aggregation.Procured{{IngredientID: k.flour, Ordered: -2000, Received: 1800}}; !slices.Equal(k.list.changes, want) {
 		t.Errorf("shopping list told %+v, want %+v", k.list.changes, want)

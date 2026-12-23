@@ -301,6 +301,9 @@ func intake(ctx context.Context, repo Repository, tenant uuid.UUID, ing catalog.
 	if l.ProcurementItemID != nil {
 		after["procurement_item_id"] = *l.ProcurementItemID
 	}
+	if l.BatchDate != nil {
+		after["batch_date"] = l.BatchDate.String()
+	}
 	if err := repo.Audit(ctx, audit.Entry{
 		TenantID: tenant, ActorID: actor, Action: "inventory.stock.received", Entity: "stock_lot", EntityID: l.ID,
 		After: after, Reason: reason, At: now,
@@ -330,7 +333,9 @@ type Delivery struct {
 	ReceivedAt        time.Time
 	ExpiresAt         *time.Time // nil: the shelf life after ReceivedAt
 	ProcurementItemID uuid.UUID
-	Note              string
+	// BatchDate is the production date the order was made for.
+	BatchDate clock.Date
+	Note      string
 }
 
 // Receiver puts what a purchase order brought into the stock (M4). It acts
@@ -360,10 +365,10 @@ func (r *Receiver) ReceiveOrdered(ctx context.Context, tenant uuid.UUID, d Deliv
 	if d.ExpiresAt != nil && !d.ExpiresAt.After(d.ReceivedAt) {
 		return Lot{}, &apperr.ValidationError{Fields: map[string]string{"expires_at": "Tanggal kedaluwarsa harus setelah tanggal terima."}}
 	}
-	item := d.ProcurementItemID
+	item, date := d.ProcurementItemID, d.BatchDate
 	lot := Lot{
 		ID: uuid.New(), IngredientID: d.IngredientID, ReceivedAt: d.ReceivedAt, ExpiresAt: expiry(ing, d.ReceivedAt, d.ExpiresAt),
-		Status: LotAvailable, Source: SourceProcurement, ProcurementItemID: &item, Note: d.Note,
+		Status: LotAvailable, Source: SourceProcurement, ProcurementItemID: &item, BatchDate: &date, Note: d.Note,
 	}
 	reason := d.Note
 	if reason == "" {
@@ -736,20 +741,28 @@ type Used struct {
 // It acts for a person another module already authorized, in that module's
 // transaction.
 type Consumer struct {
-	repo Repository
+	repo    Repository
+	catalog Catalog
 }
 
 // NewConsumer returns a Consumer over repo.
-func NewConsumer(repo Repository) *Consumer {
-	return &Consumer{repo: repo}
+func NewConsumer(repo Repository, cat Catalog) *Consumer {
+	return &Consumer{repo: repo, catalog: cat}
 }
 
-// Consume records what batch used of each ingredient as consume movements,
-// oldest available lot first (FIFO), and empties the lots it uses up. It
-// never takes more than a lot holds: what the ledger lacks comes back as
-// Missing. Ingredients are locked in id order, so two consumptions never
-// wait on each other in a circle. It publishes one inventory.stock_changed.
-func (c *Consumer) Consume(ctx context.Context, tenant, batchID uuid.UUID, uses []Use, actorID uuid.UUID, at time.Time) ([]Used, error) {
+// Consume records what the batch made on date used of each ingredient as
+// consume movements, oldest available lot first (FIFO), and empties the lots
+// it uses up. Of an ingredient always bought fresh (never) the lots ordered
+// for date come first: they were bought for this batch, and a later batch's
+// delivery that came early must not be used up in their place. It never
+// takes more than a lot holds: what the ledger lacks comes back as Missing.
+// Ingredients are locked in id order, so two consumptions never wait on each
+// other in a circle. It publishes one inventory.stock_changed.
+func (c *Consumer) Consume(ctx context.Context, tenant, batchID uuid.UUID, date clock.Date, uses []Use, actorID uuid.UUID, at time.Time) ([]Used, error) {
+	labels, err := c.catalog.Labels(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
 	sorted := slices.Clone(uses)
 	slices.SortFunc(sorted, func(a, b Use) int { return slices.Compare(a.IngredientID[:], b.IngredientID[:]) })
 	out := make([]Used, 0, len(sorted))
@@ -764,6 +777,9 @@ func (c *Consumer) Consume(ctx context.Context, tenant, batchID uuid.UUID, uses 
 		lots, err := c.repo.Lots(ctx, tenant, []uuid.UUID{u.IngredientID}, []LotStatus{LotAvailable})
 		if err != nil {
 			return nil, err
+		}
+		if labels.Ingredients[u.IngredientID].LeftoverPolicy == catalog.LeftoverNever {
+			ownFirst(lots, date)
 		}
 		remaining := u.Qty
 		for _, l := range lots {
@@ -808,6 +824,18 @@ func stockChanged(tenant, ingredientID uuid.UUID, at time.Time) outbox.Event {
 	}
 }
 
+// ownFirst puts the lots ordered for date first, each group still oldest
+// first.
+func ownFirst(lots []Lot, date clock.Date) {
+	own := func(l Lot) int {
+		if l.BatchDate != nil && *l.BatchDate == date {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(lots, func(a, b Lot) int { return cmp.Compare(own(a), own(b)) })
+}
+
 // Reader lets aggregation read the stock in-process for a tenant; it acts
 // for no person and checks no roles.
 type Reader struct {
@@ -823,9 +851,9 @@ func NewReader(repo Repository, cat Catalog, clk clock.Clock) *Reader {
 
 // Usable returns what a batch made on date may count on of each ingredient,
 // as of now (§12). It implements aggregation.Stock.
-func (r *Reader) Usable(ctx context.Context, tenantID uuid.UUID, date clock.Date, ingredientIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (r *Reader) Usable(ctx context.Context, tenantID uuid.UUID, date clock.Date, ingredientIDs []uuid.UUID) (map[uuid.UUID]Count, error) {
 	if len(ingredientIDs) == 0 {
-		return map[uuid.UUID]int64{}, nil
+		return map[uuid.UUID]Count{}, nil
 	}
 	labels, err := r.catalog.Labels(ctx, tenantID)
 	if err != nil {

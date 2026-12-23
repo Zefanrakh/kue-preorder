@@ -238,3 +238,71 @@ func TestMigration17_GivesExistingRolesAMember(t *testing.T) {
 		t.Errorf("roles after migrating = %d, %v; want all %d kept", roles, err, len(grants))
 	}
 }
+
+// A lot received from a purchase order before 00022 gets the date of the
+// batch its order was for; a manual lot gets none (#92).
+func TestMigration22_LotsRememberTheirBatch(t *testing.T) {
+	url := dbtest.NewEmptyURL(t)
+	migrator, err := db.NewMigrator(url)
+	if err != nil {
+		t.Fatalf("NewMigrator() error = %v", err)
+	}
+	defer migrator.Close()
+	ctx := t.Context()
+	if _, err := migrator.UpTo(ctx, 21); err != nil {
+		t.Fatalf("UpTo(21) error = %v", err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer conn.Close(ctx)
+	tenant, at, user := dbtest.DefaultTenantID, time.Date(2026, 10, 6, 3, 0, 0, 0, time.UTC), uuid.New()
+	var ingredient, batch, order, item, ordered, manual uuid.UUID
+	steps := []struct {
+		sql  string
+		args []any
+		into *uuid.UUID
+	}{
+		{"insert into ingredients (tenant_id, name, base_unit, leftover_policy) values ($1, 'Krim segar', 'ml', 'never') returning id", []any{tenant}, &ingredient},
+		{"insert into production_batches (tenant_id, batch_date, created_at, updated_at) values ($1, '2026-10-08', $2, $2) returning id", []any{tenant, at}, &batch},
+		{"insert into procurement_orders (tenant_id, batch_id, batch_date, adapter_key, created_by, created_at, updated_at) values ($1, $2, '2026-10-08', 'manual', $3, $4, $4) returning id", []any{tenant, &batch, user, at}, &order},
+		{"insert into procurement_order_items (tenant_id, order_id, ingredient_id, qty) values ($1, $2, $3, 500) returning id", []any{tenant, &order, &ingredient}, &item},
+		{"insert into stock_lots (tenant_id, ingredient_id, received_at, source, procurement_item_id, created_by, created_at, updated_at) values ($1, $2, $3, 'procurement', $4, $5, $3, $3) returning id", []any{tenant, &ingredient, at, &item, user}, &ordered},
+		{"insert into stock_lots (tenant_id, ingredient_id, received_at, source, created_by, created_at, updated_at) values ($1, $2, $3, 'manual', $4, $3, $3) returning id", []any{tenant, &ingredient, at, user}, &manual},
+	}
+	for _, s := range steps {
+		args := make([]any, len(s.args))
+		for i, a := range s.args {
+			if p, ok := a.(*uuid.UUID); ok {
+				a = *p
+			}
+			args[i] = a
+		}
+		if err := conn.QueryRow(ctx, s.sql, args...).Scan(s.into); err != nil {
+			t.Fatalf("%s: %v", s.sql, err)
+		}
+	}
+
+	if _, err := migrator.UpTo(ctx, 22); err != nil {
+		t.Fatalf("UpTo(22) error = %v", err)
+	}
+
+	dates := map[uuid.UUID]*string{}
+	for _, id := range []uuid.UUID{ordered, manual} {
+		var d *string
+		if err := conn.QueryRow(ctx, "select batch_date::text from stock_lots where id = $1", id).Scan(&d); err != nil {
+			t.Fatal(err)
+		}
+		dates[id] = d
+	}
+	if d := dates[ordered]; d == nil || *d != "2026-10-08" {
+		t.Errorf("ordered lot's batch_date = %v, want 2026-10-08", d)
+	}
+	if d := dates[manual]; d != nil {
+		t.Errorf("manual lot's batch_date = %s, want none", *d)
+	}
+	if _, err := conn.Exec(ctx, "update stock_lots set batch_date = '2026-10-09' where id = $1", manual); err == nil {
+		t.Error("a manual lot took a batch date")
+	}
+}

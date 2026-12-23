@@ -478,6 +478,7 @@ stock_lots (
   status text,                       -- 'available' | 'exhausted' | 'discarded' | 'expired'
   source text,                       -- 'manual' (belanja masuk) | 'procurement' (M4) | 'adjustment' (opname)
   procurement_item_id uuid null,     -- wajib tepat untuk source 'procurement': item pesanan asalnya
+  batch_date date null,              -- wajib tepat untuk source 'procurement': tanggal batch pesanannya (#92)
   note text null, created_by uuid, created_at, updated_at
 )
 stock_movements (                    -- APPEND-ONLY (trigger menolak UPDATE/DELETE). Saldo = SUM(qty)
@@ -854,6 +855,7 @@ RecomputeBatch(ctx, tenantID, date):
   - Batch tanggal D hanya mendapat stok dikurangi jatah batch sebelum D yang belum `done` (`ClaimedBefore`, dari `qty_usable_stock` mereka).
   - Karena itu, hitungan ulang batch D selalu diikuti batch-batch sesudahnya, berurutan (`Engine.RecomputeFrom`). Batch yang lebih awal bisa mengambil kembali jatah dari batch yang lebih akhir.
   - Jatah batch sebelumnya dikurangkan utuh, walaupun sebagian berasal dari lot yang sudah tidak berlaku lagi di tanggal D. Akibatnya paling banter batch D membeli sedikit lebih banyak, tidak pernah kurang (§12).
+  - **Kecuali barang segar milik satu batch** (sejak #92). Bahan `never` yang datang untuk batch D hanya dihitung untuk D (§12), jadi tidak dibagi urut tanggal: `inventory.Reader.Usable` memisahkan stok bersama (`Shared`) dari stok milik batch itu (`Own`), dan jatah batch sebelumnya hanya dikurangkan dari stok bersama. Jatah batch lain atas bahan `never` selalu berasal dari lot milik batch itu sendiri, jadi tidak pernah menyentuh lot D. Tanpa ini, dua hari berturut-turut yang sama-sama menerima krim segar membuat hari kedua membeli lagi.
 - **Hitungan batch satu toko bergantian** (sejak M6.1), karena semua batch berbagi satu stok:
   - Setiap transaksi yang mengunci batch mengambil advisory lock per tenant dulu (`EnsureBatch` dan `LockBatch` di repo), baru baris batch-nya. **Urutan kunci selalu sama**, supaya dua transaksi tidak saling menunggu: pesanan pembelian → kunci tenant → baris batch → stok bahan. Karena itu "barang datang" mengunci batch-nya sebelum menyentuh stok, sama seperti "Produksi selesai".
   - Hitungan berantai menanyakan batch berikutnya setelah setiap batch, bukan membaca daftarnya sekali di awal. Batch yang ditambahkan hitungan lain di tengah jalan jadi ikut dihitung ulang.
@@ -888,7 +890,7 @@ RecomputeBatch(ctx, tenantID, date):
 - Perpindahan status hanya maju dan dijaga di database (`SetBatchStatus` hanya dari status asal yang disebut), jadi langkah yang sudah terjadi tidak mengubah apa pun.
 - `locked` adalah tanda untuk ibu bahwa daftar belanja sudah final. Checkout sudah menolak order baru untuk tanggal itu sejak cutoff (§15); jadwal ulang dari toko bisa menambah order kalau order lama hari itu ikut pindah (§16). Hitungan ulang tetap berjalan, misalnya untuk DP yang masuk dalam masa jeda, dan selisihnya muncul sebagai tambahan belanja.
 - **"Produksi selesai"** berjalan dalam satu transaksi dengan baris batch dikunci, hanya pada hari produksi atau sesudahnya, dan hanya sekali:
-  1. Kebutuhan resep setiap bahan (`qty_needed`) diambil dari stok (§12).
+  1. Kebutuhan resep setiap bahan (`qty_needed`) diambil dari stok (§12). Untuk bahan `never`, lot yang dibeli untuk batch itu diambil dulu, supaya krim batch berikutnya yang datang lebih awal tidak terpakai.
   2. Batch menjadi `done`, sehingga jatah stoknya dilepas dan batch berikutnya dihitung ulang dengan sisanya.
   3. Tercatat di audit (`aggregation.batch.completed`) dan event `batch.completed`.
 - **Tidak ada "batalkan selesai".** Kesalahan diperbaiki lewat stok opname, supaya ledger tetap jujur.
@@ -908,7 +910,8 @@ Sisa produksi boleh dihitung untuk pesanan berikutnya, **tapi** kenyataannya bis
 | Bahan mudah rusak (`leftover_policy = confirm`), sudah dicek "masih bagus" dalam 24 jam terakhir | Ya |
 | Bahan mudah rusak, **belum dicek** | **Tidak** |
 | Sudah lewat `expires_at` pada tanggal D | Tidak |
-| `leftover_policy = never` (mis. bahan yang ibu selalu beli baru) | Tidak |
+| `leftover_policy = never` (mis. bahan yang ibu selalu beli baru), barang yang datang dari pesanan pembelian **untuk batch tanggal D** (sejak #92) | Ya, hanya untuk batch D |
+| `leftover_policy = never`, sisa batch lain, barang untuk tanggal lain, atau belanja masuk manual | Tidak |
 
 **Alur cek stok di PWA ibu:**
 1. Sebelum cutoff belanja, PWA menampilkan daftar "Cek sisa bahan": semua lot mudah rusak yang masih ada.
@@ -918,7 +921,7 @@ Sisa produksi boleh dihitung untuk pesanan berikutnya, **tapi** kenyataannya bis
 
 **Pergerakan stok:**
 - Bahan dari supplier diterima (checklist `received`) → `receive` dan lot baru dengan `expires_at = received_at + shelf_life_days`.
-- Batch selesai → `consume` sesuai hasil agregasi, diambil dari lot tertua dulu (FIFO). Sejak M3.3 (`inventory.Consumer`):
+- Batch selesai → `consume` sesuai hasil agregasi, diambil dari lot tertua dulu (FIFO); bahan `never` dari lot yang dibeli untuk batch itu dulu (#92). Sejak M3.3 (`inventory.Consumer`):
   - Hanya lot `available` yang dipakai; lot kedaluwarsa tidak dianggap terpakai.
   - Lot yang habis ditandai `exhausted`.
   - Stok tidak pernah negatif. Kebutuhan yang tidak ada di ledger, misalnya belanjaan yang lupa dicatat, dilaporkan sebagai **tidak tercatat** (`missing`), supaya ibu membetulkannya lewat opname.
@@ -933,6 +936,7 @@ Semua perubahan lewat ledger, jadi selalu bisa dijawab "kenapa stok tepung sekar
   - Lot dihitung hanya kalau `available` dan masih ada isinya.
   - "Belum lewat `expires_at` pada tanggal D" berarti lot masih berlaku sampai **akhir** hari D (00.00 WIB hari berikutnya).
   - Cek "masih bagus" berlaku 24 jam dihitung dari saat batch dihitung. Kalau jendela 24 jam itu lewat, hitungan berikutnya berhenti menghitung lot itu, dan daftar belanja naik. Itu arah yang aman.
+  - **Bahan `never`** (sejak #92): lot dari pesanan pembelian menyimpan tanggal batch pesanannya (`stock_lots.batch_date`), dan dihitung hanya untuk batch bertanggal sama, selama masih `available`, ada isinya, dan belum kedaluwarsa pada hari itu. Barang itu dibeli untuk batch itu, jadi "kalau ragu, jangan dihitung" tidak berlaku untuknya; sisanya tetap tidak pernah dihitung untuk hari lain. Sebelumnya lot `never` tidak pernah dihitung, sehingga setelah barangnya datang daftar belanja meminta membelinya lagi. Belanja segar untuk satu batch dicatat lewat procurement ("Belanja sendiri" kalau tanpa supplier); belanja masuk manual tidak terikat ke batch, jadi bahan `never`-nya tidak dihitung.
 - **Belanja masuk** (sebelum M4, diisi ibu dari PWA):
   - Setiap belanjaan menjadi lot baru dan pergerakan `receive`.
   - **Barang segar dianggap sudah dicek "masih bagus" saat diterima** (diputuskan 2026-09-29), sehingga langsung dihitung. Setelah 24 jam, aturan cek ulang tetap berlaku. Ini juga berlaku untuk barang yang diterima dari pesanan pembelian (§19).
@@ -1175,7 +1179,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
     - `expires`: stok yang dihitung batch itu (`qty_usable_stock`) dari lot yang kedaluwarsa sebelum **akhir** tanggal baru. Batasnya sama dengan §12: kedaluwarsa pada hari produksi baru ikut diperingatkan, tepat 00.00 hari berikutnya tidak. Lot ini tidak pernah dihitung lagi;
     - `check_lapses`: stok dari lot yang masih berlaku, tetapi cek "masih bagus"-nya sudah lebih dari 24 jam pada akhir tanggal itu. Lot ini baru dihitung lagi setelah dicek ulang dan ternyata masih bagus;
     - `ordered`: barang yang sudah dipesan untuk batch itu dan belum datang. Bahannya mudah rusak, jadi cek saat diterima habis sebelum tanggal yang lebih lambat;
-    - `fresh_only`: barang yang sudah datang untuk bahan yang selalu dibeli baru (`never`). Barang ini tidak dihitung untuk hari lain.
+    - `fresh_only`: stok bahan yang selalu dibeli baru (`never`) yang datang untuk batch itu (sejak #92 dihitung sebagai stoknya, §12). Barang ini tidak dihitung untuk hari lain. Yang sudah dibuang tidak diperingatkan.
   - **Lot mana:** stok batch tidak terikat ke lot tertentu (§11), jadi jumlahnya diambil dari lot yang dihitung untuk batch itu sekarang, mulai dari yang paling cepat berhenti dihitung: yang kedaluwarsa dulu, lalu yang ceknya habis dulu. Ini kasus terburuk, sesuai "kalau ragu" di §12. Peringatan bisa lebih besar dari kenyataan, tidak pernah lebih kecil.
   - **Jumlahnya** dalam satuan dasar bahan dan tidak pernah melebihi kebutuhan batch, dengan waktu berhenti dihitung yang paling awal (`stops_at`, kosong untuk `ordered` dan `fresh_only`). Setiap batch ditimbang terhadap lot yang sama, jadi jumlah satu bahan di beberapa batch bisa menghitung stok yang sama dan tidak boleh dijumlahkan. Jumlah itu milik seluruh batch, bukan hanya bagian order yang pindah. Bagian itu butuh resep dihitung ulang untuk order yang tinggal, dan belum dibuat.
 - **Ke mana:** mundur 1–60 hari, atau satu tanggal baru. Jam ambil setiap order tetap.
@@ -1300,7 +1304,7 @@ Pesan pertama ke supplier di luar jendela 24 jam wajib memakai template yang dis
   - Menekan dua kali tidak memesan dua kali: baris batch dikunci, dan setelah pesanan pertama tidak ada lagi yang perlu dibeli (`nothing_to_order`).
   - Batch yang sudah `done` tidak bisa dipesankan.
 - **Terima (checklist)**: per item, ibu mengisi jumlah yang datang (boleh kurang, lebih, atau 0).
-  - Yang datang masuk stok sebagai lot `procurement` yang tertaut ke item-nya (`inventory.Receiver`).
+  - Yang datang masuk stok sebagai lot `procurement` yang tertaut ke item-nya dan ke tanggal batch pesanannya (`inventory.Receiver`). Bahan `never` dihitung hanya untuk batch itu (§12, #92).
   - Item ditutup, dan daftar belanja memindahkan item itu dari "dipesan" ke "diterima". Kekurangannya otomatis menjadi "perlu dibeli" lagi.
   - Item yang tidak dicentang tetap menunggu. Pesanan tertutup (`received`) setelah tidak ada item yang menunggu.
 - **Batal**: item yang masih menunggu dikembalikan ke daftar belanja; yang sudah datang tetap. Pesanan menjadi `cancelled` kalau tidak ada yang datang sama sekali, atau `received` kalau ada.
@@ -1485,7 +1489,7 @@ Belum dibangun: resolusi tenant dari login atau domain, onboarding mandiri, bill
 | **M1 Engine** | `catalog` (varian + komponen) + `recipe` | Property test lulus, coverage tinggi |
 | **M2 Order + pembayaran** | Lifecycle, `scheduling`, DP + pelunasan + hangus, Midtrans, outbox. Potongan: M2.1 aturan order dan pembayaran, M2.2 jadwal, M2.3 penawaran order, M2.4 checkout, M2.5 login OTP WhatsApp, M2.6a metode bayar dan biaya, M2.8a operasional order (daftar, status produksi, pembayaran manual, pembatalan), M2.8b setelan pembayaran di CMS, M2.7a worker (outbox, kedaluwarsa, DP hangus, tagihan pelunasan), M2.6b adapter Midtrans dan deploy (setelah akun siap), M2.7b notifikasi WA dan email serta pengingat pelunasan (setelah template WA disetujui Meta dan API key Resend ada), M2.7c rekonsiliasi Midtrans (setelah M2.6b) | Tidak ada jalur serah terima tanpa lunas; webhook ulang aman |
 | **M3 Agregasi + stok** | Batch 2 tingkat, `inventory` + cek stok + bahan dibuang. Potongan: M3.1 agregasi dan daftar belanja, M3.2 stok (lot, ledger, cek stok, belanja masuk manual), M3.3 produksi (kunci batch di cutoff, "produksi selesai" → pemakaian stok FIFO) | Golden test dan test stok lulus |
-| **M4 Procurement** | Adapter manual + WhatsApp, penerimaan → lot stok. Potongan: M4.1 adapter manual (pesan, terima, batal); M4.2 adapter WhatsApp (setelah template Meta siap) | State machine lengkap |
+| **M4 Procurement** | Adapter manual + WhatsApp, penerimaan → lot stok. Potongan: M4.1 adapter manual (pesan, terima, batal); M4.2 adapter WhatsApp (setelah template Meta siap); M4.3 bahan `never` yang datang dihitung untuk batch pesanannya (#92) | State machine lengkap |
 | **M5 Frontend** | **Prasyarat: lihat §26.1.** Storefront, CMS (editor resep + grafik fit), PWA ibu (cek stok, belanja, siap kirim). Celah API yang ditemukan saat merencanakan layar (`docs/screens.md`, bagian "Celah API") dikerjakan sebagai potongan backend sebelum layar yang membutuhkannya | Ibu memakai dari HP untuk order sungguhan |
 | **M6 Jadwal ulang + Biteship** | Aksi massal, permintaan maaf, pilihan pelanggan, refund, pengiriman. Potongan: M6.1 pratinjau dan pemindahan (tanpa akun baru); M6.2 jawaban pelanggan dan refund; M6.3 pesan lewat `wa.me` dan setuju otomatis; M6.4 bahan mudah rusak di pratinjau; Biteship setelah akunnya siap | Uji ujung ke ujung dengan kurir sungguhan |
 | **M7 Channels** | Integrasi Tokopedia | Order Tokopedia ikut batch yang sama |

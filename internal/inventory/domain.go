@@ -59,7 +59,11 @@ type Lot struct {
 	// ProcurementItemID is the order item the lot arrived for; set only for
 	// SourceProcurement.
 	ProcurementItemID *uuid.UUID
-	Note              string
+	// BatchDate is the production date the lot was ordered for; set only for
+	// SourceProcurement. An ingredient always bought fresh (never) counts
+	// for that batch alone (§12).
+	BatchDate *clock.Date
+	Note      string
 	// Balance is the sum of the lot's movements.
 	Balance int64
 	// LastOKAt is the latest "masih bagus" check; nil without one.
@@ -79,7 +83,10 @@ const CheckValidFor = 24 * time.Hour
 //   - A lot that expires before date ends does not count.
 //   - A perishable ingredient (confirm) counts only with a "masih bagus"
 //     check in the last 24 hours; unchecked means absent.
-//   - An ingredient always bought fresh (never) never counts.
+//   - An ingredient always bought fresh (never) counts only for the batch it
+//     was ordered for: what arrived for date counts for date, and for no
+//     other day. What is left of it, and what was bought without an order,
+//     never counts.
 func Countable(l Lot, policy catalog.LeftoverPolicy, date clock.Date, now time.Time) bool {
 	if l.Status != LotAvailable || l.Balance <= 0 {
 		return false
@@ -92,6 +99,8 @@ func Countable(l Lot, policy catalog.LeftoverPolicy, date clock.Date, now time.T
 		return true
 	case catalog.LeftoverConfirm:
 		return l.LastOKAt != nil && !l.LastOKAt.After(now) && now.Sub(*l.LastOKAt) <= CheckValidFor
+	case catalog.LeftoverNever:
+		return l.BatchDate != nil && *l.BatchDate == date
 	default:
 		return false
 	}
@@ -104,16 +113,28 @@ type Lapse struct {
 	// counts again. False when only its "masih bagus" check is older than 24
 	// hours: a new check lets it count again, if it is still good.
 	Expires bool
+	// FreshOnly is true when the lot of an ingredient always bought fresh
+	// (never) was ordered for another day: it never counts for this one. At
+	// is then the midnight after the day it was ordered for.
+	FreshOnly bool
 }
 
 // LapseBy tells whether a lot that counts as stock now stops counting
 // before the end of date, when nobody looks at it again (§12, §16): ok is
-// true, with its expiry if that comes first by then, and otherwise the
-// moment its last check of a perishable ingredient (confirm) runs out. The
-// day ends as in Countable: a lot counts for date only if it holds until
+// true, and the lot bought fresh (never) for another day stops at the end of
+// that day; otherwise its expiry if that comes first by then, and otherwise
+// the moment its last check of a perishable ingredient (confirm) runs out.
+// The day ends as in Countable: a lot counts for date only if it holds until
 // midnight after it.
 func LapseBy(l Lot, policy catalog.LeftoverPolicy, date clock.Date) (Lapse, bool) {
 	end := date.AddDays(1).At(0)
+	if policy == catalog.LeftoverNever && (l.BatchDate == nil || *l.BatchDate != date) {
+		var at time.Time
+		if l.BatchDate != nil {
+			at = l.BatchDate.AddDays(1).At(0)
+		}
+		return Lapse{At: at, FreshOnly: true}, true
+	}
 	if l.ExpiresAt != nil && l.ExpiresAt.Before(end) {
 		return Lapse{At: *l.ExpiresAt, Expires: true}, true
 	}
@@ -126,15 +147,36 @@ func LapseBy(l Lot, policy catalog.LeftoverPolicy, date clock.Date) (Lapse, bool
 	return Lapse{}, false
 }
 
+// Count is what a batch may count on of one ingredient (§12).
+type Count struct {
+	// Shared is stock any batch may count on: the batches share it by date
+	// (§11).
+	Shared int64
+	// Own was bought fresh (never) for the batch and counts for no other: no
+	// other batch's claim rests on it.
+	Own int64
+}
+
+// Total is all the batch may count on.
+func (c Count) Total() int64 { return c.Shared + c.Own }
+
 // Usable sums, per ingredient, what the lots may count for a batch made on
-// date (§12). An ingredient without a known policy counts nothing.
-func Usable(lots []Lot, policies map[uuid.UUID]catalog.LeftoverPolicy, date clock.Date, now time.Time) map[uuid.UUID]int64 {
-	out := map[uuid.UUID]int64{}
+// date (§12): shared stock, and what was bought fresh for the batch alone.
+// An ingredient without a known policy counts nothing.
+func Usable(lots []Lot, policies map[uuid.UUID]catalog.LeftoverPolicy, date clock.Date, now time.Time) map[uuid.UUID]Count {
+	out := map[uuid.UUID]Count{}
 	for _, l := range lots {
 		policy, ok := policies[l.IngredientID]
-		if ok && Countable(l, policy, date, now) {
-			out[l.IngredientID] += l.Balance
+		if !ok || !Countable(l, policy, date, now) {
+			continue
 		}
+		c := out[l.IngredientID]
+		if policy == catalog.LeftoverNever {
+			c.Own += l.Balance
+		} else {
+			c.Shared += l.Balance
+		}
+		out[l.IngredientID] = c
 	}
 	return out
 }

@@ -186,16 +186,18 @@ type pantry struct {
 	reader     *inventory.Reader
 	catalog    catalog.Labels
 	flour, egg uuid.UUID
+	cream      uuid.UUID // always bought fresh
 }
 
 func (p *pantry) labels() catalog.Labels { return p.catalog }
 
 func newPantry() *pantry {
-	p := &pantry{repo: newMemStock(), caller: &caller{roles: []identity.Role{identity.RoleKitchen}, user: uuid.New()}, clock: clock.NewFake(wib(6, 10, 0)), flour: uuid.New(), egg: uuid.New()}
+	p := &pantry{repo: newMemStock(), caller: &caller{roles: []identity.Role{identity.RoleKitchen}, user: uuid.New()}, clock: clock.NewFake(wib(6, 10, 0)), flour: uuid.New(), egg: uuid.New(), cream: uuid.New()}
 	months, days := int32(180), int32(14)
 	p.catalog = catalog.Labels{Ingredients: map[uuid.UUID]catalog.Ingredient{
 		p.flour: {ID: p.flour, Name: "Tepung", BaseUnit: catalog.Gram, ShelfLifeDays: &months, LeftoverPolicy: catalog.LeftoverAuto},
 		p.egg:   {ID: p.egg, Name: "Telur", BaseUnit: catalog.Piece, Perishable: true, ShelfLifeDays: &days, LeftoverPolicy: catalog.LeftoverConfirm},
+		p.cream: {ID: p.cream, Name: "Krim segar", BaseUnit: catalog.Millilitre, Perishable: true, ShelfLifeDays: &days, LeftoverPolicy: catalog.LeftoverNever},
 	}}
 	cat := fixedCatalog{labels: p.catalog}
 	p.service = inventory.NewService(inventory.ServiceDeps{Repo: p.repo, Catalog: cat, Principals: p.caller, Tx: directTx{}, Clock: p.clock})
@@ -277,7 +279,7 @@ func TestCheck(t *testing.T) {
 	date := clock.DateOf(p.clock.Now()).AddDays(1)
 	usable := func() int64 {
 		got, _ := p.reader.Usable(t.Context(), tenant, date, []uuid.UUID{p.egg})
-		return got[p.egg]
+		return got[p.egg].Total()
 	}
 	// Fresh from the shop, the eggs count as checked on arrival.
 	if usable() != 12 {
@@ -428,7 +430,7 @@ func TestRetry_HasNoSecondEffect(t *testing.T) {
 	if st, err := p.service.Count(ctx, count); err != nil || st.Total != 800 {
 		t.Fatalf("Count(800) = %+v, %v", st, err)
 	}
-	if _, err := inventory.NewConsumer(p.repo).Consume(ctx, tenant, uuid.New(), []inventory.Use{{IngredientID: p.flour, Qty: 300}}, p.caller.user, p.clock.Now()); err != nil {
+	if _, err := inventory.NewConsumer(p.repo, fixedCatalog{labels: p.labels()}).Consume(ctx, tenant, uuid.New(), clock.DateOf(p.clock.Now()), []inventory.Use{{IngredientID: p.flour, Qty: 300}}, p.caller.user, p.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -669,7 +671,7 @@ func TestConsumer_FIFO(t *testing.T) {
 	batch, cook := uuid.New(), uuid.New()
 	events := len(p.repo.events)
 
-	used, err := inventory.NewConsumer(p.repo).Consume(t.Context(), tenant, batch,
+	used, err := inventory.NewConsumer(p.repo, fixedCatalog{labels: p.labels()}).Consume(t.Context(), tenant, batch, clock.DateOf(p.clock.Now()),
 		[]inventory.Use{{IngredientID: p.flour, Qty: 800}, {IngredientID: p.egg, Qty: 6}}, cook, p.clock.Now())
 
 	if err != nil {
@@ -712,7 +714,7 @@ func TestConsumer_LocksInIDOrder(t *testing.T) {
 	p.receive(t, p.egg, 10)
 	p.repo.locks = nil
 
-	_, err := inventory.NewConsumer(p.repo).Consume(t.Context(), tenant, uuid.New(),
+	_, err := inventory.NewConsumer(p.repo, fixedCatalog{labels: p.labels()}).Consume(t.Context(), tenant, uuid.New(), clock.DateOf(p.clock.Now()),
 		[]inventory.Use{{IngredientID: p.egg, Qty: 1}, {IngredientID: p.flour, Qty: 1}}, uuid.New(), p.clock.Now())
 
 	if err != nil {
@@ -727,24 +729,67 @@ func TestConsumer_LocksInIDOrder(t *testing.T) {
 	}
 }
 
-// A delivery for an order becomes a procurement lot linked to its item; a
-// perishable one counts as checked on arrival.
+// Of an ingredient always bought fresh, a finished batch takes the lots
+// ordered for it first, so Friday's cream that came early is left for
+// Friday; then the rest, oldest first. Flour keeps strict FIFO: the old lot
+// goes before the one ordered for the batch.
+func TestConsumer_FreshForTheBatchFirst(t *testing.T) {
+	p := newPantry()
+	thursday, friday := clock.Date{Year: 2026, Month: time.October, Day: 8}, clock.Date{Year: 2026, Month: time.October, Day: 9}
+	receiver := inventory.NewReceiver(p.repo, fixedCatalog{labels: p.labels()})
+	deliver := func(ing uuid.UUID, qty int64, date clock.Date) inventory.Lot {
+		t.Helper()
+		l, err := receiver.ReceiveOrdered(t.Context(), tenant,
+			inventory.Delivery{IngredientID: ing, Qty: qty, ReceivedAt: p.clock.Now(), ProcurementItemID: uuid.New(), BatchDate: date}, p.caller.user, p.clock.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.clock.Advance(time.Minute)
+		return l
+	}
+	fridayCream, thursdayCream := deliver(p.cream, 500, friday), deliver(p.cream, 400, thursday)
+	oldFlour := p.receive(t, p.flour, 300)
+	thursdayFlour := deliver(p.flour, 1000, thursday)
+
+	_, err := inventory.NewConsumer(p.repo, fixedCatalog{labels: p.labels()}).Consume(t.Context(), tenant, uuid.New(), thursday,
+		[]inventory.Use{{IngredientID: p.cream, Qty: 450}, {IngredientID: p.flour, Qty: 800}}, p.caller.user, p.clock.Now())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	balance := func(l inventory.Lot) int64 {
+		got, _ := p.repo.GetLot(t.Context(), tenant, l.ID)
+		return got.Balance
+	}
+	if balance(thursdayCream) != 0 || balance(fridayCream) != 450 {
+		t.Errorf("cream: Thursday's lot %d, Friday's %d; want Thursday's used up, then 50 ml of Friday's", balance(thursdayCream), balance(fridayCream))
+	}
+	if balance(oldFlour) != 0 || balance(thursdayFlour) != 500 {
+		t.Errorf("flour: old lot %d, Thursday's %d; want the old one first", balance(oldFlour), balance(thursdayFlour))
+	}
+}
+
+// A delivery for an order becomes a procurement lot linked to its item and
+// to the batch it was ordered for; a perishable one counts as checked on
+// arrival.
 func TestReceiver_ReceiveOrdered(t *testing.T) {
 	p := newPantry()
 	item, cook := uuid.New(), uuid.New()
-	received := p.clock.Now().Add(-time.Hour)
+	received, thursday := p.clock.Now().Add(-time.Hour), clock.Date{Year: 2026, Month: time.October, Day: 8}
 
 	l, err := inventory.NewReceiver(p.repo, fixedCatalog{labels: p.labels()}).ReceiveOrdered(t.Context(), tenant,
-		inventory.Delivery{IngredientID: p.egg, Qty: 30, ReceivedAt: received, ProcurementItemID: item}, cook, p.clock.Now())
+		inventory.Delivery{IngredientID: p.egg, Qty: 30, ReceivedAt: received, ProcurementItemID: item, BatchDate: thursday}, cook, p.clock.Now())
 
 	if err != nil {
 		t.Fatal(err)
 	}
 	if l.Source != inventory.SourceProcurement || l.ProcurementItemID == nil || *l.ProcurementItemID != item || l.Balance != 30 ||
-		l.LastOKAt == nil || !l.LastOKAt.Equal(received) || l.ExpiresAt == nil || !l.ExpiresAt.Equal(received.AddDate(0, 0, 14)) {
-		t.Errorf("lot = %+v, want 30 eggs from the order, checked on arrival, expiring in 14 days", l)
+		l.LastOKAt == nil || !l.LastOKAt.Equal(received) || l.ExpiresAt == nil || !l.ExpiresAt.Equal(received.AddDate(0, 0, 14)) ||
+		l.BatchDate == nil || *l.BatchDate != thursday {
+		t.Errorf("lot = %+v, want 30 eggs from Thursday's order, checked on arrival, expiring in 14 days", l)
 	}
-	if a := p.repo.audits[len(p.repo.audits)-1]; a.Action != "inventory.stock.received" || a.ActorID != cook || a.Reason != "Diterima dari pesanan pembelian" {
+	if a := p.repo.audits[len(p.repo.audits)-1]; a.Action != "inventory.stock.received" || a.ActorID != cook || a.Reason != "Diterima dari pesanan pembelian" ||
+		a.After.(map[string]any)["batch_date"] != "2026-10-08" {
 		t.Errorf("audit = %+v", a)
 	}
 	if _, err := inventory.NewReceiver(p.repo, fixedCatalog{labels: p.labels()}).ReceiveOrdered(t.Context(), tenant,

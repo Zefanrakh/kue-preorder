@@ -319,6 +319,7 @@ func (s *Service) Receive(ctx context.Context, orderID uuid.UUID, in ReceiveInpu
 			if r.Qty > 0 {
 				if _, err := s.stock.ReceiveOrdered(ctx, p.TenantID, inventory.Delivery{
 					IngredientID: item.IngredientID, Qty: r.Qty, ReceivedAt: in.ReceivedAt, ExpiresAt: r.ExpiresAt, ProcurementItemID: item.ID,
+					BatchDate: o.BatchDate,
 				}, p.AuthUserID, now); err != nil {
 					return err
 				}

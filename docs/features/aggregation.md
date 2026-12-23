@@ -2,9 +2,9 @@
 
 ## Handoff
 
-- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58). `Perishables` memberi pratinjau jadwal ulang bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91).
+- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58). `Perishables` memberi pratinjau jadwal ulang bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91). Bahan `never` yang datang untuk batch dihitung sebagai stok milik batch itu, tidak dibagi urut tanggal (M4.3, #PR).
 - **Berikutnya:** layar A6 dan C5 di `web/` (M5, menunggu desain disetujui). Tidak ada issue terbuka untuk modul ini.
-- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2). Stok batch tidak terikat ke lot, jadi peringatan bahan mudah rusak memakai kasus terburuk (Traps 4).
+- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2). Stok batch tidak terikat ke lot, jadi peringatan bahan mudah rusak memakai kasus terburuk (Traps 4). Stok milik batch (`Own`) tidak dikurangi jatah batch lain (Traps 5).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -25,7 +25,7 @@ Tabel di §9.7 (migrasi `00011_aggregation.sql`, `00015_batch_variant_totals.sql
 2. **`Engine.Recompute`** dalam satu transaksi dengan baris batch dikunci (batch `done` dilewati, tidak diubah):
    - `orders.CommittedItems` → `VariantTotals` (jumlah per varian);
    - `catalog.ComponentUses` + `RecipeModels` → `Totals` (tingkat 1 dan 2);
-   - stok `inventory.Usable` dikurangi `ClaimedBefore` + `DefaultPacks` → `Shop` (tingkat 3);
+   - stok `inventory.Usable` (bersama dikurangi `ClaimedBefore`, ditambah milik batch) + `DefaultPacks` → `Shop` (tingkat 3);
    - `SaveResult` menulis semuanya (`Result`).
 3. **Resep rusak**: transaksi batal, `MarkFailed` menulis alasan berbahasa Indonesia; hasil terakhir yang benar tetap.
 4. **CMS/PWA** membaca lewat `Service.Get`/`List`. Batch, jumlah per varian, total komponen, dan daftar belanja dibaca dalam satu transaksi dengan `GetBatch` (`FOR SHARE`); nama dari katalog sesudahnya (`Labels`, `Variants`).
@@ -63,17 +63,16 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 ```
 
 - `compute_test.go`: contoh §11 (rumus pada total unit), pembulatan per komponen, urutan input tidak mengubah hasil (rapid), `VariantTotals`.
-- `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, batch `done` tidak berubah, alokasi stok per tanggal, `View` (urutan, nama, dibaca dalam satu transaksi).
+- `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, batch `done` tidak berubah, alokasi stok per tanggal, stok milik batch tidak dibagi (`TestEngine_OwnStockIsNotShared`), `View` (urutan, nama, dibaca dalam satu transaksi).
 - `production_test.go`: lock per cutoff, `in_production`, "Produksi selesai".
-- `perishables_test.go`: `AtRisk` (urutan ambil stok, batas kedaluwarsa sehari sebelum, pada hari itu, dan tepat tengah malam sesudahnya, tidak pernah melebihi kebutuhan, bahan tidak mudah rusak diam), `Perishables` (batch belum ada dan `done` dilewati, lot dibaca sekali).
+- `perishables_test.go`: `AtRisk` (urutan ambil stok, batas kedaluwarsa sehari sebelum, pada hari itu, dan tepat tengah malam sesudahnya, tidak pernah melebihi kebutuhan, `fresh_only` dari stok milik batch dan bukan dari lot hari lain atau yang sudah dibuang, bahan tidak mudah rusak diam), `Perishables` (batch belum ada dan `done` dilewati, lot dibaca sekali).
 - `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant (`GetBatch`, `Variants`), `GetBatch` menahan hitungan sampai transaksinya selesai.
-- `cmd/api/batches_integration_test.go`: API ujung ke ujung dari order sungguhan.
+- `cmd/api/batches_integration_test.go`: API ujung ke ujung dari order sungguhan. `cmd/api/procurement_integration_test.go` `TestProcurement_FreshDeliveryCountsForItsBatch`: bahan `never` yang datang dihitung untuk batch pesanannya saja (#92).
 
 ## Celah
 
 - Batch yang dihitung sebelum migrasi `00015` baru punya jumlah per varian setelah dihitung ulang. Belum ada data produksi, jadi tidak di-backfill.
 - `ListBatches` tidak membawa jumlah per varian; belum ada layar yang memintanya.
-- Bahan `never` yang diterima lewat procurement tidak pernah dihitung sebagai stok, termasuk untuk batch yang memesannya. Setelah barangnya datang, `qty_ordered` turun dan `qty_to_buy` naik lagi sebesar kebutuhannya, jadi daftar belanja meminta membelinya lagi. Ditemukan saat M6.4, belum diperbaiki.
 
 ## Traps
 
@@ -83,8 +82,11 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 4. **Peringatan bahan mudah rusak memakai kasus terburuk.** `qty_usable_stock` adalah jumlah, bukan lot tertentu, dan jatah batch sebelumnya juga tidak terikat lot (Traps 2). Karena itu `drawStock` menganggap batch memakai lot yang paling cepat berhenti dihitung: yang kedaluwarsa dulu, lalu yang ceknya habis dulu. Peringatan bisa lebih besar dari kenyataan, tidak pernah lebih kecil. Cek "masih bagus" bahan `confirm` selalu habis dalam 24 jam, jadi stok bahan itu hampir selalu muncul sebagai `check_lapses`. Memang begitu maksudnya: ibu harus mengeceknya lagi sebelum tanggal baru.
 
+5. **Stok milik batch tidak dibagi urut tanggal** (sejak #92). Bahan `never` yang datang untuk batch D dihitung hanya untuk D (`inventory.Count.Own`). `available` mengurangkan `ClaimedBefore` dari stok bersama saja: jatah batch sebelumnya atas bahan `never` adalah lot milik batch itu sendiri, jadi kalau dikurangkan dari stok D, hari kedua dari dua hari yang sama-sama menerima krim segar membeli lagi. `ClaimedBefore` sendiri tetap menjumlahkan semua `qty_usable_stock`; satu bahan tidak pernah punya stok bersama dan stok milik batch sekaligus, karena aturannya mengikuti satu `leftover_policy`.
+
 ## Changelog
 
+- 2026-12-23 · #PR · Bahan `never` yang datang lewat procurement dihitung sebagai stok batch pesanannya (`Own`, tidak dikurangi `ClaimedBefore`); `fresh_only` M6.4 diambil dari stok itu; "Produksi selesai" memberi tanggal batch ke `Consume` (M4.3, #92).
 - 2026-12-23 · #91 · `Perishables` dan `AtRisk`: bahan mudah rusak yang dihitung batch dari stok, dipesan, atau dibeli baru, yang mungkin tidak tahan sampai tanggal baru order yang pindah (M6.4, §16).
 - 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1). Hitungan batch satu toko bergantian (advisory lock per tenant), dan rantainya membaca batch berikutnya setiap langkah.
 - 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).

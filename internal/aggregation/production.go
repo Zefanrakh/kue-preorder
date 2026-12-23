@@ -19,7 +19,7 @@ import (
 // Consumer takes what a finished batch used out of the stock;
 // inventory.Consumer implements it.
 type Consumer interface {
-	Consume(ctx context.Context, tenant, batchID uuid.UUID, uses []inventory.Use, actorID uuid.UUID, at time.Time) ([]inventory.Used, error)
+	Consume(ctx context.Context, tenant, batchID uuid.UUID, date clock.Date, uses []inventory.Use, actorID uuid.UUID, at time.Time) ([]inventory.Used, error)
 }
 
 // Errors of closing a day's production, in words the PWA shows as they are.
@@ -125,7 +125,7 @@ func (s *Service) Complete(ctx context.Context, date clock.Date) (Completion, er
 				uses = append(uses, inventory.Use{IngredientID: l.IngredientID, Qty: l.Needed})
 			}
 		}
-		if used, err = s.stock.Consume(ctx, p.TenantID, b.ID, uses, p.AuthUserID, now); err != nil {
+		if used, err = s.stock.Consume(ctx, p.TenantID, b.ID, b.Date, uses, p.AuthUserID, now); err != nil {
 			return err
 		}
 		all := []BatchStatus{BatchOpen, BatchLocked, BatchInProduction}
