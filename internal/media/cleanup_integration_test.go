@@ -256,6 +256,35 @@ func TestCleaner_UseClearsTheMark(t *testing.T) {
 	}
 }
 
+// The sweep asks the references again while it holds the row: a product
+// that came to show the photo after the sweep's first look, written by a
+// path that skipped media's check, still keeps it.
+func TestCleaner_ReChecksUnderTheLock(t *testing.T) {
+	c := newCleanup(t)
+	path := c.upload(t, media.PurposeProductPhoto)
+	c.sweep(t)
+	c.clock.Advance(media.UnusedFor)
+	looks := 0
+	late := func(_ context.Context, _ uuid.UUID, paths []string) ([]string, error) {
+		looks++
+		if looks == 1 {
+			return nil, nil
+		}
+		return paths, nil
+	}
+	none := func(context.Context, uuid.UUID, []string) ([]string, error) { return nil, nil }
+	c.cleaner = media.NewCleaner(media.CleanerDeps{
+		Repo: postgres.NewRepository(c.d), Store: c.store, Photos: late, Proofs: none,
+		Tx: c.d, Clock: c.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+
+	s := c.sweep(t)
+
+	if s.Deleted != 0 || looks != 2 || c.state(t, path) != "live" || len(c.deletedEvents(t)) != 0 {
+		t.Errorf("Sweep() = %+v after %d looks, %s; want the photo kept and unmarked", s, looks, c.state(t, path))
+	}
+}
+
 // A photo being put to use while the sweep deletes it is kept: the product
 // form's transaction holds the upload (CheckProductPhoto), so the sweep
 // waits for it to commit, then finds the product pointing at it.

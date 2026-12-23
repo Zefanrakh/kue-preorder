@@ -104,6 +104,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
   - path yang sudah dihapus ditolak `Check…`;
   - `Purge`: Storage mati, sekali saja, tidak pernah untuk upload hidup;
   - balapan: path yang sedang dipasang membuat penghapusan menunggu lalu tetap disimpan (`TestCleaner_NeverDeletesAPathPutToUse`).
+  - rujukan ditanya ulang di bawah kunci, juga untuk penulis yang melewati `Check…` (`TestCleaner_ReChecksUnderTheLock`).
 - `cmd/worker/media_integration_test.go`: worker start → sweep → outbox → `purge-upload` → objek terhapus, `purged_at`.
 - `internal/platform/storage/storage_test.go` (server palsu):
   - URL dan header upload, dan `Delete` (method, body `prefixes`, objek yang sudah tidak ada, jawaban bukan daftar);
