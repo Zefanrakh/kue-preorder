@@ -50,7 +50,8 @@ func (r *Repository) Settings(ctx context.Context, tenantID uuid.UUID) (scheduli
 func (r *Repository) SaveSettings(ctx context.Context, tenantID uuid.UUID, s scheduling.Settings, at time.Time) (scheduling.Settings, error) {
 	row, err := r.q(ctx).UpsertScheduleSettings(ctx, UpsertScheduleSettingsParams{
 		TenantID: tenantID, ShoppingBufferHours: s.ShoppingBufferHours, DailyCapacityMinutes: s.DailyCapacityMinutes,
-		PickupWindowStart: fromTimeOfDay(s.PickupStart), PickupWindowEnd: fromTimeOfDay(s.PickupEnd), Now: at,
+		PickupWindowStart: fromTimeOfDay(s.PickupStart), PickupWindowEnd: fromTimeOfDay(s.PickupEnd),
+		RescheduleAnswerHours: s.RescheduleAnswerHours, Now: at,
 	})
 	if err != nil {
 		return scheduling.Settings{}, err
@@ -99,7 +100,8 @@ func (r *Repository) RemoveClosedDate(ctx context.Context, tenantID uuid.UUID, d
 func toSettings(row ScheduleSetting) scheduling.Settings {
 	return scheduling.Settings{
 		ShoppingBufferHours: row.ShoppingBufferHours, DailyCapacityMinutes: row.DailyCapacityMinutes,
-		PickupStart: toTimeOfDay(row.PickupWindowStart), PickupEnd: toTimeOfDay(row.PickupWindowEnd), UpdatedAt: row.UpdatedAt,
+		PickupStart: toTimeOfDay(row.PickupWindowStart), PickupEnd: toTimeOfDay(row.PickupWindowEnd),
+		RescheduleAnswerHours: row.RescheduleAnswerHours, UpdatedAt: row.UpdatedAt,
 	}
 }
 

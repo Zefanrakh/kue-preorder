@@ -20,10 +20,11 @@ type ClosedDate struct {
 }
 
 type ScheduleSetting struct {
-	TenantID             uuid.UUID
-	ShoppingBufferHours  int32
-	DailyCapacityMinutes *int32
-	PickupWindowStart    pgtype.Time
-	PickupWindowEnd      pgtype.Time
-	UpdatedAt            time.Time
+	TenantID              uuid.UUID
+	ShoppingBufferHours   int32
+	DailyCapacityMinutes  *int32
+	PickupWindowStart     pgtype.Time
+	PickupWindowEnd       pgtype.Time
+	UpdatedAt             time.Time
+	RescheduleAnswerHours int32
 }

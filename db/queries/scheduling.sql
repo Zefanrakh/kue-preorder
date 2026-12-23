@@ -7,15 +7,16 @@ where tenant_id = sqlc.arg(tenant_id);
 
 -- name: UpsertScheduleSettings :one
 insert into schedule_settings (tenant_id, shopping_buffer_hours, daily_capacity_minutes,
-                               pickup_window_start, pickup_window_end, updated_at)
+                               pickup_window_start, pickup_window_end, reschedule_answer_hours, updated_at)
 values (sqlc.arg(tenant_id), sqlc.arg(shopping_buffer_hours), sqlc.narg(daily_capacity_minutes),
-        sqlc.arg(pickup_window_start), sqlc.arg(pickup_window_end), sqlc.arg(now))
+        sqlc.arg(pickup_window_start), sqlc.arg(pickup_window_end), sqlc.arg(reschedule_answer_hours), sqlc.arg(now))
 on conflict (tenant_id) do update
-set shopping_buffer_hours  = excluded.shopping_buffer_hours,
-    daily_capacity_minutes = excluded.daily_capacity_minutes,
-    pickup_window_start    = excluded.pickup_window_start,
-    pickup_window_end      = excluded.pickup_window_end,
-    updated_at             = excluded.updated_at
+set shopping_buffer_hours   = excluded.shopping_buffer_hours,
+    daily_capacity_minutes  = excluded.daily_capacity_minutes,
+    pickup_window_start     = excluded.pickup_window_start,
+    pickup_window_end       = excluded.pickup_window_end,
+    reschedule_answer_hours = excluded.reschedule_answer_hours,
+    updated_at              = excluded.updated_at
 returning *;
 
 -- name: ListClosedDates :many

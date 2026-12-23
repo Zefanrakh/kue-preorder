@@ -230,7 +230,7 @@ Kalau tidak ada balasan sampai {{7}}, kami anggap jadwal baru disetujui. Terima 
 | `{{4}}` | Waktu ambil baru | Sabtu, 10 Oktober 2026 pukul 09.00 WIB |
 | `{{5}}` | Alasan: kata-kata owner, atau alasan pilihan ("toko libur", "bahan belum tersedia", "alat produksi kami bermasalah", "pembuat kue kami sedang sakit") | toko libur |
 | `{{6}}` | Uang: "Pembayaran Anda sebesar Rp80.000 kami kembalikan penuh." atau "Tidak ada biaya yang dikenakan." | Pembayaran Anda sebesar Rp80.000 kami kembalikan penuh. |
-| `{{7}}` | Batas menjawab: 12 jam setelah pesan pertama dibuat | Kamis, 8 Oktober 2026 pukul 01.00 WIB |
+| `{{7}}` | Batas menjawab: setelan toko (default 12 jam) setelah pesan pertama dibuat, tidak lewat dari mulai produksi tanggal baru maupun tenggat pelunasan | Kamis, 8 Oktober 2026 pukul 01.00 WIB |
 
 **Balasan pelanggan** dicatat owner lewat `RecordRescheduleAnswer` sampai webhook WhatsApp ada, atau dijawab pelanggan sendiri di halaman pesanannya (`AnswerReschedule`). Teksnya dibuat Go (`orders.moveText`); ubah keduanya bersamaan.
 

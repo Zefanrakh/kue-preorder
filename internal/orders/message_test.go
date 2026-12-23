@@ -8,6 +8,7 @@ import (
 
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
+	"github.com/Zefanrakh/kue-preorder/internal/scheduling"
 )
 
 // The apology says what moved, why, what happens to the money, and until
@@ -110,7 +111,7 @@ func TestAutomation_AcceptUnanswered(t *testing.T) {
 	if _, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code}); err != nil {
 		t.Fatal(err)
 	}
-	o.clock.Advance(orders.RescheduleAnswerWithin - time.Minute)
+	o.clock.Advance(scheduling.DefaultSettings().RescheduleAnswerWithin() - time.Minute)
 	if n, _ := o.auto.AcceptUnanswered(t.Context(), tenant); n != 0 {
 		t.Errorf("a minute early: %d accepted", n)
 	}
@@ -143,9 +144,57 @@ func TestAutomation_AcceptUnanswered(t *testing.T) {
 	if _, err := o.admin.Cancel(t.Context(), other.Code, orders.CancelRequest{Mode: orders.CancelRefund, Reason: "r", RefundReference: "r"}); err != nil {
 		t.Fatal(err)
 	}
-	o.clock.Advance(orders.RescheduleAnswerWithin)
+	o.clock.Advance(scheduling.DefaultSettings().RescheduleAnswerWithin())
 	if n, _ := o.auto.AcceptUnanswered(t.Context(), tenant); n != 0 || o.repo.latest[other.ID].Answer != orders.MovePending {
 		t.Errorf("an ended order's move was accepted (%d)", n)
+	}
+}
+
+// The time to answer is the shop's setting (#99): 24 hours from the first
+// message here. A later change of the setting leaves a deadline already set
+// alone.
+func TestMoveMessages_WindowFromSettings(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.schedules.settings.RescheduleAnswerHours = 24
+	o.reschedule(t, o.later(2, o.pay(t, 49500))) // the balance is due Thursday 19.30
+	o.clock.Advance(3 * time.Hour)
+
+	got, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+
+	if err != nil || !got[0].RespondBy.Equal(wib(6, 13, 0)) || !strings.Contains(got[0].Text, "sampai Selasa, 6 Oktober 2026 pukul 13.00 WIB") {
+		t.Fatalf("MoveMessages() = %+v, %v; want 24 hours to answer", got, err)
+	}
+	o.schedules.settings.RescheduleAnswerHours = 1
+	again, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+	if err != nil || !again[0].RespondBy.Equal(wib(6, 13, 0)) {
+		t.Errorf("asked again after the setting changed: %+v, %v; want the first deadline", again, err)
+	}
+}
+
+// A long time to answer never runs past the new day's production start,
+// when cancelling is refused, even for an order paid in full; once that has
+// come, nothing is asked any more.
+func TestMoveMessages_NotPastProduction(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.schedules.settings.RescheduleAnswerHours = 72
+	paid := o.pay(t, 99000) // in full
+	o.reschedule(t, o.later(2, paid))
+	start := paid.ProductionStart.AddDate(0, 0, 2)
+	o.clock.Set(start.Add(-20 * time.Hour))
+
+	got, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+
+	if err != nil || !got[0].RespondBy.Equal(start) || !strings.Contains(got[0].Text, scheduling.FormatInstant(start)) {
+		t.Fatalf("MoveMessages() = %+v, %v; want the new production start %v", got, err, start)
+	}
+
+	late := newOffice(t, identity.RoleOwner)
+	late.schedules.settings.RescheduleAnswerHours = 72
+	full := late.pay(t, 99000)
+	late.reschedule(t, late.later(2, full))
+	late.clock.Set(full.ProductionStart.AddDate(0, 0, 2))
+	if _, err := late.admin.MoveMessages(t.Context(), []string{late.order.Code}); precondition(err) != "not_waiting" || !strings.Contains(err.Error(), "Produksi") {
+		t.Errorf("production due: error = %v, want not_waiting", err)
 	}
 }
 

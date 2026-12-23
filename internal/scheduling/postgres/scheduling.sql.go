@@ -46,7 +46,7 @@ func (q *Queries) AddClosedDate(ctx context.Context, arg AddClosedDateParams) (C
 
 const getScheduleSettings = `-- name: GetScheduleSettings :one
 
-select tenant_id, shopping_buffer_hours, daily_capacity_minutes, pickup_window_start, pickup_window_end, updated_at from schedule_settings
+select tenant_id, shopping_buffer_hours, daily_capacity_minutes, pickup_window_start, pickup_window_end, updated_at, reschedule_answer_hours from schedule_settings
 where tenant_id = $1
 `
 
@@ -62,6 +62,7 @@ func (q *Queries) GetScheduleSettings(ctx context.Context, tenantID uuid.UUID) (
 		&i.PickupWindowStart,
 		&i.PickupWindowEnd,
 		&i.UpdatedAt,
+		&i.RescheduleAnswerHours,
 	)
 	return i, err
 }
@@ -125,25 +126,27 @@ func (q *Queries) RemoveClosedDate(ctx context.Context, arg RemoveClosedDatePara
 
 const upsertScheduleSettings = `-- name: UpsertScheduleSettings :one
 insert into schedule_settings (tenant_id, shopping_buffer_hours, daily_capacity_minutes,
-                               pickup_window_start, pickup_window_end, updated_at)
+                               pickup_window_start, pickup_window_end, reschedule_answer_hours, updated_at)
 values ($1, $2, $3,
-        $4, $5, $6)
+        $4, $5, $6, $7)
 on conflict (tenant_id) do update
-set shopping_buffer_hours  = excluded.shopping_buffer_hours,
-    daily_capacity_minutes = excluded.daily_capacity_minutes,
-    pickup_window_start    = excluded.pickup_window_start,
-    pickup_window_end      = excluded.pickup_window_end,
-    updated_at             = excluded.updated_at
-returning tenant_id, shopping_buffer_hours, daily_capacity_minutes, pickup_window_start, pickup_window_end, updated_at
+set shopping_buffer_hours   = excluded.shopping_buffer_hours,
+    daily_capacity_minutes  = excluded.daily_capacity_minutes,
+    pickup_window_start     = excluded.pickup_window_start,
+    pickup_window_end       = excluded.pickup_window_end,
+    reschedule_answer_hours = excluded.reschedule_answer_hours,
+    updated_at              = excluded.updated_at
+returning tenant_id, shopping_buffer_hours, daily_capacity_minutes, pickup_window_start, pickup_window_end, updated_at, reschedule_answer_hours
 `
 
 type UpsertScheduleSettingsParams struct {
-	TenantID             uuid.UUID
-	ShoppingBufferHours  int32
-	DailyCapacityMinutes *int32
-	PickupWindowStart    pgtype.Time
-	PickupWindowEnd      pgtype.Time
-	Now                  time.Time
+	TenantID              uuid.UUID
+	ShoppingBufferHours   int32
+	DailyCapacityMinutes  *int32
+	PickupWindowStart     pgtype.Time
+	PickupWindowEnd       pgtype.Time
+	RescheduleAnswerHours int32
+	Now                   time.Time
 }
 
 func (q *Queries) UpsertScheduleSettings(ctx context.Context, arg UpsertScheduleSettingsParams) (ScheduleSetting, error) {
@@ -153,6 +156,7 @@ func (q *Queries) UpsertScheduleSettings(ctx context.Context, arg UpsertSchedule
 		arg.DailyCapacityMinutes,
 		arg.PickupWindowStart,
 		arg.PickupWindowEnd,
+		arg.RescheduleAnswerHours,
 		arg.Now,
 	)
 	var i ScheduleSetting
@@ -163,6 +167,7 @@ func (q *Queries) UpsertScheduleSettings(ctx context.Context, arg UpsertSchedule
 		&i.PickupWindowStart,
 		&i.PickupWindowEnd,
 		&i.UpdatedAt,
+		&i.RescheduleAnswerHours,
 	)
 	return i, err
 }

@@ -34,9 +34,13 @@ type ScheduleSettings struct {
 	PickupWindowStart string `protobuf:"bytes,3,opt,name=pickup_window_start,json=pickupWindowStart,proto3" json:"pickup_window_start,omitempty"`
 	PickupWindowEnd   string `protobuf:"bytes,4,opt,name=pickup_window_end,json=pickupWindowEnd,proto3" json:"pickup_window_end,omitempty"`
 	// Unset while the defaults are in use.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Hours a customer has to answer a move before silence counts as yes,
+	// from the first message about it, 1 to 72; 12 by default
+	// (docs/architecture.md §16).
+	RescheduleAnswerHours int32 `protobuf:"varint,6,opt,name=reschedule_answer_hours,json=rescheduleAnswerHours,proto3" json:"reschedule_answer_hours,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ScheduleSettings) Reset() {
@@ -102,6 +106,13 @@ func (x *ScheduleSettings) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ScheduleSettings) GetRescheduleAnswerHours() int32 {
+	if x != nil {
+		return x.RescheduleAnswerHours
+	}
+	return 0
 }
 
 type ClosedDate struct {
@@ -262,8 +273,11 @@ type UpdateScheduleSettingsRequest struct {
 	DailyCapacityMinutes *int32                 `protobuf:"varint,2,opt,name=daily_capacity_minutes,json=dailyCapacityMinutes,proto3,oneof" json:"daily_capacity_minutes,omitempty"`
 	PickupWindowStart    string                 `protobuf:"bytes,3,opt,name=pickup_window_start,json=pickupWindowStart,proto3" json:"pickup_window_start,omitempty"`
 	PickupWindowEnd      string                 `protobuf:"bytes,4,opt,name=pickup_window_end,json=pickupWindowEnd,proto3" json:"pickup_window_end,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 1 to 72. Unset keeps the hours in use, so a client that predates it
+	// changes nothing.
+	RescheduleAnswerHours *int32 `protobuf:"varint,5,opt,name=reschedule_answer_hours,json=rescheduleAnswerHours,proto3,oneof" json:"reschedule_answer_hours,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *UpdateScheduleSettingsRequest) Reset() {
@@ -322,6 +336,13 @@ func (x *UpdateScheduleSettingsRequest) GetPickupWindowEnd() string {
 		return x.PickupWindowEnd
 	}
 	return ""
+}
+
+func (x *UpdateScheduleSettingsRequest) GetRescheduleAnswerHours() int32 {
+	if x != nil && x.RescheduleAnswerHours != nil {
+		return *x.RescheduleAnswerHours
+	}
+	return 0
 }
 
 type UpdateScheduleSettingsResponse struct {
@@ -646,14 +667,15 @@ var File_kuepreorder_scheduling_v1_scheduling_proto protoreflect.FileDescriptor
 
 const file_kuepreorder_scheduling_v1_scheduling_proto_rawDesc = "" +
 	"\n" +
-	"*kuepreorder/scheduling/v1/scheduling.proto\x12\x19kuepreorder.scheduling.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb3\x02\n" +
+	"*kuepreorder/scheduling/v1/scheduling.proto\x12\x19kuepreorder.scheduling.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xeb\x02\n" +
 	"\x10ScheduleSettings\x122\n" +
 	"\x15shopping_buffer_hours\x18\x01 \x01(\x05R\x13shoppingBufferHours\x129\n" +
 	"\x16daily_capacity_minutes\x18\x02 \x01(\x05H\x00R\x14dailyCapacityMinutes\x88\x01\x01\x12.\n" +
 	"\x13pickup_window_start\x18\x03 \x01(\tR\x11pickupWindowStart\x12*\n" +
 	"\x11pickup_window_end\x18\x04 \x01(\tR\x0fpickupWindowEnd\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x19\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x126\n" +
+	"\x17reschedule_answer_hours\x18\x06 \x01(\x05R\x15rescheduleAnswerHoursB\x19\n" +
 	"\x17_daily_capacity_minutes\"\x98\x01\n" +
 	"\n" +
 	"ClosedDate\x12\x12\n" +
@@ -664,13 +686,15 @@ const file_kuepreorder_scheduling_v1_scheduling_proto_rawDesc = "" +
 	"\ractive_orders\x18\x04 \x01(\x05R\factiveOrders\"\x1c\n" +
 	"\x1aGetScheduleSettingsRequest\"f\n" +
 	"\x1bGetScheduleSettingsResponse\x12G\n" +
-	"\bsettings\x18\x01 \x01(\v2+.kuepreorder.scheduling.v1.ScheduleSettingsR\bsettings\"\x85\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2+.kuepreorder.scheduling.v1.ScheduleSettingsR\bsettings\"\xde\x02\n" +
 	"\x1dUpdateScheduleSettingsRequest\x122\n" +
 	"\x15shopping_buffer_hours\x18\x01 \x01(\x05R\x13shoppingBufferHours\x129\n" +
 	"\x16daily_capacity_minutes\x18\x02 \x01(\x05H\x00R\x14dailyCapacityMinutes\x88\x01\x01\x12.\n" +
 	"\x13pickup_window_start\x18\x03 \x01(\tR\x11pickupWindowStart\x12*\n" +
-	"\x11pickup_window_end\x18\x04 \x01(\tR\x0fpickupWindowEndB\x19\n" +
-	"\x17_daily_capacity_minutes\"i\n" +
+	"\x11pickup_window_end\x18\x04 \x01(\tR\x0fpickupWindowEnd\x12;\n" +
+	"\x17reschedule_answer_hours\x18\x05 \x01(\x05H\x01R\x15rescheduleAnswerHours\x88\x01\x01B\x19\n" +
+	"\x17_daily_capacity_minutesB\x1a\n" +
+	"\x18_reschedule_answer_hours\"i\n" +
 	"\x1eUpdateScheduleSettingsResponse\x12G\n" +
 	"\bsettings\x18\x01 \x01(\v2+.kuepreorder.scheduling.v1.ScheduleSettingsR\bsettings\"N\n" +
 	"\x16ListClosedDatesRequest\x12\x1b\n" +

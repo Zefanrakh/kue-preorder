@@ -44,6 +44,10 @@ message ScheduleSettings {
   string pickup_window_end = 4;
   // Unset while the defaults are in use.
   google.protobuf.Timestamp updated_at = 5;
+  // Hours a customer has to answer a move before silence counts as yes,
+  // from the first message about it, 1 to 72; 12 by default
+  // (docs/architecture.md §16).
+  int32 reschedule_answer_hours = 6;
 }
 
 message ClosedDate {
@@ -68,6 +72,9 @@ message UpdateScheduleSettingsRequest {
   optional int32 daily_capacity_minutes = 2;
   string pickup_window_start = 3;
   string pickup_window_end = 4;
+  // 1 to 72. Unset keeps the hours in use, so a client that predates it
+  // changes nothing.
+  optional int32 reschedule_answer_hours = 5;
 }
 
 message UpdateScheduleSettingsResponse {

@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** aturan jam ambil, cutoff belanja, dan jadwal satu order (`Settings.Plan`, M2.2), tawaran tanggal lain (`Suggest`, M2.3), setelan dan tanggal libur di CMS. Kalender publik storefront (`ShopScheduleService.GetShopSchedule`, M5.4, #60) memakai `Plan` yang sama.
+- **Posisi:** aturan jam ambil, cutoff belanja, dan jadwal satu order (`Settings.Plan`, M2.2), tawaran tanggal lain (`Suggest`, M2.3), setelan dan tanggal libur di CMS. Kalender publik storefront (`ShopScheduleService.GetShopSchedule`, M5.4, #60) memakai `Plan` yang sama. Setelan juga memuat jam untuk menjawab jadwal ulang (`RescheduleAnswerHours`, 1–72, default 12; #100), yang dipakai `orders`.
 - **Berikutnya:** kalender di `web/` (M5, menunggu desain disetujui). Model kapasitas loyang dan oven menggantikan `daily_capacity_minutes` (§27), belum ada issue.
 - **Jebakan:** kalender memutuskan lewat `Plan`, bukan aturan sendiri (Traps 1), dan harus mencoba akhir menit jam tutup karena `Plan` membaca jam per menit (Traps 2). Jam ambil sebelum 04.00 melemahkan jaminan kalender (Traps 3).
 - **Menunggu keputusan:** tidak ada.
@@ -13,9 +13,9 @@ Menentukan kapan sebuah order bisa diambil dan kapan dapur harus belanja, produk
 
 ## Data
 
-Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat mengubah kode:
+Tabel di §9.5 (migrasi `00005_scheduling.sql`, `00024_reschedule_answer_hours.sql`). Yang perlu diingat saat mengubah kode:
 
-- Tenant tanpa baris `schedule_settings` memakai `DefaultSettings()`; default hanya ada di Go.
+- Tenant tanpa baris `schedule_settings` memakai `DefaultSettings()`; default hanya ada di Go. Migrasi `00024` memakai default 12 hanya untuk mengisi baris lama, lalu membuangnya.
 - `closed_dates.reason` wajib diisi dan tampil ke pelanggan apa adanya (label kalender, pesan penolakan `Plan`).
 - Cutoff batch tidak disimpan di modul ini; dibaca dari `orders` (`BatchCutoffs`, order yang dihitung produksi).
 
@@ -48,6 +48,7 @@ Tabel di §9.5 (migrasi `00005_scheduling.sql`). Yang perlu diingat saat menguba
 **Dipakai oleh:**
 - `orders` (checkout): `Reader`, `Settings.Plan`, `Settings.Suggest`, `Rejection`.
 - `orders` (jadwal ulang, M6.1): `Settings.Plan` dengan `MinNoticeHours` 0, karena yang meminta adalah toko, dan cutoff batch tanpa order yang ikut pindah.
+- `orders` (pesan jadwal ulang, #100): `Settings.RescheduleAnswerWithin` untuk batas menjawab.
 - `cmd/api`: wiring; `orders.Reader` memberi `ActiveOrders` dan `BatchCutoffs`.
 
 ## Verifikasi
@@ -77,6 +78,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
+- 2026-12-23 · #100 · `Settings.RescheduleAnswerHours` (migrasi `00024`, 1–72, default 12 di Go) dan field proto aditif; `UpdateScheduleSettings` tanpa field itu mempertahankan nilai yang tersimpan (#99).
 - 2026-12-18 · #89 · `FormatInstant` diekspor untuk pesan jadwal ulang.
 - 2026-12-17 · #79 · `Plan` juga dipakai jadwal ulang massal (M6.1); tidak ada perubahan kode di modul ini.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).

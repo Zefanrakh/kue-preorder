@@ -374,6 +374,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - waktu belanja sebelum produksi (jam)
   - jam ambil
   - kapasitas harian, dengan keterangan "disimpan, belum dipakai" (§27)
+  - batas menjawab jadwal ulang (1–72 jam, bawaan 12; `reschedule_answer_hours`, §16)
 - **Tanggal libur** (owner dan kitchen):
   - daftar dengan label untuk pelanggan ("Libur Lebaran")
   - **On hold** kalau masih ada order aktif: "On hold · 3 order perlu dipindah"
@@ -407,7 +408,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
   - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah, dan bahan mudah rusak (M6.4);
   - `RescheduleOrders` (M6.1) untuk memindahkan, dengan `idempotency_key` baru per konfirmasi dan jam ambil dari pratinjau;
   - jawaban pelanggan: `AnswerReschedule` (B7) atau `RecordRescheduleAnswer` (C2), M6.2;
-  - pesan permintaan maaf: `GetRescheduleMessages` (M6.3), satu tombol "Kirim lewat WhatsApp" per pelanggan. Pesan pertama memulai 12 jam pelanggan untuk menjawab.
+  - pesan permintaan maaf: `GetRescheduleMessages` (M6.3), satu tombol "Kirim lewat WhatsApp" per pelanggan. Pesan pertama memulai waktu pelanggan untuk menjawab (setelan jadwal, default 12 jam).
 - **Keadaan**:
   - order bermasalah tetap ditampilkan dengan pesannya dan harus dikeluarkan dari pilihan, karena pemindahan berlaku semua atau tidak sama sekali;
   - `order_changed` → muat ulang pratinjau.

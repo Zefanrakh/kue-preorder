@@ -1,7 +1,8 @@
 // Package connect serves scheduling over ConnectRPC: the CMS's
 // kuepreorder.scheduling.v1.ScheduleAdminService and the storefront's public
 // ShopScheduleService. Handlers only translate between protobuf and the
-// domain; every rule lives in package scheduling.
+// domain, keeping older clients working (a field they do not send keeps its
+// stored value); every rule lives in package scheduling.
 package connect
 
 import (
@@ -57,6 +58,16 @@ func (h *Handler) UpdateScheduleSettings(ctx context.Context, req *connect.Reque
 	}
 	if err := p.err(); err != nil {
 		return nil, h.fail(ctx, err)
+	}
+	if m.RescheduleAnswerHours != nil {
+		in.RescheduleAnswerHours = m.GetRescheduleAnswerHours()
+	} else {
+		// A client that predates the field keeps the hours in use (#99).
+		current, err := h.svc.Settings(ctx)
+		if err != nil {
+			return nil, h.fail(ctx, err)
+		}
+		in.RescheduleAnswerHours = current.RescheduleAnswerHours
 	}
 	s, err := h.svc.UpdateSettings(ctx, in)
 	if err != nil {
@@ -114,6 +125,7 @@ func settingsToProto(s scheduling.Settings) *schedulingv1.ScheduleSettings {
 	out := &schedulingv1.ScheduleSettings{
 		ShoppingBufferHours: s.ShoppingBufferHours, DailyCapacityMinutes: s.DailyCapacityMinutes,
 		PickupWindowStart: s.PickupStart.String(), PickupWindowEnd: s.PickupEnd.String(),
+		RescheduleAnswerHours: s.RescheduleAnswerHours,
 	}
 	if !s.UpdatedAt.IsZero() {
 		out.UpdatedAt = timestamppb.New(s.UpdatedAt)

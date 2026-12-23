@@ -196,7 +196,7 @@ func TestWorker_AcceptsUnansweredMoves(t *testing.T) {
 	_, err = admin.MoveMessages(ctx, []string{o.Code})
 	noErr(t, err)
 
-	start(t, d, now.Add(orders.RescheduleAnswerWithin))
+	start(t, d, now.Add(scheduling.DefaultSettings().RescheduleAnswerWithin()))
 
 	eventually(t, "the move accepted", func() bool {
 		var answer string

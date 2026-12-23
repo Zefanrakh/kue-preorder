@@ -32,10 +32,6 @@ const (
 	maxNamedProblems = 5
 )
 
-// RescheduleAnswerWithin is how long a customer has to answer a move, from
-// when they are told, before it counts as accepted (§16).
-const RescheduleAnswerWithin = 12 * time.Hour
-
 // RescheduleReason is why the shop moves orders.
 type RescheduleReason string
 

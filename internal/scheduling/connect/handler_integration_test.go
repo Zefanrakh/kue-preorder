@@ -145,7 +145,7 @@ func TestScheduleAPI_Settings(t *testing.T) {
 
 	got := call(t, cook.GetScheduleSettings, &schedulingv1.GetScheduleSettingsRequest{}).GetSettings()
 	if got.GetShoppingBufferHours() != 12 || got.DailyCapacityMinutes != nil || got.GetPickupWindowStart() != "09:00" ||
-		got.GetPickupWindowEnd() != "17:00" || got.GetUpdatedAt() != nil {
+		got.GetPickupWindowEnd() != "17:00" || got.GetRescheduleAnswerHours() != 12 || got.GetUpdatedAt() != nil {
 		t.Errorf("GetScheduleSettings() = %v, want the defaults, never updated", got)
 	}
 
@@ -154,8 +154,40 @@ func TestScheduleAPI_Settings(t *testing.T) {
 		ShoppingBufferHours: 8, DailyCapacityMinutes: &limit, PickupWindowStart: "07:30", PickupWindowEnd: "20:00",
 	}).GetSettings()
 	if got.GetShoppingBufferHours() != 8 || got.GetDailyCapacityMinutes() != 300 || got.GetPickupWindowStart() != "07:30" ||
-		!got.GetUpdatedAt().AsTime().Equal(now) {
-		t.Errorf("UpdateScheduleSettings() = %v", got)
+		got.GetRescheduleAnswerHours() != 12 || !got.GetUpdatedAt().AsTime().Equal(now) {
+		t.Errorf("UpdateScheduleSettings() = %v, want the default 12 hours to answer kept", got)
+	}
+	day := int32(24)
+	got = call(t, boss.UpdateScheduleSettings, &schedulingv1.UpdateScheduleSettingsRequest{
+		ShoppingBufferHours: 8, PickupWindowStart: "07:30", PickupWindowEnd: "20:00", RescheduleAnswerHours: &day,
+	}).GetSettings()
+	if got.GetRescheduleAnswerHours() != 24 {
+		t.Errorf("hours to answer = %d, want 24", got.GetRescheduleAnswerHours())
+	}
+	got = call(t, boss.UpdateScheduleSettings, &schedulingv1.UpdateScheduleSettingsRequest{
+		ShoppingBufferHours: 10, PickupWindowStart: "07:30", PickupWindowEnd: "20:00",
+	}).GetSettings()
+	if got.GetShoppingBufferHours() != 10 || got.GetRescheduleAnswerHours() != 24 {
+		t.Errorf("an update without the field = %v, want the 24 hours kept", got)
+	}
+	if read := call(t, cook.GetScheduleSettings, &schedulingv1.GetScheduleSettingsRequest{}).GetSettings(); read.GetRescheduleAnswerHours() != 24 {
+		t.Errorf("GetScheduleSettings() hours to answer = %d, want 24 stored", read.GetRescheduleAnswerHours())
+	}
+	for _, hours := range []int32{0, 73, -1} {
+		_, err := boss.UpdateScheduleSettings(t.Context(), connect.NewRequest(&schedulingv1.UpdateScheduleSettingsRequest{
+			ShoppingBufferHours: 12, PickupWindowStart: "09:00", PickupWindowEnd: "17:00", RescheduleAnswerHours: &hours,
+		}))
+		if fields := fieldErrors(t, err, connect.CodeInvalidArgument); fields["reschedule_answer_hours"] == "" {
+			t.Errorf("%d hours: fields = %v, want reschedule_answer_hours", hours, fields)
+		}
+	}
+	for _, hours := range []int32{1, 72} {
+		h := hours
+		if got := call(t, boss.UpdateScheduleSettings, &schedulingv1.UpdateScheduleSettingsRequest{
+			ShoppingBufferHours: 12, PickupWindowStart: "09:00", PickupWindowEnd: "17:00", RescheduleAnswerHours: &h,
+		}).GetSettings(); got.GetRescheduleAnswerHours() != hours {
+			t.Errorf("%d hours: got %d", hours, got.GetRescheduleAnswerHours())
+		}
 	}
 
 	_, err := cook.UpdateScheduleSettings(t.Context(), connect.NewRequest(&schedulingv1.UpdateScheduleSettingsRequest{
