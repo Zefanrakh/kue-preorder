@@ -49,11 +49,11 @@ Tabel di §9.8. Yang perlu diingat saat mengubah kode:
 | `internal/payments/ledger.go` | `Payment`, `ManualProof`, `Provider`, `DevProvider`, `Ledger` |
 | `internal/payments/status.go` | `Settle` dan status bayar |
 | `internal/payments/dp.go`, `methods.go` | `Policy` (DP), `Method`, `FeeRule.Fee` |
-| `internal/payments/settings.go`, `reader.go` | `Settings` (CMS), `Reader` (kebijakan dan tarif untuk checkout) |
+| `internal/payments/settings.go`, `reader.go` | `Settings` (CMS), `Reader` (kebijakan dan tarif untuk checkout), `Proofs` (foto bukti yang disimpan ledger, untuk pembersihan foto) |
 | `internal/payments/postgres/` | repository (sqlc); `raw` ↔ `ManualProof` |
 | `internal/payments/connect/settings.go` | `PaymentSettingsService` |
 
-**Dipakai oleh:** `orders` (`Ledger`, `Reader`, `Settle`, `Provider`); `cmd/internal/app` memilih provider.
+**Dipakai oleh:** `orders` (`Ledger`, `Reader`, `Settle`, `Provider`); `cmd/internal/app` memilih provider; `cmd/worker` memberi `Proofs.InUse` (`reader.go`) ke pembersihan foto `media` (#96).
 
 ## Verifikasi
 
@@ -74,6 +74,7 @@ go test -race -tags=integration ./internal/payments/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-23 · #97 · `Proofs.InUse` (`ProofsInUse` di repo): foto bukti yang disimpan pembayaran manual dan refund, untuk pembersihan foto di `media` (#96, ADR 0005).
 - 2026-12-17 · #86 · Refund terutang: `Ledger.OweRefund`, `SettleRefund`, `RefundsOwed`, dan `OwedRefund`; `ExpirePending` melewatinya (M6.2, ADR 0004).
 - 2026-12-03 · #69 · `ManualProof.ProofPath` untuk foto bukti (celah API 5). Dokumen modul ini dibuat.
 - 2026-09-28 · d3db271 · Setelan pembayaran di CMS (M2.8b).

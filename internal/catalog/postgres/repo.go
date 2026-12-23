@@ -36,6 +36,14 @@ func (r *Repository) q(ctx context.Context) *Queries {
 	return New(r.db.Conn(ctx))
 }
 
+// ProductPhotosInUse implements catalog.Repository.
+func (r *Repository) ProductPhotosInUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	return r.q(ctx).ProductPhotosInUse(ctx, ProductPhotosInUseParams{TenantID: tenantID, Paths: paths})
+}
+
 // ListProducts implements catalog.Repository.
 func (r *Repository) ListProducts(ctx context.Context, tenantID uuid.UUID) ([]catalog.Product, error) {
 	rows, err := r.q(ctx).ListProducts(ctx, tenantID)

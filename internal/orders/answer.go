@@ -257,13 +257,15 @@ func (a *Admin) RecordRefund(ctx context.Context, code string, in RefundRecord) 
 	if err := v.Err(); err != nil {
 		return Order{}, err
 	}
-	if err := a.checkProof(ctx, p.TenantID, in.ProofPath); err != nil {
-		return Order{}, err
-	}
 	now := a.clock.Now()
 	err = a.tx.Tx(ctx, func(ctx context.Context) error {
 		o, err := a.lock(ctx, p.TenantID, code)
 		if err != nil {
+			return err
+		}
+		// In the transaction that writes it: the upload stays held, so the
+		// photo cleanup cannot delete it meanwhile (#96).
+		if err := a.checkProof(ctx, p.TenantID, in.ProofPath); err != nil {
 			return err
 		}
 		ps, err := a.ledger.OrderPayments(ctx, p.TenantID, o.ID)

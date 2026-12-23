@@ -69,8 +69,9 @@ func newServer(t *testing.T) *server {
 		t.Fatalf("ResolveSingleTenant() error = %v", err)
 	}
 	verifier := identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now))
-	repo := postgres.NewRepository(dbtest.New(t))
-	svc := catalog.NewService(repo, identity.NewService(roles, tenants), noPhotos{}, clock.NewFake(now))
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	svc := catalog.NewService(repo, identity.NewService(roles, tenants), noPhotos{}, d, clock.NewFake(now))
 	auth := connect.WithInterceptors(identityrpc.NewAuthInterceptor(verifier, logger))
 
 	mux := http.NewServeMux()

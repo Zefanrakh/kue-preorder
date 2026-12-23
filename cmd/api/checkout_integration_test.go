@@ -88,7 +88,7 @@ func newWiredOn(t *testing.T, d *db.DB) *wired {
 	clk := clock.NewFake(wib(5, 10, 0))
 	logger := slog.New(slog.DiscardHandler)
 
-	cms := catalog.NewService(catalogpg.NewRepository(d), ownerOf(dbtest.DefaultTenantID), nil, clk)
+	cms := catalog.NewService(catalogpg.NewRepository(d), ownerOf(dbtest.DefaultTenantID), nil, d, clk)
 	product, err := cms.CreateProduct(ctx, catalog.ProductInput{Name: "Donut", Slug: "donut", Active: true})
 	noErr(t, err)
 	donut, err := cms.CreateVariant(ctx, product.ID, catalog.VariantInput{SKU: "DNT", Name: "Coklat", ProductionMinutes: 90, MinNoticeHours: 12, Active: true}, 8000)

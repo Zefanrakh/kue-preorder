@@ -2,16 +2,16 @@
 
 ## Handoff
 
-- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76).
+- **Posisi:** owner meng-upload foto lewat `MediaService.UploadImage`, dan Go menyimpannya di Supabase Storage dengan secret key server. Setiap upload dicatat di `uploads`. `catalog` dan `orders` hanya menerima path yang tercatat. Staf membuka foto bukti lewat signed URL 5 menit (M5.7, #69, ADR 0002). Jalurnya sudah diuji ke Storage asli (#76). Foto yang 7 hari tidak dirujuk dihapus oleh job worker lewat outbox, dan path yang dirujuk dijaga kunci baris (#97, ADR 0005).
 - **Berikutnya:**
-  - layar C2 dan C3 di `web/` (M5, menunggu desain disetujui);
-  - job worker yang membersihkan foto yang tidak terpakai.
+  - layar C2 dan C3 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
   - Bucket dibuat di dashboard, bukan oleh kode (Traps 1).
   - Kunci `sb_secret_…` tidak boleh menjadi bearer token (Traps 2).
   - Hanya `MediaService` yang boleh menerima request lebih dari 1 MiB, dengan batas yang dihitung untuk JSON (Traps 3).
   - Token, peran owner, dan jumlah upload dicek sebelum body dibaca, dalam urutan itu (Traps 4).
   - Signed URL tidak membawa `no-store`: client yang harus mengambil foto bukti tanpa cache (Traps 5, ADR 0003).
+  - `Check…` harus dipanggil di dalam transaksi yang menulis path-nya (Traps 6, ADR 0005).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -31,7 +31,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
   - `path` wajib berbentuk `<tenant_id>/<uuid>.<jpg|png|webp>`, dengan `tenant_id` milik baris itu;
   - ekstensinya cocok dengan `content_type`;
   - ukuran 1 byte sampai 5 MiB.
-- **Baris tidak pernah diubah atau dihapus.** Belum ada pembersihan (Celah).
+- **Baris tidak pernah dihapus.** Pembersihan (#96, migrasi `00023`) hanya mengisi `unreferenced_since` (job pertama yang tidak menemukan rujukan; dikosongkan lagi kalau dirujuk), `deleted_at` (path ditolak; objek menunggu dihapus), dan `purged_at` (objek sudah hilang dari Storage). Baris itulah catatan apa yang dihapus.
 
 ## Alur
 
@@ -42,9 +42,13 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
    4. Buat path baru dan simpan ke bucket sesuai tujuan (`Store.Put`, `x-upsert: false`). Gagal → `apperr.ErrUnavailable`.
    5. Catat di `uploads`.
 2. **Memakai path** (dipanggil `catalog` dan `orders` setelah mereka mengotorisasi pemanggil):
-   - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`;
+   - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`, mengunci baris upload sampai transaksi pemanggil selesai, dan menghapus tanda "tidak dirujuk";
    - pemanggil mengubah `ErrNotFound` menjadi pesan per field.
 3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage. CMS mengambil fotonya dengan `cache: "no-store"` (Traps 5).
+4. **Pembersihan** (worker, `Cleaner`, ADR 0005):
+   1. `clean-uploads` harian 03.30 WIB (juga saat start): `Sweep` menanyakan rujukan semua upload hidup (`InUse` dari `catalog` dan `payments`), mengisi atau mengosongkan `unreferenced_since`.
+   2. Upload yang tandanya berumur `UnusedFor` (7 hari): di transaksinya sendiri, baris dikunci `FOR UPDATE`, rujukan ditanya ulang, lalu `deleted_at` + outbox `media.upload.deleted`.
+   3. `purge-upload` (dari outbox, membawa `tenant_id`): `Purge` menghapus objeknya di Storage, lalu `purged_at`. Upload yang belum ditandai atau tidak ada ditolak (`ErrNotDeleted`/`ErrNotFound`, job dibatalkan). Retry bawaan River; upload terhapus yang belum di-purge dikirim ulang oleh sweep berikutnya.
 
 ## Akses
 
@@ -54,6 +58,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
   - pesan maksimal `MaxRequestBytes` di `internal/media/connect`: foto 5 MiB dalam base64 ditambah 64 KiB, sekitar 6,7 MiB;
   - sebelum body dibaca: token sah dan peran owner (`RequireRole`), lalu paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`; yang lain `Unavailable`).
 - `CheckProductPhoto`, `CheckPaymentProof`, dan `PaymentProofURL` hanya dipanggil in-process oleh modul lain. Otorisasinya di modul pemanggil.
+- Job River di worker, tanpa peran, hanya kalau `SUPABASE_SECRET_KEY` ada: `clean-uploads`, `purge-upload`.
 
 ## Peta kode
 
@@ -62,14 +67,19 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `internal/media/media.go` | `Purpose`, bucket, `MaxImageBytes`, `ProofURLTTL`, port `Store` dan `Repository`, `Service` |
 | `internal/media/postgres/` | `Repository` (sqlc, `db/queries/media.sql`), ikut transaksi lewat `db.Conn` |
 | `internal/media/connect/handler.go` | `Handler` (`UploadImage`), `MaxRequestBytes`, `purposeFromProto` |
-| `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, header kunci, `APIError` |
-| `cmd/api/main.go` | `photoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), batas request `MediaService`, `RequireRole` (owner) dan `LimitConcurrent` di route-nya |
+| `internal/media/cleanup.go` | `Cleaner` (`Sweep`, `Purge`), `UnusedFor`, port `InUse` dan `CleanupRepository` |
+| `internal/media/worker/worker.go` | job `clean-uploads` dan `purge-upload`, pelanggan `media.upload.deleted` |
+| `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, `Delete`, header kunci, `APIError` |
+| `cmd/internal/app/app.go` | `PhotoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), dipakai api dan worker |
+| `cmd/api/main.go` | batas request `MediaService`, `RequireRole` (owner) dan `LimitConcurrent` di route-nya |
+| `cmd/worker/main.go` | `Cleaner` dengan `catalog.Reader.ProductPhotosInUse` dan `payments.Proofs.InUse`, hanya dengan Storage |
 | `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireRole`: token dan peran diperiksa di lapisan HTTP |
 | `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
 
 **Dipakai oleh:**
 - `catalog`: port `Photos` (`CheckProductPhoto`);
-- `orders`: port `Proofs` (`CheckPaymentProof`, `PaymentProofURL`).
+- `orders`: port `Proofs` (`CheckPaymentProof`, `PaymentProofURL`);
+- `cmd/worker`: `Cleaner`.
 
 ## Verifikasi
 
@@ -86,8 +96,18 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
   - `Check…` per tenant dan per tujuan;
   - signed URL hanya untuk path di tenant itu.
 - `postgres/repo_integration_test.go`: constraint `uploads`.
+- `cleanup_integration_test.go` (Postgres, Storage palsu):
+  - dihapus tepat seminggu setelah tanda pertama, tidak semenit lebih awal;
+  - foto yang dipakai produk dan bukti yang disimpan pembayaran tetap ada;
+  - foto yang diganti hilang seminggu setelah diganti;
+  - upload yang dipakai lagi kehilangan tandanya;
+  - path yang sudah dihapus ditolak `Check…`;
+  - `Purge`: Storage mati, sekali saja, tidak pernah untuk upload hidup;
+  - balapan: path yang sedang dipasang membuat penghapusan menunggu lalu tetap disimpan (`TestCleaner_NeverDeletesAPathPutToUse`).
+  - rujukan ditanya ulang di bawah kunci, juga untuk penulis yang melewati `Check…` (`TestCleaner_ReChecksUnderTheLock`).
+- `cmd/worker/media_integration_test.go`: worker start → sweep → outbox → `purge-upload` → objek terhapus, `purged_at`.
 - `internal/platform/storage/storage_test.go` (server palsu):
-  - URL dan header upload;
+  - URL dan header upload, dan `Delete` (method, body `prefixes`, objek yang sudah tidak ada, jawaban bukan daftar);
   - kunci baru vs kunci lama;
   - signed URL;
   - error Storage tanpa membocorkan kunci;
@@ -105,7 +125,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 
 ## Celah
 
-- **Foto yang tidak terpakai tetap di Storage:** upload yang tidak pernah dipakai, foto produk lama setelah diganti, dan foto yang tersimpan saat pencatatannya gagal. Pembersihannya menyusul sebagai job worker yang menghapus upload tanpa rujukan setelah beberapa hari.
+- **Objek tanpa baris `uploads` tetap di Storage**: foto yang tersimpan saat pencatatannya gagal. Menemukannya butuh daftar isi bucket (ADR 0005).
 - **Foto tidak diperkecil dan metadatanya tidak dibuang di server.** CMS meng-encode ulang foto sebelum upload, dan itu juga membuang lokasi dan data kamera. Client lain wajib melakukannya sendiri. Server hanya membatasi 5 MiB.
 - **Upload tidak dibatasi rate limit.** Hanya owner yang bisa memanggilnya.
 - **Refund (`CancelOrder` dengan `REFUND`) belum punya foto bukti.**
@@ -131,7 +151,10 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
    - Yang mencegah foto bukti tertinggal di perangkat adalah client: `fetch(url, { cache: "no-store" })`, lalu blob. Service worker juga tidak boleh menyimpannya (ADR 0003).
 
+6. **`Check…` di dalam transaksi tulis.** Pembersihan hanya aman karena `CheckProductPhoto`/`CheckPaymentProof` mengunci baris upload sampai transaksi pemanggil selesai. Stub di test `catalog` dan `orders` menolak cek di luar transaksi, dan `TestAPI_OneConnectionIsEnough` memasang foto produk dan bukti bayar. Kalau dipanggil sebelum transaksinya (seperti sebelum #96), ada jendela di antara cek dan simpan tempat job bisa menghapus path yang sedang dipasang. Penulis path baru juga butuh port `InUse` di `cmd/worker`; tanpa itu path-nya dianggap tidak dirujuk dan terhapus seminggu kemudian.
+
 ## Changelog
 
+- 2026-12-23 · #97 · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
 - 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).
 - 2026-12-03 · #69 · Modul dibuat: `MediaService.UploadImage`, tabel `uploads`, client `platform/storage`, `SUPABASE_SECRET_KEY` (celah API 5, ADR 0002).

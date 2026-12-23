@@ -309,3 +309,27 @@ func TestMigration22_LotsRememberTheirBatch(t *testing.T) {
 		t.Error("a procurement lot lost its batch date")
 	}
 }
+
+// An upload is deleted only after it was marked unreferenced, and purged
+// only after it was deleted (#96).
+func TestMigration23_CleanupMarksInOrder(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	insert := func(since, deleted, purged *time.Time) error {
+		_, err := d.Pool().Exec(ctx, `insert into uploads (tenant_id, purpose, path, content_type, size_bytes, uploaded_by, created_at,
+			unreferenced_since, deleted_at, purged_at) values ($1, 'product_photo', $2, 'image/jpeg', 10, $3, $4, $5, $6, $7)`,
+			tenant, tenant.String()+"/"+uuid.NewString()+".jpg", uuid.New(), at, since, deleted, purged)
+		return err
+	}
+	if err := insert(&at, &at, &at); err != nil {
+		t.Fatalf("marked, deleted, purged: %v", err)
+	}
+	if err := insert(nil, &at, nil); err == nil {
+		t.Error("an upload was deleted without a mark")
+	}
+	if err := insert(&at, nil, &at); err == nil {
+		t.Error("an upload was purged without being deleted")
+	}
+}

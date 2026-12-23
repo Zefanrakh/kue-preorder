@@ -213,6 +213,38 @@ func (q *Queries) OrderPayments(ctx context.Context, arg OrderPaymentsParams) ([
 	return items, nil
 }
 
+const proofsInUse = `-- name: ProofsInUse :many
+select distinct (raw ->> 'proof_path')::text from payments
+where tenant_id = $1 and raw ->> 'proof_path' = any($2::text[])
+`
+
+type ProofsInUseParams struct {
+	TenantID uuid.UUID
+	Paths    []string
+}
+
+// Which of paths a payment of the tenant keeps as its proof (#96): a manual
+// payment or a refund paid by hand. The photo cleanup never deletes those.
+func (q *Queries) ProofsInUse(ctx context.Context, arg ProofsInUseParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, proofsInUse, arg.TenantID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var column_1 string
+		if err := rows.Scan(&column_1); err != nil {
+			return nil, err
+		}
+		items = append(items, column_1)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refundsOwed = `-- name: RefundsOwed :many
 select id, tenant_id, order_id, kind, provider, external_id, amount_idr, fee_idr, status, expires_at, paid_at, raw, created_at, updated_at, checkout_url, method from payments
 where tenant_id = $1 and kind = 'refund' and status = 'pending'

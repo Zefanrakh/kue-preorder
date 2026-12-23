@@ -51,3 +51,30 @@ func (r *Reader) FeeRules(ctx context.Context, tenantID uuid.UUID) (map[Method]F
 	}
 	return rules, nil
 }
+
+// ProofRepository finds the proofs the ledger keeps; postgres.Repository
+// implements it.
+type ProofRepository interface {
+	ProofsInUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error)
+}
+
+// Proofs tells the photo cleanup which proof photos a payment keeps: a
+// manual payment's, or a refund's paid by hand (#96). The ledger is
+// append-only, so a proof once kept is kept for good.
+type Proofs struct {
+	repo ProofRepository
+}
+
+// NewProofs returns a Proofs over repo.
+func NewProofs(repo ProofRepository) *Proofs {
+	return &Proofs{repo: repo}
+}
+
+// InUse returns which of paths a payment of the tenant keeps as its proof,
+// in the caller's transaction (media.InUse).
+func (p *Proofs) InUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	return p.repo.ProofsInUse(ctx, tenantID, paths)
+}

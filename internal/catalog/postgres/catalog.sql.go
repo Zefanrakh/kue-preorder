@@ -1029,6 +1029,38 @@ func (q *Queries) MarkDefaultPack(ctx context.Context, arg MarkDefaultPackParams
 	return i, err
 }
 
+const productPhotosInUse = `-- name: ProductPhotosInUse :many
+select distinct image_path::text from products
+where tenant_id = $1 and image_path = any($2::text[])
+`
+
+type ProductPhotosInUseParams struct {
+	TenantID uuid.UUID
+	Paths    []string
+}
+
+// Which of paths a product of the tenant shows (#96): the photo cleanup
+// never deletes those. Inactive products count: they may come back.
+func (q *Queries) ProductPhotosInUse(ctx context.Context, arg ProductPhotosInUseParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, productPhotosInUse, arg.TenantID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var image_path string
+		if err := rows.Scan(&image_path); err != nil {
+			return nil, err
+		}
+		items = append(items, image_path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recipeLineDiffers = `-- name: RecipeLineDiffers :one
 select (model_type, params, measured_points, waste_factor)
        is distinct from ($1::text, $2::jsonb,

@@ -71,6 +71,31 @@ func (c *Client) Put(ctx context.Context, bucket, path, contentType, cacheContro
 	return err
 }
 
+// Delete removes the object at path in bucket. An object that is not there
+// is no error: Storage answers 200 with nothing removed, so deleting again
+// after a failure that came after Storage acted changes nothing.
+func (c *Client) Delete(ctx context.Context, bucket, path string) error {
+	payload, err := json.Marshal(map[string][]string{"prefixes": {path}})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.base+"/object/"+url.PathEscape(bucket), bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	body, err := c.do(req)
+	if err != nil {
+		return err
+	}
+	// The answer lists the objects removed; none when it was gone already.
+	var removed []json.RawMessage
+	if err := json.Unmarshal(body, &removed); err != nil {
+		return fmt.Errorf("storage: delete %s/%s: decode response: %w", bucket, path, err)
+	}
+	return nil
+}
+
 // SignedURL returns a link that opens the object at path in bucket, a
 // private bucket, for ttl (whole seconds, at least one).
 func (c *Client) SignedURL(ctx context.Context, bucket, path string, ttl time.Duration) (string, error) {

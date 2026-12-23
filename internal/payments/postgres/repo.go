@@ -39,6 +39,11 @@ func (r *Repository) q(ctx context.Context) *Queries {
 	return New(r.db.Conn(ctx))
 }
 
+// ProofsInUse implements payments.ProofRepository.
+func (r *Repository) ProofsInUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error) {
+	return r.q(ctx).ProofsInUse(ctx, ProofsInUseParams{TenantID: tenantID, Paths: paths})
+}
+
 // Policy implements payments.Repository.
 func (r *Repository) Policy(ctx context.Context, tenantID uuid.UUID) (payments.Policy, error) {
 	row, err := r.q(ctx).GetPaymentPolicy(ctx, tenantID)

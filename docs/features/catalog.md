@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53). Profil toko: owner mengisinya di CMS, storefront membacanya (M5.5, #63). `image_path` produk hanya menerima foto yang di-upload toko itu lewat `media` (M5.7, #69, ADR 0002).
+- **Posisi:** skema, service, dan API admin + storefront selesai (M1.3–M1.7); `Reader` dipakai `aggregation`, `orders`, `inventory`, `procurement`. `FitPreview` mengembalikan titik kurva untuk grafik fit (M5.2, #53). Profil toko: owner mengisinya di CMS, storefront membacanya (M5.5, #63). `image_path` produk hanya menerima foto yang di-upload toko itu lewat `media` (M5.7, #69, ADR 0002); cek fotonya berjalan di transaksi yang menyimpan produk, dan `Reader.ProductPhotosInUse` memberi tahu pembersihan foto mana yang dipakai (#96, ADR 0005).
 - **Berikutnya:** layar CMS C2–C4 (M5, menunggu desain disetujui).
 - **Jebakan:** `version` resep hanya naik pada perubahan nyata (Traps 1). Varian nonaktif tetap dibaca agregasi (Traps 2). `FitPreview` tidak gagal hanya karena tidak ada model yang cocok (Traps 3). Tautan peta di profil harus lolos aturan Go dan database (Traps 4). `image_path` bukan teks bebas (Traps 5).
 - **Menunggu keputusan:** tidak ada.
@@ -88,6 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-23 · #97 · `CreateProduct`/`UpdateProduct` memeriksa foto dan menyimpan produk dalam satu transaksi (`NewService` menerima `Transactor`), supaya pembersihan foto tidak menghapus foto yang sedang dipasang; `Reader.ProductPhotosInUse` untuk `media.InUse` (#96, ADR 0005).
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-17 · #78 · NUL di semua teks katalog dibuang sebelum handler (`platform/rpctext`, §7), jadi tidak lagi menjadi error internal.
 - 2026-12-03 · #69 · `image_path` hanya menerima foto produk yang di-upload toko itu (port `Photos`, celah API 5, ADR 0002).

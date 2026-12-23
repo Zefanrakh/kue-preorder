@@ -664,6 +664,9 @@ uploads (
   content_type,                        -- dibaca dari isi file: image/jpeg | image/png | image/webp
   size_bytes,                          -- 1 sampai 5 MiB
   uploaded_by, created_at,
+  unreferenced_since,                  -- #96: job pembersihan pertama yang tidak menemukan rujukan; null selama dirujuk
+  deleted_at,                          -- #96: sudah dihapus, path ditolak; objeknya menunggu dihapus dari Storage
+  purged_at,                           -- #96: objeknya sudah hilang dari Storage
   primary key (tenant_id, purpose, path)
 )
 ```
@@ -690,7 +693,18 @@ uploads (
 
   Path lain ditolak dengan pesan per field. Dengan begitu tidak ada yang bisa menunjuk foto toko lain atau path yang tidak pernah di-upload. Database ikut menjaga: path wajib diawali `tenant_id` pemiliknya, dan ekstensinya harus cocok dengan jenis file.
 - **Kunci Storage:** `SUPABASE_SECRET_KEY` (§28) hanya ada di server. Kunci ini melewati RLS Storage, jadi browser tidak pernah memegangnya. Kunci `sb_secret_…` dikirim di header `apikey` saja; kunci service_role lama juga dikirim di `Authorization`. Tanpa kunci, upload dan tautan bukti mendapat `Unavailable`. Di production kunci ini wajib.
-- **Belum dibersihkan:** foto yang di-upload tapi tidak pernah dipakai, dan foto lama setelah diganti, tetap ada di Storage. Pembersihannya menyusul sebagai job worker. Untuk satu toko, ukurannya kecil.
+- **Pembersihan foto yang tidak terpakai** (sejak #96, ADR 0005):
+  - **Yang dihapus:** upload yang tidak dirujuk `image_path` produk mana pun (aktif atau tidak) maupun `proof_path` pembayaran manual atau refund mana pun, **selama 7 hari** (`media.UnusedFor`). Ini mencakup upload yang tidak pernah dipakai dan foto produk lama setelah diganti.
+  - **Masa tenggang dihitung sejak tidak dirujuk, bukan sejak upload.** Job harian `clean-uploads` (03.30 WIB, juga saat worker start) memberi tanda `unreferenced_since` pada upload yang tidak dirujuk, dan menghapus tanda itu kalau upload dirujuk lagi. Memakai path (simpan produk, catat pembayaran) juga menghapus tandanya, jadi foto yang dipasang lalu dilepas di antara dua job mendapat seminggu penuh lagi. Foto produk yang diganti hari ini baru hilang seminggu kemudian, jadi halaman storefront yang masih di-cache tidak langsung rusak.
+  - **Rujukan ditanyakan ke modul pemiliknya** lewat port `media.InUse`: `catalog.Reader.ProductPhotosInUse` dan `payments.Proofs.InUse`.
+  - **Path yang dirujuk tidak pernah dihapus:**
+    - `CheckProductPhoto` dan `CheckPaymentProof` mengunci baris upload (UPDATE yang menghapus tandanya) dan menolak upload yang sudah dihapus. `catalog` (simpan produk) dan `orders` (pembayaran manual, refund) memanggilnya di dalam transaksi yang menulis path itu.
+    - Penghapusan mengunci baris yang sama `FOR UPDATE` dan menanyakan rujukan sekali lagi di transaksi itu.
+    - Jadi path yang sedang dipakai membuat penghapusan menunggu lalu tetap disimpan. Kalau penghapusan lebih dulu, pemakaiannya ditolak dengan "Foto tidak ditemukan. Upload ulang fotonya."
+  - **Objek dihapus lewat outbox.** Transaksi penghapusan mengisi `deleted_at` dan menulis `media.upload.deleted`. Job `purge-upload` menghapus objeknya dari Storage (`DELETE /object/<bucket>` dengan `prefixes`; objek yang sudah tidak ada bukan error), lalu mengisi `purged_at`. Job itu tidak pernah menyentuh upload yang belum ditandai. Retry-nya bawaan River (sekitar tiga minggu); upload yang masih belum terhapus dikirim ulang event-nya oleh job harian berikutnya, misalnya kalau event-nya sampai ke worker tanpa Storage.
+  - **Catatannya** adalah baris `uploads` itu sendiri (tidak pernah dihapus), ditambah log INFO berisi bucket dan path.
+  - Tanpa `SUPABASE_SECRET_KEY`, worker tidak menjalankan pembersihan.
+  - **Belum dibersihkan:** objek yang tersimpan di Storage tetapi pencatatannya gagal, sehingga tidak punya baris `uploads`. Menemukannya butuh daftar isi bucket. Untuk satu toko, jumlahnya sangat kecil.
 
 **Otorisasi:** backend Go memakai satu koneksi DB. Otorisasi ditegakkan di service setiap modul, dan setiap query di-scope dengan `tenant_id` (serta `customer_id` untuk data milik pelanggan).
 
@@ -1348,6 +1362,8 @@ type Adapter interface {
 | `mark-batch-in-production` (M3.3) | outbox `order.status_changed` ke `in_production` | Hanya dari `open`/`locked`; batch yang sudah maju tetap |
 | `stock-check-reminder` | beberapa jam sebelum cutoff | Satu pengingat per batch |
 | `expire-lots` (M3.2) | harian 00.05 WIB, juga saat start | Tandai lot kedaluwarsa, idempoten |
+| `clean-uploads` (#96) | harian 03.30 WIB, juga saat start; hanya dengan `SUPABASE_SECRET_KEY` | Tanda "tidak dirujuk sejak" diisi atau dihapus; penghapusan mengunci baris upload dan memeriksa rujukan ulang; upload terhapus yang belum di-purge dikirim ulang (§9.10) |
+| `purge-upload` (#96) | outbox `media.upload.deleted` | Hanya upload yang sudah ditandai terhapus; `purged_at` diisi sekali; hapus di Storage idempoten |
 | `expire-unpaid-dp` (M2.7a) | tiap menit: tenggat DP + 30 menit lewat | Baris order dikunci dan status dicek ulang |
 | `create-balance-invoice` (M2.7a) | outbox `order.confirmed`, `order.payment_received`, `order.rescheduled` (M6.1) | Tidak dibuat kalau sudah ada tagihan pelunasan terbuka; provider idempoten per pembayaran |
 | `balance-reminder` | H-2, H-1, 3 jam sebelum tenggat | Tandai terkirim per (order, tahap) |
@@ -1604,7 +1620,7 @@ Diputuskan 2026-09-29:
 | Belanjaan sebelum M4 | Ibu mencatat manual "Belanja masuk" (bahan, jumlah, tanggal) di PWA, supaya stok sudah ada sebelum procurement lewat WA (M3.2) |
 | Kapan stok terpakai | Saat ibu menekan "Produksi selesai" untuk batch hari itu; pemakaian dihitung dari hasil agregasi, selisih nyata lewat stok opname (M3.3) |
 | Biaya belanja | Daftar belanja menampilkan perkiraan biaya dari harga kemasan (§11) |
-| Stok opname | Per bahan, bukan per lot: kurang diambil dari lot tertua dulu, lebih ditambahkan ke lot terbaru (§12) |
+| Stok opname | Per bahan, bukan per lot: kurang diambil dari lot tertua dulu, lebih ditambahkan ke lot terbaru; untuk bahan `never`, lot yang dipesan untuk satu batch dilewati (#92, §12) |
 | Status "diproduksi" batch | Otomatis saat order pertama hari itu ditandai diproduksi; tidak ada tombol "Mulai produksi" (§11) |
 | "Produksi selesai" | Hanya pada hari produksi atau sesudahnya, sekali, tanpa pembatalan; kesalahan dibetulkan lewat opname (§11) |
 | Barang segar | Dianggap sudah dicek "masih bagus" saat diterima, baik lewat belanja masuk maupun pesanan; 24 jam kemudian perlu cek ulang (§12) |

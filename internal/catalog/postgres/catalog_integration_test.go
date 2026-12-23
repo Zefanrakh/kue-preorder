@@ -301,3 +301,31 @@ func TestDefaultPacks(t *testing.T) {
 		t.Errorf("egg pack = %+v, want a tray of 10 without a price", e)
 	}
 }
+
+// The photo cleanup keeps every photo a product shows, active or not, of
+// this tenant only (#96).
+func TestProductPhotosInUse(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	tenant, other := dbtest.DefaultTenantID, dbtest.CreateTenant(t, d, "Toko Lain")
+	shown, hidden, theirs, unused := tenant.String()+"/a.jpg", tenant.String()+"/b.jpg", other.String()+"/c.jpg", tenant.String()+"/d.jpg"
+	for _, p := range []struct {
+		tenant uuid.UUID
+		slug   string
+		image  *string
+		active bool
+	}{{tenant, "bolu", &shown, true}, {tenant, "donut", &hidden, false}, {tenant, "roti", nil, true}, {other, "bolu", &theirs, true}} {
+		insertID(t, d, "insert into products (tenant_id, name, slug, image_path, is_active) values ($1, $2, $2, $3, $4)", p.tenant, p.slug, p.image, p.active)
+	}
+	repo := postgres.NewRepository(d)
+
+	got, err := repo.ProductPhotosInUse(ctx, tenant, []string{shown, hidden, theirs, unused})
+
+	slices.Sort(got)
+	if want := []string{shown, hidden}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("ProductPhotosInUse() = %v, %v; want %v", got, err, want)
+	}
+	if none, err := repo.ProductPhotosInUse(ctx, tenant, nil); err != nil || len(none) != 0 {
+		t.Errorf("ProductPhotosInUse(nothing) = %v, %v", none, err)
+	}
+}

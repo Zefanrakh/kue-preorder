@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -406,5 +407,46 @@ func TestLedger_RefundsOwed(t *testing.T) {
 	ps, err := ledger.OrderPayments(ctx, tenant, order)
 	if err != nil || len(ps) != 1 || ps[0].State != payments.StatePaid || ps[0].PaidAt == nil || ps[0].Manual == nil || ps[0].Manual.Reference != "BCA 9" {
 		t.Errorf("OrderPayments() = %+v, %v; want the refund paid with its proof", ps, err)
+	}
+}
+
+// The photo cleanup keeps every proof a payment holds: a manual payment's
+// and a refund's paid by hand, of this tenant only (#96).
+func TestProofs_InUse(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	repo := postgres.NewRepository(d)
+	ledger := payments.NewLedger(repo)
+	order := newOrder(t, d)
+	paid, refunded, unused := tenant.String()+"/dp.png", tenant.String()+"/refund.png", tenant.String()+"/unused.png"
+	staff := uuid.New()
+	if err := ledger.AddManual(ctx, tenant, payments.Payment{ID: uuid.New(), OrderID: order, Kind: payments.KindDP, AmountIDR: 8000,
+		Manual: &payments.ManualProof{Reference: "BCA 1", Note: "DP", RecordedBy: staff, ProofPath: paid}}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := ledger.OweRefund(ctx, tenant, order, 8000, now); err != nil {
+		t.Fatal(err)
+	}
+	owed, err := ledger.RefundsOwed(ctx, tenant, 10)
+	if err != nil || len(owed) != 1 {
+		t.Fatalf("RefundsOwed() = %+v, %v", owed, err)
+	}
+	if err := ledger.SettleRefund(ctx, tenant, owed[0].ID, payments.ManualProof{Reference: "BCA 2", Note: "Refund", RecordedBy: staff, ProofPath: refunded}, now); err != nil {
+		t.Fatal(err)
+	}
+	proofs := payments.NewProofs(repo)
+
+	got, err := proofs.InUse(ctx, tenant, []string{paid, refunded, unused})
+
+	slices.Sort(got)
+	if want := []string{paid, refunded}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("InUse() = %v, %v; want %v", got, err, want)
+	}
+	if other, err := proofs.InUse(ctx, dbtest.CreateTenant(t, d, "Toko Lain"), []string{paid}); err != nil || len(other) != 0 {
+		t.Errorf("another tenant's InUse() = %v, %v; want none", other, err)
+	}
+	if none, err := proofs.InUse(ctx, tenant, nil); err != nil || len(none) != 0 {
+		t.Errorf("InUse(nothing) = %v, %v", none, err)
 	}
 }

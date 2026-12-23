@@ -114,12 +114,18 @@ type Store interface {
 	Put(ctx context.Context, bucket, path, contentType, cacheControl string, body []byte) error
 	// SignedURL returns a link that opens a private object for ttl.
 	SignedURL(ctx context.Context, bucket, path string, ttl time.Duration) (string, error)
+	// Delete removes an object; one already gone is no error (#96).
+	Delete(ctx context.Context, bucket, path string) error
 }
 
 // Repository records the uploads.
 type Repository interface {
 	AddUpload(ctx context.Context, tenantID uuid.UUID, u Upload) error
-	UploadExists(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string) (bool, error)
+	// LockUpload reports whether the upload exists and is not deleted, and
+	// holds its row until the caller's transaction ends, so the cleanup
+	// cannot delete it meanwhile; it clears the upload's unreferenced mark
+	// (#96).
+	LockUpload(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string) (bool, error)
 }
 
 // Principals tells who is calling; identity.Service implements it.
@@ -201,15 +207,17 @@ func (s *Service) Upload(ctx context.Context, purpose Purpose, content []byte) (
 }
 
 // CheckProductPhoto returns nil when path is a product photo uploaded to
-// tenantID, and ErrNotFound otherwise. The caller has authorized the
-// request.
+// tenantID and not deleted, and ErrNotFound otherwise. The caller has
+// authorized the request, and calls it in the transaction that writes the
+// path: the upload stays held until that ends, so the cleanup never deletes
+// a photo being put to use (#96).
 func (s *Service) CheckProductPhoto(ctx context.Context, tenantID uuid.UUID, path string) error {
 	return s.check(ctx, tenantID, PurposeProductPhoto, path)
 }
 
 // CheckPaymentProof returns nil when path is a payment proof uploaded to
-// tenantID, and ErrNotFound otherwise. The caller has authorized the
-// request.
+// tenantID and not deleted, and ErrNotFound otherwise. Like
+// CheckProductPhoto, it belongs in the transaction that writes the path.
 func (s *Service) CheckPaymentProof(ctx context.Context, tenantID uuid.UUID, path string) error {
 	return s.check(ctx, tenantID, PurposePaymentProof, path)
 }
@@ -219,7 +227,7 @@ func (s *Service) check(ctx context.Context, tenantID uuid.UUID, purpose Purpose
 		// Postgres refuses NUL and invalid UTF-8 in text; no upload has them.
 		return ErrNotFound
 	}
-	ok, err := s.repo.UploadExists(ctx, tenantID, purpose, path)
+	ok, err := s.repo.LockUpload(ctx, tenantID, purpose, path)
 	if err != nil {
 		return fmt.Errorf("check upload %s: %w", path, err)
 	}
