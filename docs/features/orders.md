@@ -143,6 +143,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
+- 2026-12-23 · #PR · Foto bukti pembayaran manual dan refund diperiksa di dalam transaksinya, setelah order dikunci, supaya pembersihan foto tidak menghapusnya di antara cek dan simpan (#96, ADR 0005).
 - 2026-12-23 · #91 · `PreviewReschedule.perishables`: bahan mudah rusak per batch yang ditinggalkan yang mungkin tidak tahan sampai tanggal baru, lewat port `Perishables` (M6.4).
 - 2026-12-18 · #89 · `GetRescheduleMessages` (teks dan tautan `wa.me`, memulai 12 jam) dan job `reschedule-auto-accept`; migrasi `00021` (M6.3).
 - 2026-12-17 · #86 · Jawaban jadwal ulang dan refund terutang: `AnswerReschedule`, `RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`, `Order.reschedule`, migrasi `00020` (M6.2, ADR 0004).

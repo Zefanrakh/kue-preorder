@@ -74,6 +74,7 @@ go test -race -tags=integration ./internal/payments/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-23 · #PR · `Proofs.InUse` (`ProofsInUse` di repo): foto bukti yang disimpan pembayaran manual dan refund, untuk pembersihan foto di `media` (#96, ADR 0005).
 - 2026-12-17 · #86 · Refund terutang: `Ledger.OweRefund`, `SettleRefund`, `RefundsOwed`, dan `OwedRefund`; `ExpirePending` melewatinya (M6.2, ADR 0004).
 - 2026-12-03 · #69 · `ManualProof.ProofPath` untuk foto bukti (celah API 5). Dokumen modul ini dibuat.
 - 2026-09-28 · d3db271 · Setelan pembayaran di CMS (M2.8b).

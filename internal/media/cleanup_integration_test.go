@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -234,6 +235,8 @@ func TestCleaner_NeverDeletesAPathPutToUse(t *testing.T) {
 	c.sweep(t)
 	c.clock.Advance(media.UnusedFor)
 	checked, release, saved := make(chan error, 1), make(chan struct{}), make(chan error, 1)
+	letGo := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(letGo) // a failing test must not leave the transaction open
 	go func() {
 		saved <- c.d.Tx(context.WithoutCancel(t.Context()), func(ctx context.Context) error {
 			err := c.owner().CheckProductPhoto(ctx, c.tenant, path)
@@ -261,7 +264,7 @@ func TestCleaner_NeverDeletesAPathPutToUse(t *testing.T) {
 	default:
 	}
 
-	close(release)
+	letGo()
 
 	if err := <-saved; err != nil {
 		t.Fatal(err)
