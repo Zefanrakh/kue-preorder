@@ -294,14 +294,20 @@ func (k *kitchen) DefaultPacks(context.Context, uuid.UUID, []uuid.UUID) ([]catal
 
 func (k *kitchen) Labels(context.Context, uuid.UUID) (catalog.Labels, error) { return k.labels, nil }
 
-// shelf is the stock inventory would report as usable, whatever the date.
+// shelf is the stock inventory would report as shared, whatever the date.
 type shelf map[uuid.UUID]int64
 
-func (s shelf) Usable(_ context.Context, _ uuid.UUID, _ clock.Date, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	out := map[uuid.UUID]int64{}
+// stockroom is the shelf, and what was bought fresh for each date alone.
+type stockroom struct {
+	shelf shelf
+	own   map[clock.Date]map[uuid.UUID]int64
+}
+
+func (s stockroom) Usable(_ context.Context, _ uuid.UUID, date clock.Date, ids []uuid.UUID) (map[uuid.UUID]inventory.Count, error) {
+	out := map[uuid.UUID]inventory.Count{}
 	for _, id := range ids {
-		if q, ok := s[id]; ok {
-			out[id] = q
+		if c := (inventory.Count{Shared: s.shelf[id], Own: s.own[date][id]}); c.Total() > 0 {
+			out[id] = c
 		}
 	}
 	return out, nil
@@ -315,7 +321,7 @@ type pantry struct {
 	available map[uuid.UUID]int64
 }
 
-func (p *pantry) Consume(_ context.Context, _, _ uuid.UUID, uses []inventory.Use, _ uuid.UUID, _ time.Time) ([]inventory.Used, error) {
+func (p *pantry) Consume(_ context.Context, _, _ uuid.UUID, _ clock.Date, uses []inventory.Use, _ uuid.UUID, _ time.Time) ([]inventory.Used, error) {
 	p.calls++
 	p.uses = append(p.uses, uses...)
 	var out []inventory.Used
@@ -348,6 +354,7 @@ type bakery struct {
 	repo    *memBatches
 	kitchen *kitchen
 	shelf   shelf
+	own     map[clock.Date]map[uuid.UUID]int64 // bought fresh for one date alone
 	pantry  *pantry
 	clock   *clock.Fake
 	engine  *aggregation.Engine
@@ -355,9 +362,12 @@ type bakery struct {
 }
 
 func newBakery(roles ...identity.Role) *bakery {
-	b := &bakery{repo: newMemBatches(), kitchen: newKitchen(), shelf: shelf{}, clock: clock.NewFake(time.Date(2026, 10, 5, 10, 0, 0, 0, clock.Jakarta))}
+	b := &bakery{
+		repo: newMemBatches(), kitchen: newKitchen(), shelf: shelf{}, own: map[clock.Date]map[uuid.UUID]int64{},
+		clock: clock.NewFake(time.Date(2026, 10, 5, 10, 0, 0, 0, clock.Jakarta)),
+	}
 	b.engine = aggregation.NewEngine(aggregation.EngineDeps{
-		Repo: b.repo, Orders: b.kitchen, Catalog: b.kitchen, Stock: b.shelf, Tx: directTx{}, Clock: b.clock,
+		Repo: b.repo, Orders: b.kitchen, Catalog: b.kitchen, Stock: stockroom{shelf: b.shelf, own: b.own}, Tx: directTx{}, Clock: b.clock,
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	b.pantry = &pantry{}
@@ -728,5 +738,26 @@ func TestEngine_RecomputeFromRebalancesLaterBatches(t *testing.T) {
 	first, second := lineOf(b.linesOf(day(7)), egg), lineOf(b.linesOf(day(8)), egg)
 	if first.UsableStock != 7 || second.UsableStock != 3 || second.ToBuy != 2 {
 		t.Errorf("7th %+v, 8th %+v; want 7 and 3 from stock, 2 eggs to buy for the 8th", first, second)
+	}
+}
+
+// Stock bought fresh for one batch alone (never, #92) is not allocated by
+// date: the 7th's own eggs do not lower what the 8th counts on of its own,
+// and neither batch buys again what arrived for it.
+func TestEngine_OwnStockIsNotShared(t *testing.T) {
+	b := newBakery()
+	b.own[day(7)] = map[uuid.UUID]int64{egg: 2}
+	b.own[day(8)] = map[uuid.UUID]int64{egg: 5}
+	b.kitchen.items[day(7)] = []orders.CommittedItem{{VariantID: cheese, Quantity: 4}}  // 2 eggs
+	b.kitchen.items[day(8)] = []orders.CommittedItem{{VariantID: cheese, Quantity: 10}} // 5 eggs
+	b.recompute(t, day(8))
+
+	if _, err := b.engine.RecomputeFrom(t.Context(), tenant, day(7)); err != nil {
+		t.Fatal(err)
+	}
+
+	first, second := lineOf(b.linesOf(day(7)), egg), lineOf(b.linesOf(day(8)), egg)
+	if first.UsableStock != 2 || first.ToBuy != 0 || second.UsableStock != 5 || second.ToBuy != 0 {
+		t.Errorf("7th %+v, 8th %+v; want each counting its own eggs, nothing to buy", first, second)
 	}
 }

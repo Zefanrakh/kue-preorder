@@ -99,3 +99,85 @@ func TestProcurement_ShoppingListToStock(t *testing.T) {
 		t.Errorf("customer ListOrders() code = %v, want PermissionDenied", connect.CodeOf(err))
 	}
 }
+
+// flourOn is the flour line of the shopping list of a day in October,
+// computed again first.
+func (w *wired) flourOn(t *testing.T, day string) *aggregationv1.ShoppingLine {
+	t.Helper()
+	res, err := w.batches(t, "kitchen").RecomputeBatch(t.Context(), connect.NewRequest(&aggregationv1.RecomputeBatchRequest{Date: day}))
+	noErr(t, err)
+	for _, l := range res.Msg.GetBatch().GetLines() {
+		if l.GetIngredientName() == "Tepung" {
+			return l
+		}
+	}
+	t.Fatalf("no flour on the shopping list of %s", day)
+	return nil
+}
+
+// An ingredient always bought fresh (never) counts for the batch it was
+// ordered for once it arrives, and for no other (#92, §12): Thursday's
+// 800 g leave 200 g to buy on Thursday and nothing counted on Friday;
+// Friday's own delivery is not taken by Thursday's claim; thrown away,
+// Thursday's flour is to buy again.
+func TestProcurement_FreshDeliveryCountsForItsBatch(t *testing.T) {
+	w := newWired(t)
+	ctx := t.Context()
+	w.withRecipe(t)
+	_, err := w.d.Pool().Exec(ctx, "update ingredients set leftover_policy = 'never' where name = 'Tepung'")
+	noErr(t, err)
+	owner, _ := w.staff(t, "owner")
+	for _, day := range []int32{8, 9} {
+		placed, _ := w.placed(t, day) // 20 donuts: 1,000 g of flour
+		_, err := owner.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{
+			Code: placed.GetCode(), AmountIdr: 80000, Reference: "BCA 1", Note: "DP",
+		}))
+		noErr(t, err)
+	}
+	supplier := w.flourOn(t, "2026-10-08").GetPack().GetSupplierId()
+	buying := w.procurement(t, "kitchen")
+	receive := func(day string, qty int64) string {
+		t.Helper()
+		created, err := buying.CreateOrder(ctx, connect.NewRequest(&procurementv1.CreateOrderRequest{Date: day, SupplierId: supplier}))
+		noErr(t, err)
+		o := created.Msg.GetOrder()
+		_, err = buying.ReceiveOrder(ctx, connect.NewRequest(&procurementv1.ReceiveOrderRequest{
+			OrderId: o.GetId(), Items: []*procurementv1.ReceivedItem{{ItemId: o.GetItems()[0].GetId(), Qty: qty}},
+		}))
+		noErr(t, err)
+		return o.GetId()
+	}
+
+	receive("2026-10-08", 800)
+
+	if l := w.flourOn(t, "2026-10-08"); l.GetUsableStock() != 800 || l.GetOrdered() != 0 || l.GetReceived() != 800 || l.GetToBuy() != 200 {
+		t.Errorf("Thursday after 800 g arrived: %v, want them counted and 200 g to buy", l)
+	}
+	if l := w.flourOn(t, "2026-10-09"); l.GetUsableStock() != 0 || l.GetToBuy() != 1000 {
+		t.Errorf("Friday: %v, want nothing of Thursday's fresh flour counted", l)
+	}
+
+	receive("2026-10-09", 1000)
+
+	if l := w.flourOn(t, "2026-10-09"); l.GetUsableStock() != 1000 || l.GetToBuy() != 0 {
+		t.Errorf("Friday after its own 1 kg arrived: %v, want all of it counted, Thursday's claim aside", l)
+	}
+	if l := w.flourOn(t, "2026-10-08"); l.GetUsableStock() != 800 || l.GetToBuy() != 200 {
+		t.Errorf("Thursday after Friday's delivery: %v, want its own 800 g still", l)
+	}
+	stock, err := w.inventory(t, "kitchen").ListStock(ctx, connect.NewRequest(&inventoryv1.ListStockRequest{}))
+	noErr(t, err)
+	var thursday string
+	for _, l := range stock.Msg.GetIngredients()[0].GetLots() {
+		if l.GetBalance() == 800 {
+			thursday = l.GetId()
+		}
+	}
+	_, err = w.inventory(t, "kitchen").CheckLot(ctx, connect.NewRequest(&inventoryv1.CheckLotRequest{
+		LotId: thursday, Result: inventoryv1.CheckResult_CHECK_RESULT_DISCARD, Reason: inventoryv1.DiscardReason_DISCARD_REASON_SMELL,
+	}))
+	noErr(t, err)
+	if l := w.flourOn(t, "2026-10-08"); l.GetUsableStock() != 0 || l.GetToBuy() != 1000 {
+		t.Errorf("Thursday after its flour was thrown away: %v, want all of it to buy again", l)
+	}
+}

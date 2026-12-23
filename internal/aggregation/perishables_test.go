@@ -54,17 +54,23 @@ func describe(rs []orders.PerishableRisk) []string {
 	return out
 }
 
+// creamLot is fresh cream that arrived for the batch of date on Tuesday at
+// 08.00, checked on arrival.
+func creamLot(qty int64, date clock.Date) inventory.Lot {
+	return inventory.Lot{ID: uuid.New(), IngredientID: cream, Status: inventory.LotAvailable, Balance: qty, BatchDate: &date, LastOKAt: ptr(wib(6, 8, 0))}
+}
+
 // Wednesday's batch, moving to Saturday, counts on 500 g of butter: drawn
 // from the lots that stop soonest, expired ones first, 450 g expires by
 // Saturday and 50 g needs a new check; the 300 g ordered has not arrived.
-// Of fresh cream, the 100 ml ordered and the 300 ml that arrived count for
-// no other day, up to what the batch needs. Sugar keeps; lots that do not
-// count for Wednesday back nothing.
+// Of fresh cream, the 100 ml ordered and the 300 ml that arrived for it,
+// which it counts as its stock, count for no other day. Sugar keeps; lots
+// that do not count for Wednesday back nothing, Friday's cream among them.
 func TestAtRisk(t *testing.T) {
 	now := wib(6, 18, 0)
 	lines := []aggregation.Line{
 		{IngredientID: butter, Needed: 900, UsableStock: 500, Ordered: 300, ToBuy: 100, Status: aggregation.LineOrdered},
-		{IngredientID: cream, Needed: 400, Ordered: 100, Received: 500, Status: aggregation.LineOrdered},
+		{IngredientID: cream, Needed: 400, UsableStock: 300, Ordered: 100, Received: 300, Status: aggregation.LineOrdered},
 		{IngredientID: sugar, Needed: 1000, UsableStock: 1000},
 	}
 	lots := []inventory.Lot{
@@ -74,6 +80,9 @@ func TestAtRisk(t *testing.T) {
 		butterLot(200, ptr(wib(9, 10, 0))),                                                   // expires on Friday
 		{ID: uuid.New(), IngredientID: butter, Status: inventory.LotAvailable, Balance: 300}, // never checked
 		{ID: uuid.New(), IngredientID: sugar, Status: inventory.LotAvailable, Balance: 1000, ExpiresAt: ptr(wib(8, 0, 0))},
+		creamLot(300, day(7)),
+		creamLot(200, day(9)), // Friday's
+		{ID: uuid.New(), IngredientID: cream, Status: inventory.LotAvailable, Balance: 1000}, // bought without an order
 	}
 
 	got := aggregation.AtRisk(orders.BatchMove{From: day(7), To: day(10)}, lines, lots, pantryIngredients(), now)
@@ -118,27 +127,33 @@ func TestAtRisk_ExpiryBoundary(t *testing.T) {
 
 // A batch never warns of more than it needs: goods ordered or bought fresh
 // beyond the need were not bought for its orders, and stock is drawn only
-// up to what the batch counts on, from the lot that stops first.
+// up to what the batch counts on, from the lot that stops first. Cream that
+// arrived and was thrown away since is gone whatever the move.
 func TestAtRisk_NeverMoreThanNeeded(t *testing.T) {
 	lines := []aggregation.Line{
 		{IngredientID: butter, Needed: 300, UsableStock: 300, Ordered: 500, Status: aggregation.LineOrdered},
-		{IngredientID: cream, Needed: 200, Ordered: 150, Received: 1000, Status: aggregation.LineOrdered},
+		{IngredientID: cream, Needed: 200, UsableStock: 200, Ordered: 150, Received: 1000, Status: aggregation.LineOrdered},
 	}
 	// The newer lot expires first, so the batch's 300 g comes from it.
-	lots := []inventory.Lot{butterLot(1000, ptr(wib(8, 12, 0))), butterLot(400, ptr(wib(8, 6, 0)))}
+	lots := []inventory.Lot{butterLot(1000, ptr(wib(8, 12, 0))), butterLot(400, ptr(wib(8, 6, 0))), creamLot(1000, day(7))}
+	move := orders.BatchMove{From: day(7), To: day(9)}
 
-	got := aggregation.AtRisk(orders.BatchMove{From: day(7), To: day(9)}, lines, lots, pantryIngredients(), wib(6, 18, 0))
+	got := aggregation.AtRisk(move, lines, lots, pantryIngredients(), wib(6, 18, 0))
 
 	want := []string{
 		"2026-10-07→2026-10-09 Butter expires 300 g until 08 06:00",
-		"2026-10-07→2026-10-09 Krim segar ordered 150 ml",
-		"2026-10-07→2026-10-09 Krim segar fresh_only 50 ml",
+		"2026-10-07→2026-10-09 Krim segar fresh_only 200 ml",
 	}
 	if d := describe(got); !slices.Equal(d, want) {
 		t.Errorf("AtRisk() = %v, want %v", d, want)
 	}
-	if got := aggregation.AtRisk(orders.BatchMove{From: day(7), To: day(9)}, []aggregation.Line{{IngredientID: cream, Received: 500, Status: aggregation.LineReceived}}, nil, pantryIngredients(), wib(6, 18, 0)); len(got) != 0 {
+	noLongerNeeded := []aggregation.Line{{IngredientID: cream, Received: 500, Status: aggregation.LineReceived}}
+	if got := aggregation.AtRisk(move, noLongerNeeded, []inventory.Lot{creamLot(500, day(7))}, pantryIngredients(), wib(6, 18, 0)); len(got) != 0 {
 		t.Errorf("cream no longer needed: %v, want nothing", describe(got))
+	}
+	thrownAway := []aggregation.Line{{IngredientID: cream, Needed: 300, UsableStock: 300, Received: 300, Status: aggregation.LineReceived}}
+	if got := aggregation.AtRisk(move, thrownAway, nil, pantryIngredients(), wib(6, 18, 0)); len(got) != 0 {
+		t.Errorf("cream thrown away: %v, want nothing", describe(got))
 	}
 }
 

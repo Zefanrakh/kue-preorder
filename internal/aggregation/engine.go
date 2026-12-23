@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Zefanrakh/kue-preorder/internal/catalog"
+	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
@@ -35,9 +36,10 @@ type Catalog interface {
 }
 
 // Stock tells how much of each ingredient a batch made on date may count on
-// (§12); inventory.Reader implements it.
+// (§12): stock the batches share, and what was bought fresh for the batch
+// alone; inventory.Reader implements it.
 type Stock interface {
-	Usable(ctx context.Context, tenantID uuid.UUID, date clock.Date, ingredientIDs []uuid.UUID) (map[uuid.UUID]int64, error)
+	Usable(ctx context.Context, tenantID uuid.UUID, date clock.Date, ingredientIDs []uuid.UUID) (map[uuid.UUID]inventory.Count, error)
 }
 
 // Transactor runs a unit of work in one transaction; *db.DB implements it.
@@ -223,6 +225,9 @@ func (e *Engine) Recompute(ctx context.Context, tenant uuid.UUID, date clock.Dat
 // claim grows, RecomputeFrom takes it back from the later ones. Earlier
 // claims are subtracted whole even where they rest on lots that would not
 // last until date, which can only make a batch buy more, never less (§12).
+// What was bought fresh for this batch alone (Own, never) is not shared:
+// no other batch counts on it, so no earlier claim is taken from it, and an
+// earlier claim of such an ingredient rests on that batch's own lots.
 func (e *Engine) available(ctx context.Context, tenant uuid.UUID, date clock.Date, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	if len(ids) == 0 {
 		return map[uuid.UUID]int64{}, nil
@@ -236,8 +241,8 @@ func (e *Engine) available(ctx context.Context, tenant uuid.UUID, date clock.Dat
 		return nil, err
 	}
 	out := make(map[uuid.UUID]int64, len(usable))
-	for id, q := range usable {
-		out[id] = max(q-claimed[id], 0)
+	for id, c := range usable {
+		out[id] = max(c.Shared-claimed[id], 0) + c.Own
 	}
 	return out, nil
 }

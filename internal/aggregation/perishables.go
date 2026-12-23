@@ -96,13 +96,13 @@ func (p *Perishables) PerishablesAtRisk(ctx context.Context, tenant uuid.UUID, m
 //
 //   - its stock (UsableStock) is drawn from the lots that count for the
 //     batch now, those stopping soonest first, expired ones before the rest
-//     (drawStock): what expires by then, and what is still within its
-//     expiry but needs a new "masih bagus" check by then;
+//     (drawStock): what expires by then, what arrived for it of an
+//     ingredient always bought fresh (never), which counts for no other day
+//     (#92), and what is still within its expiry but needs a new "masih
+//     bagus" check by then;
 //   - goods ordered for it that have not arrived, up to what the stock
 //     leaves it needing: perishable, so a check made when they arrive runs
-//     out before a later day;
-//   - goods that arrived for it of an ingredient always bought fresh
-//     (never), up to what is left: they count for no other day.
+//     out before a later day, and bought fresh, for this batch alone.
 //
 // Ingredients that are not perishable never warn. Risks come by ingredient
 // name, then reason.
@@ -126,14 +126,11 @@ func AtRisk(move orders.BatchMove, lines []Line, lots []inventory.Lot, ingredien
 			}
 		}
 		stock := min(line.UsableStock, line.Needed)
-		expiring, lapsing := drawStock(stock, byIngredient[line.IngredientID], ing.LeftoverPolicy, move, now)
+		expiring, fresh, lapsing := drawStock(stock, byIngredient[line.IngredientID], ing.LeftoverPolicy, move, now)
 		risk(expiring.qty, orders.PerishableExpires, expiring.at)
 		risk(lapsing.qty, orders.PerishableCheckLapses, lapsing.at)
-		ordered := min(line.Ordered, max(line.Needed-stock, 0))
-		risk(ordered, orders.PerishableOrdered, nil)
-		if ing.LeftoverPolicy == catalog.LeftoverNever {
-			risk(min(line.Received, max(line.Needed-stock-ordered, 0)), orders.PerishableFreshOnly, nil)
-		}
+		risk(min(line.Ordered, max(line.Needed-stock, 0)), orders.PerishableOrdered, nil)
+		risk(fresh.qty, orders.PerishableFreshOnly, nil)
 	}
 	slices.SortStableFunc(out, func(x, y orders.PerishableRisk) int {
 		return cmp.Or(cmp.Compare(x.Name, y.Name), compareIDs(x.IngredientID, y.IngredientID))
@@ -156,17 +153,18 @@ func (s *share) add(qty int64, at time.Time) {
 }
 
 // drawStock splits qty, what a batch counts on from stock, into what
-// expires and what needs a new check before move.To ends. Stock is not
-// tied to lots (§11), so qty is drawn from the lots that count for the
-// batch now, those that expire first, then those whose check runs out
-// first, then the rest: the worst case, as §12 asks when in doubt. Stock no
-// lot backs any more (thrown away since the batch was computed) is gone
-// whatever the move, and is left out.
-func drawStock(qty int64, lots []inventory.Lot, policy catalog.LeftoverPolicy, move orders.BatchMove, now time.Time) (expiring, lapsing share) {
+// expires, what was bought fresh for the batch alone (never), and what
+// needs a new check before move.To ends. Stock is not tied to lots (§11),
+// so qty is drawn from the lots that count for the batch now, those that
+// never count again first (expired, or bought fresh for move.From), then
+// those whose check runs out first, then the rest: the worst case, as §12
+// asks when in doubt. Stock no lot backs any more (thrown away since the
+// batch was computed) is gone whatever the move, and is left out.
+func drawStock(qty int64, lots []inventory.Lot, policy catalog.LeftoverPolicy, move orders.BatchMove, now time.Time) (expiring, fresh, lapsing share) {
 	type candidate struct {
 		lot   inventory.Lot
 		lapse inventory.Lapse
-		rank  int // 0 expires, 1 needs a check, 2 lasts
+		rank  int // 0 never counts again, 1 needs a check, 2 lasts
 	}
 	var cs []candidate
 	for _, l := range lots {
@@ -176,7 +174,7 @@ func drawStock(qty int64, lots []inventory.Lot, policy catalog.LeftoverPolicy, m
 		c := candidate{lot: l, rank: 2}
 		if lapse, stops := inventory.LapseBy(l, policy, move.To); stops {
 			c.lapse, c.rank = lapse, 1
-			if lapse.Expires {
+			if lapse.Expires || lapse.FreshOnly {
 				c.rank = 0
 			}
 		}
@@ -191,11 +189,14 @@ func drawStock(qty int64, lots []inventory.Lot, policy catalog.LeftoverPolicy, m
 		}
 		take := min(qty, c.lot.Balance)
 		qty -= take
-		if c.rank == 0 {
+		switch {
+		case c.lapse.FreshOnly:
+			fresh.add(take, c.lapse.At)
+		case c.lapse.Expires:
 			expiring.add(take, c.lapse.At)
-		} else {
+		default:
 			lapsing.add(take, c.lapse.At)
 		}
 	}
-	return expiring, lapsing
+	return expiring, fresh, lapsing
 }
