@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** aturan jam ambil, cutoff belanja, dan jadwal satu order (`Settings.Plan`, M2.2), tawaran tanggal lain (`Suggest`, M2.3), setelan dan tanggal libur di CMS. Kalender publik storefront (`ShopScheduleService.GetShopSchedule`, M5.4, #60) memakai `Plan` yang sama.
+- **Posisi:** aturan jam ambil, cutoff belanja, dan jadwal satu order (`Settings.Plan`, M2.2), tawaran tanggal lain (`Suggest`, M2.3), setelan dan tanggal libur di CMS. Kalender publik storefront (`ShopScheduleService.GetShopSchedule`, M5.4, #60) memakai `Plan` yang sama. Setelan juga memuat jam untuk menjawab jadwal ulang (`RescheduleAnswerHours`, 1–72, default 12; #PR), yang dipakai `orders`.
 - **Berikutnya:** kalender di `web/` (M5, menunggu desain disetujui). Model kapasitas loyang dan oven menggantikan `daily_capacity_minutes` (§27), belum ada issue.
 - **Jebakan:** kalender memutuskan lewat `Plan`, bukan aturan sendiri (Traps 1), dan harus mencoba akhir menit jam tutup karena `Plan` membaca jam per menit (Traps 2). Jam ambil sebelum 04.00 melemahkan jaminan kalender (Traps 3).
 - **Menunggu keputusan:** tidak ada.
@@ -77,6 +77,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
+- 2026-12-23 · #PR · `Settings.RescheduleAnswerHours` (migrasi `00024`, 1–72, default 12 di Go) dan field proto aditif; `UpdateScheduleSettings` tanpa field itu mempertahankan nilai yang tersimpan (#99).
 - 2026-12-18 · #89 · `FormatInstant` diekspor untuk pesan jadwal ulang.
 - 2026-12-17 · #79 · `Plan` juga dipakai jadwal ulang massal (M6.1); tidak ada perubahan kode di modul ini.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).

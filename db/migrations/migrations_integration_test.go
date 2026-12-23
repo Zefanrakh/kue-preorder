@@ -333,3 +333,41 @@ func TestMigration23_CleanupMarksInOrder(t *testing.T) {
 		t.Error("an upload was purged without being deleted")
 	}
 }
+
+// A shop that changed its schedule settings before 00024 gets the 12 hours
+// to answer a move it had before (#99).
+func TestMigration24_KeepsTwelveHoursToAnswer(t *testing.T) {
+	url := dbtest.NewEmptyURL(t)
+	migrator, err := db.NewMigrator(url)
+	if err != nil {
+		t.Fatalf("NewMigrator() error = %v", err)
+	}
+	defer migrator.Close()
+	ctx := t.Context()
+	if _, err := migrator.UpTo(ctx, 23); err != nil {
+		t.Fatalf("UpTo(23) error = %v", err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `insert into schedule_settings (tenant_id, shopping_buffer_hours, pickup_window_start, pickup_window_end, updated_at)
+		values ($1, 8, '08:00', '16:00', now())`, dbtest.DefaultTenantID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := migrator.UpTo(ctx, 24); err != nil {
+		t.Fatalf("UpTo(24) error = %v", err)
+	}
+
+	var hours int
+	if err := conn.QueryRow(ctx, "select reschedule_answer_hours from schedule_settings where tenant_id = $1", dbtest.DefaultTenantID).Scan(&hours); err != nil || hours != 12 {
+		t.Errorf("hours to answer = %d, %v; want 12", hours, err)
+	}
+	for _, bad := range []int{0, 73} {
+		if _, err := conn.Exec(ctx, "update schedule_settings set reschedule_answer_hours = $1", bad); err == nil {
+			t.Errorf("%d hours to answer were stored", bad)
+		}
+	}
+}

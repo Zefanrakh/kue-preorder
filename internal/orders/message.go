@@ -34,8 +34,9 @@ func notWaiting(code string) error {
 }
 
 // MoveMessages returns the apology for the last move of each order, by its
-// code. The first message for a move starts the customer's
-// RescheduleAnswerWithin to answer; asked again, it keeps that deadline, so
+// code. The first message for a move starts the customer's time to answer,
+// the tenant's RescheduleAnswerHours (scheduling.Settings, #99); asked again,
+// it keeps that deadline, so
 // the same words go out however often the owner taps. An order whose move
 // has an answer, or that was never moved, refuses them all. Owner only, like
 // the move.
@@ -49,6 +50,11 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
+	settings, err := a.schedules.Settings(ctx, p.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	within := settings.RescheduleAnswerWithin()
 	now := a.clock.Now()
 	out := make([]MoveMessage, 0, len(codes))
 	err = a.tx.Tx(ctx, func(ctx context.Context) error {
@@ -63,14 +69,14 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 			if err != nil {
 				return err
 			}
-			if err := askable(o, m, now); err != nil {
+			if err := askable(o, m, now, within); err != nil {
 				return err
 			}
 			moves[i] = *m
 		}
 		for i, o := range list {
 			m := moves[i]
-			by, ok, err := a.repo.Notify(ctx, p.TenantID, m.ID, now, answerBy(o, now))
+			by, ok, err := a.repo.Notify(ctx, p.TenantID, m.ID, now, answerBy(o, now, within))
 			if err != nil {
 				return err
 			}
@@ -98,7 +104,7 @@ func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage
 // askable says why the customer of o cannot be asked about move m: there is
 // nothing to ask, the time to answer is over, or the cake is being made and
 // can no longer be given up.
-func askable(o Order, m *OrderMove, now time.Time) error {
+func askable(o Order, m *OrderMove, now time.Time, within time.Duration) error {
 	switch {
 	case m == nil || m.Answer != MovePending || o.Status.Terminal():
 		return notWaiting(o.Code)
@@ -106,18 +112,18 @@ func askable(o Order, m *OrderMove, now time.Time) error {
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Batas menjawab pesanan " + o.Code + " sudah lewat; jadwal barunya dianggap disetujui."}
 	case o.Status != AwaitingDP && o.Status != Confirmed:
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Pesanan " + o.Code + " sudah diproduksi, jadi tidak bisa dibatalkan lagi."}
-	case o.Payment == payments.DPPaid && !answerBy(o, now).After(now):
+	case o.Payment == payments.DPPaid && !answerBy(o, now, within).After(now):
 		return &apperr.PreconditionError{Reason: "not_waiting", Message: "Tenggat pelunasan pesanan " + o.Code + " sudah lewat."}
 	}
 	return nil
 }
 
-// answerBy is the customer's deadline for a message sent at now: the time
-// RescheduleAnswerWithin gives, to the whole minute the text shows, but never
-// after the balance is due. The terms forfeit an unpaid DP at that deadline,
+// answerBy is the customer's deadline for a message sent at now: within
+// after it, to the whole minute the text shows, but never after the balance
+// is due. The terms forfeit an unpaid DP at that deadline,
 // and a customer still entitled to everything back must have decided by then.
-func answerBy(o Order, now time.Time) time.Time {
-	by := now.Add(RescheduleAnswerWithin).Truncate(time.Minute)
+func answerBy(o Order, now time.Time, within time.Duration) time.Time {
+	by := now.Add(within).Truncate(time.Minute)
 	if o.Payment == payments.DPPaid && o.BalanceDueAt.Before(by) {
 		by = o.BalanceDueAt
 	}

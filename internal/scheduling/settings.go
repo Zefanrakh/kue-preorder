@@ -65,14 +65,31 @@ type Settings struct {
 	DailyCapacityMinutes *int32
 	// Customers pick up between PickupStart and PickupEnd, both included.
 	PickupStart, PickupEnd TimeOfDay
+	// RescheduleAnswerHours is how long a customer has to answer a move
+	// before silence counts as yes (§16), from the first message about it.
+	RescheduleAnswerHours int32
 	// UpdatedAt is zero while the defaults are in use.
 	UpdatedAt time.Time
 }
 
 // DefaultSettings are the rules of a tenant that has not changed any (§27):
-// shop 12 hours before production, pick up 09.00 to 17.00, no daily limit.
+// shop 12 hours before production, pick up 09.00 to 17.00, no daily limit,
+// 12 hours to answer a move.
 func DefaultSettings() Settings {
-	return Settings{ShoppingBufferHours: 12, PickupStart: 9 * 60, PickupEnd: 17 * 60}
+	return Settings{ShoppingBufferHours: 12, PickupStart: 9 * 60, PickupEnd: 17 * 60, RescheduleAnswerHours: 12}
+}
+
+// The bounds of RescheduleAnswerHours (#99): at least an hour, for the
+// customer to read the message and answer; at most three days, so the
+// kitchen knows soon who comes on the new day.
+const (
+	MinRescheduleAnswerHours = 1
+	MaxRescheduleAnswerHours = 72
+)
+
+// RescheduleAnswerWithin is RescheduleAnswerHours as a duration.
+func (s Settings) RescheduleAnswerWithin() time.Duration {
+	return time.Duration(s.RescheduleAnswerHours) * time.Hour
 }
 
 func (s Settings) validate() error {
@@ -82,6 +99,8 @@ func (s Settings) validate() error {
 	f.Check(s.PickupStart >= 0 && s.PickupStart < 24*60, "pickup_window_start", "Jam mulai pengambilan tidak valid.")
 	f.Check(s.PickupEnd >= 0 && s.PickupEnd < 24*60, "pickup_window_end", "Jam akhir pengambilan tidak valid.")
 	f.Check(s.PickupStart < s.PickupEnd, "pickup_window_end", "Jam akhir pengambilan harus setelah jam mulai.")
+	f.Check(s.RescheduleAnswerHours >= MinRescheduleAnswerHours && s.RescheduleAnswerHours <= MaxRescheduleAnswerHours,
+		"reschedule_answer_hours", "Batas menjawab jadwal ulang 1 sampai 72 jam.")
 	return f.Err()
 }
 

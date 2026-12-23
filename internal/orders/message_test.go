@@ -8,6 +8,7 @@ import (
 
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
+	"github.com/Zefanrakh/kue-preorder/internal/scheduling"
 )
 
 // The apology says what moved, why, what happens to the money, and until
@@ -110,7 +111,7 @@ func TestAutomation_AcceptUnanswered(t *testing.T) {
 	if _, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code}); err != nil {
 		t.Fatal(err)
 	}
-	o.clock.Advance(orders.RescheduleAnswerWithin - time.Minute)
+	o.clock.Advance(scheduling.DefaultSettings().RescheduleAnswerWithin() - time.Minute)
 	if n, _ := o.auto.AcceptUnanswered(t.Context(), tenant); n != 0 {
 		t.Errorf("a minute early: %d accepted", n)
 	}
@@ -143,9 +144,30 @@ func TestAutomation_AcceptUnanswered(t *testing.T) {
 	if _, err := o.admin.Cancel(t.Context(), other.Code, orders.CancelRequest{Mode: orders.CancelRefund, Reason: "r", RefundReference: "r"}); err != nil {
 		t.Fatal(err)
 	}
-	o.clock.Advance(orders.RescheduleAnswerWithin)
+	o.clock.Advance(scheduling.DefaultSettings().RescheduleAnswerWithin())
 	if n, _ := o.auto.AcceptUnanswered(t.Context(), tenant); n != 0 || o.repo.latest[other.ID].Answer != orders.MovePending {
 		t.Errorf("an ended order's move was accepted (%d)", n)
+	}
+}
+
+// The time to answer is the shop's setting (#99): 24 hours from the first
+// message here. A later change of the setting leaves a deadline already set
+// alone; the next move gets the new hours.
+func TestMoveMessages_WindowFromSettings(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	o.schedules.settings.RescheduleAnswerHours = 24
+	o.reschedule(t, o.later(2, o.pay(t, 49500))) // the balance is due Thursday 19.30
+	o.clock.Advance(3 * time.Hour)
+
+	got, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+
+	if err != nil || !got[0].RespondBy.Equal(wib(6, 13, 0)) || !strings.Contains(got[0].Text, "sampai Selasa, 6 Oktober 2026 pukul 13.00 WIB") {
+		t.Fatalf("MoveMessages() = %+v, %v; want 24 hours to answer", got, err)
+	}
+	o.schedules.settings.RescheduleAnswerHours = 1
+	again, err := o.admin.MoveMessages(t.Context(), []string{o.order.Code})
+	if err != nil || !again[0].RespondBy.Equal(wib(6, 13, 0)) {
+		t.Errorf("asked again after the setting changed: %+v, %v; want the first deadline", again, err)
 	}
 }
 

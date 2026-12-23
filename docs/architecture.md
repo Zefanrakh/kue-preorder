@@ -510,6 +510,7 @@ schedule_settings ( tenant_id primary key,
                     shopping_buffer_hours int,     -- 0..168; waktu belanja sebelum produksi
                     daily_capacity_minutes int null,   -- 1..1440; null = tidak dibatasi
                     pickup_window_start time, pickup_window_end time,   -- jam dinding WIB, start < end
+                    reschedule_answer_hours int,   -- 1..72; jam untuk menjawab jadwal ulang (#99, §16)
                     updated_at timestamptz )
 closed_dates ( id, tenant_id, date date, reason text, created_at,   -- ibu libur / hari raya
                unique (tenant_id, date) )
@@ -1227,7 +1228,8 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 
 **Pesan dan setuju otomatis** (sejak M6.3):
 - `GetRescheduleMessages` (owner) memberi teks permintaan maaf dan tautan `wa.me` per pesanan, untuk dikirim owner dari aplikasi WhatsApp sampai Cloud API siap.
-- **Waktu 12 jam dihitung sejak pesan pertama dibuat**, bukan sejak pesanannya dipindah (`notified_at`, `respond_by`), dibulatkan ke menit seperti di teksnya. Pelanggan yang belum diberi tahu tidak pernah dianggap setuju. Pesan yang diminta lagi memakai batas waktu yang sama.
+- **Waktu menjawab** adalah setelan toko `reschedule_answer_hours` (default 12 jam, 1–72; `ScheduleAdminService`, sejak #99), dibaca saat pesan pertama dibuat. Setelan yang diubah sesudahnya tidak mengubah batas yang sudah dibuat. Paling sedikit 1 jam, supaya pelanggan sempat membaca dan menjawab; paling lama 3 hari, supaya dapur cepat tahu siapa yang datang di tanggal baru.
+- **Waktu itu dihitung sejak pesan pertama dibuat**, bukan sejak pesanannya dipindah (`notified_at`, `respond_by`), dibulatkan ke menit seperti di teksnya. Pelanggan yang belum diberi tahu tidak pernah dianggap setuju. Pesan yang diminta lagi memakai batas waktu yang sama.
 - **Batas menjawab tidak pernah lewat dari tenggat pelunasan** pesanan yang baru membayar DP. Kalau lewat, DP bisa hangus padahal pesannya masih menjanjikan refund penuh. Pesan ditolak (`not_waiting`) kalau tenggat itu sudah lewat, kalau batas menjawab sudah lewat, atau kalau kuenya sudah diproduksi.
 - Job `reschedule-auto-accept` tiap menit mencatat `auto_accepted` untuk jadwal ulang yang lewat batas tanpa jawaban, kecuali pesanannya sudah berakhir. Jawaban setelah batas ditolak (`answer_too_late`).
 
@@ -1240,7 +1242,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 - **Terima jadwal baru**, atau
 - **Batalkan dan refund penuh** (termasuk DP).
 
-Kalau tidak ada jawaban dalam 12 jam (`orders.RescheduleAnswerWithin`, disebutkan di pesan; belum bisa diubah di CMS), dianggap setuju. Tenggat pelunasan ikut bergeser bersama jadwal produksi.
+Kalau tidak ada jawaban dalam waktu yang diatur owner (`reschedule_answer_hours`, default 12 jam, disebutkan di pesan), dianggap setuju. Tenggat pelunasan ikut bergeser bersama jadwal produksi.
 
 **Template permintaan maaf**: `jadwal_ulang` di `docs/whatsapp-templates.md` (no. 9). Pelanggan membalas SETUJU atau BATAL, karena tombol bertautan butuh domain toko yang belum ada.
 
@@ -1580,7 +1582,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | `dp_min_percent` | 50%, dan minimal menutup estimasi biaya bahan |
 | Tenggat pelunasan | 12 jam sebelum produksi dimulai |
 | Masa berlaku tagihan DP | 3 jam, dan tidak pernah setelah cutoff belanja (§15) |
-| Jawaban jadwal ulang | Otomatis setuju setelah 12 jam tanpa balasan |
+| Jawaban jadwal ulang | Otomatis setuju setelah 12 jam tanpa balasan (`reschedule_answer_hours`, 1–72 jam, sejak #99) |
 | Selisih ongkir | Ditanggung toko |
 | Cek stok | Hasil cek berlaku 24 jam |
 | Kapasitas harian ibu | Tidak dibatasi; model loyang dan oven dirancang setelah M3 (lihat "Masih terbuka") |

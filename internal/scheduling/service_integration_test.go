@@ -68,14 +68,14 @@ func TestService_Settings(t *testing.T) {
 	}
 
 	limit := int32(300)
-	want := scheduling.Settings{ShoppingBufferHours: 8, DailyCapacityMinutes: &limit, PickupStart: 7*60 + 30, PickupEnd: 20 * 60}
+	want := scheduling.Settings{ShoppingBufferHours: 8, DailyCapacityMinutes: &limit, PickupStart: 7*60 + 30, PickupEnd: 20 * 60, RescheduleAnswerHours: 24}
 	saved, err := boss.UpdateSettings(ctx, want)
 	noErr(t, err)
 	got, err = boss.Settings(ctx)
 	noErr(t, err)
 	for _, s := range []scheduling.Settings{saved, got} {
 		if s.ShoppingBufferHours != 8 || s.DailyCapacityMinutes == nil || *s.DailyCapacityMinutes != 300 ||
-			s.PickupStart.String() != "07:30" || s.PickupEnd.String() != "20:00" || !s.UpdatedAt.Equal(monday10) {
+			s.PickupStart.String() != "07:30" || s.PickupEnd.String() != "20:00" || s.RescheduleAnswerHours != 24 || !s.UpdatedAt.Equal(monday10) {
 			t.Errorf("settings = %+v, want what was saved, stamped now", s)
 		}
 	}
@@ -98,7 +98,7 @@ func TestService_SettingsValidation(t *testing.T) {
 	})
 
 	fields, _ := validationFields(t, err)
-	for _, f := range []string{"shopping_buffer_hours", "daily_capacity_minutes", "pickup_window_end"} {
+	for _, f := range []string{"shopping_buffer_hours", "daily_capacity_minutes", "pickup_window_end", "reschedule_answer_hours"} {
 		if fields[f] == "" {
 			t.Errorf("fields = %v, want %s", fields, f)
 		}
