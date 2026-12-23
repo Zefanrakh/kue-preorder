@@ -17,6 +17,7 @@ import (
 	identitypg "github.com/Zefanrakh/kue-preorder/internal/identity/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	inventorypg "github.com/Zefanrakh/kue-preorder/internal/inventory/postgres"
+	"github.com/Zefanrakh/kue-preorder/internal/media"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	orderspg "github.com/Zefanrakh/kue-preorder/internal/orders/postgres"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
@@ -76,13 +77,19 @@ func placed(t *testing.T, d *db.DB, at time.Time) orders.Order {
 }
 
 // start runs the worker as main wires it, with the clock at now, until the
-// test ends.
+// test ends; without Storage, as without SUPABASE_SECRET_KEY.
 func start(t *testing.T, d *db.DB, now time.Time) *outbox.Publisher {
+	t.Helper()
+	return startWith(t, d, now, nil)
+}
+
+// startWith is start with store as Supabase Storage.
+func startWith(t *testing.T, d *db.DB, now time.Time, store media.Store) *outbox.Publisher {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
 	tenants, err := identity.ResolveSingleTenant(ctx, identitypg.NewRepository(d))
 	noErr(t, err)
-	client, publisher, err := wire(d, tenants, payments.DevProvider{}, clock.NewFake(now), slog.New(slog.DiscardHandler), sdktrace.NewTracerProvider())
+	client, publisher, err := wire(d, tenants, payments.DevProvider{}, store, clock.NewFake(now), slog.New(slog.DiscardHandler), sdktrace.NewTracerProvider())
 	noErr(t, err)
 	noErr(t, client.Start(ctx))
 	t.Cleanup(func() {

@@ -36,12 +36,18 @@ type Service struct {
 	repo       Repository
 	principals PrincipalSource
 	photos     Photos
+	tx         Transactor
 	clock      clock.Clock
 }
 
+// Transactor runs a unit of work in one transaction; *db.DB implements it.
+type Transactor interface {
+	Tx(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
 // NewService returns a Service storing through repo.
-func NewService(repo Repository, principals PrincipalSource, photos Photos, clk clock.Clock) *Service {
-	return &Service{repo: repo, principals: principals, photos: photos, clock: clk}
+func NewService(repo Repository, principals PrincipalSource, photos Photos, tx Transactor, clk clock.Clock) *Service {
+	return &Service{repo: repo, principals: principals, photos: photos, tx: tx, clock: clk}
 }
 
 // authorize returns the caller if they hold one of roles. It returns
@@ -77,10 +83,15 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 	if err := in.validate(); err != nil {
 		return Product{}, err
 	}
-	if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
-		return Product{}, err
-	}
-	return s.repo.CreateProduct(ctx, p.TenantID, in, s.clock.Now())
+	var out Product
+	err = s.tx.Tx(ctx, func(ctx context.Context) error {
+		if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
+			return err
+		}
+		out, err = s.repo.CreateProduct(ctx, p.TenantID, in, s.clock.Now())
+		return err
+	})
+	return out, err
 }
 
 // UpdateProduct replaces a product's editable fields. Owners only.
@@ -93,14 +104,21 @@ func (s *Service) UpdateProduct(ctx context.Context, id uuid.UUID, in ProductInp
 	if err := in.validate(); err != nil {
 		return Product{}, err
 	}
-	if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
-		return Product{}, err
-	}
-	return s.repo.UpdateProduct(ctx, p.TenantID, id, in, s.clock.Now())
+	var out Product
+	err = s.tx.Tx(ctx, func(ctx context.Context) error {
+		if err := s.checkPhoto(ctx, p.TenantID, in.ImagePath); err != nil {
+			return err
+		}
+		out, err = s.repo.UpdateProduct(ctx, p.TenantID, id, in, s.clock.Now())
+		return err
+	})
+	return out, err
 }
 
 // checkPhoto accepts no photo, or a product photo uploaded to the tenant
 // (§9.10). Anything else would show another shop's photo, or none at all.
+// It runs in the transaction that writes the path: the upload stays held
+// until it commits, so the photo cleanup cannot delete it meanwhile (#96).
 func (s *Service) checkPhoto(ctx context.Context, tenantID uuid.UUID, path string) error {
 	if path == "" {
 		return nil

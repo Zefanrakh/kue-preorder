@@ -118,6 +118,13 @@ func NewReader(repo Repository) *Reader {
 	return &Reader{repo: repo}
 }
 
+// ProductPhotosInUse returns which of paths a product of the tenant shows,
+// active or not, in the caller's transaction; the photo cleanup keeps those
+// (media.InUse, #96).
+func (r *Reader) ProductPhotosInUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error) {
+	return r.repo.ProductPhotosInUse(ctx, tenantID, paths)
+}
+
 // ComponentUses returns the components of the variants (level 1 of §11), in
 // (variant, component) order.
 func (r *Reader) ComponentUses(ctx context.Context, tenantID uuid.UUID, variantIDs []uuid.UUID) ([]ComponentUse, error) {

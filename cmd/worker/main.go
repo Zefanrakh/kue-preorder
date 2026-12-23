@@ -28,6 +28,9 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	inventorypg "github.com/Zefanrakh/kue-preorder/internal/inventory/postgres"
 	inventoryworker "github.com/Zefanrakh/kue-preorder/internal/inventory/worker"
+	"github.com/Zefanrakh/kue-preorder/internal/media"
+	mediapg "github.com/Zefanrakh/kue-preorder/internal/media/postgres"
+	mediaworker "github.com/Zefanrakh/kue-preorder/internal/media/worker"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	orderspg "github.com/Zefanrakh/kue-preorder/internal/orders/postgres"
 	ordersworker "github.com/Zefanrakh/kue-preorder/internal/orders/worker"
@@ -107,7 +110,11 @@ func work(ctx context.Context, cfg config.Config, logger *slog.Logger, tp trace.
 	if err != nil {
 		return err
 	}
-	client, publisher, err := wire(database, tenants, provider, clock.Real{}, logger, tp)
+	store := app.PhotoStore(cfg)
+	if store == nil {
+		logger.Info("photo cleanup off: SUPABASE_SECRET_KEY is not set")
+	}
+	client, publisher, err := wire(database, tenants, provider, store, clock.Real{}, logger, tp)
 	if err != nil {
 		return err
 	}
@@ -135,7 +142,7 @@ func work(ctx context.Context, cfg config.Config, logger *slog.Logger, tp trace.
 // wire assembles the jobs over database as production runs them; like the
 // api's wire, it is a composition root and may join modules to each other's
 // postgres packages (§5).
-func wire(database *db.DB, tenants identity.TenantResolver, provider payments.Provider, clk clock.Clock, logger *slog.Logger, tp trace.TracerProvider) (*river.Client[pgx.Tx], *outbox.Publisher, error) {
+func wire(database *db.DB, tenants identity.TenantResolver, provider payments.Provider, store media.Store, clk clock.Clock, logger *slog.Logger, tp trace.TracerProvider) (*river.Client[pgx.Tx], *outbox.Publisher, error) {
 	ordersRepo := orderspg.NewRepository(database)
 	paymentsRepo := paymentspg.NewRepository(database)
 	automation := orders.NewAutomation(orders.AutomationDeps{
@@ -154,14 +161,22 @@ func wire(database *db.DB, tenants identity.TenantResolver, provider payments.Pr
 	ordersworker.Register(workers, ordersworker.Deps{Automation: automation, Tenants: tenants, Logger: logger})
 	aggregationworker.Register(workers, aggregationworker.Deps{Engine: engine, Tenants: tenants, Logger: logger})
 	inventoryworker.Register(workers, inventoryworker.Deps{Stock: stock, Tenants: tenants, Logger: logger})
-	client, err := jobs.NewClient(database, jobs.Config{
-		Workers: workers, Periodic: slices.Concat(ordersworker.Periodic(), inventoryworker.Periodic(), aggregationworker.Periodic()),
-		Logger: logger, TracerProvider: tp,
-	})
+	periodic := slices.Concat(ordersworker.Periodic(), inventoryworker.Periodic(), aggregationworker.Periodic())
+	subscriptions := jobs.Merge(ordersworker.Subscriptions(), aggregationworker.Subscriptions())
+	// The photo cleanup deletes from Storage, so it runs only with a key.
+	if store != nil {
+		cleaner := media.NewCleaner(media.CleanerDeps{
+			Repo: mediapg.NewRepository(database), Store: store, Photos: catalogReader.ProductPhotosInUse,
+			Proofs: payments.NewProofs(paymentsRepo).InUse, Tx: database, Clock: clk, Logger: logger,
+		})
+		mediaworker.Register(workers, mediaworker.Deps{Cleaner: cleaner, Tenants: tenants, Logger: logger})
+		periodic = append(periodic, mediaworker.Periodic()...)
+		subscriptions = jobs.Merge(subscriptions, mediaworker.Subscriptions())
+	}
+	client, err := jobs.NewClient(database, jobs.Config{Workers: workers, Periodic: periodic, Logger: logger, TracerProvider: tp})
 	if err != nil {
 		return nil, nil, err
 	}
-	subscriptions := jobs.Merge(ordersworker.Subscriptions(), aggregationworker.Subscriptions())
 	publisher := outbox.NewPublisher(database, jobs.Dispatcher(client, subscriptions, logger), clk, logger)
 	return client, publisher, nil
 }

@@ -64,11 +64,11 @@ type caller struct {
 
 func (c caller) service(d *db.DB) *catalog.Service {
 	p := identity.Principal{AuthUserID: c.user, TenantID: c.tenant, Roles: c.roles}
-	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{}, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{}, d, clock.NewFake(now))
 }
 
 func anonymous(d *db.DB) *catalog.Service {
-	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, photos{}, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, photos{}, d, clock.NewFake(now))
 }
 
 func owner(tenant uuid.UUID) caller {

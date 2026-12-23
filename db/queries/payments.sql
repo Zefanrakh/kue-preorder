@@ -76,3 +76,9 @@ set fixed_idr = excluded.fixed_idr, rate_bps = excluded.rate_bps, vat_included =
 -- name: DeletePaymentMethodFee :execrows
 delete from payment_method_fees
 where tenant_id = sqlc.arg(tenant_id) and method = sqlc.arg(method);
+
+-- name: ProofsInUse :many
+-- Which of paths a payment of the tenant keeps as its proof (#96): a manual
+-- payment or a refund paid by hand. The photo cleanup never deletes those.
+select distinct (raw ->> 'proof_path')::text from payments
+where tenant_id = sqlc.arg(tenant_id) and raw ->> 'proof_path' = any(sqlc.arg(paths)::text[]);

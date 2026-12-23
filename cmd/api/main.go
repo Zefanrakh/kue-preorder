@@ -56,7 +56,6 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/log"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/ratelimit"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/rpctext"
-	"github.com/Zefanrakh/kue-preorder/internal/platform/storage"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/telemetry"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/webhook"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/whatsapp"
@@ -142,7 +141,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger, tel *tel
 	if err != nil {
 		return err
 	}
-	deps := wire(database, identity.NewService(identityRepo, tenants), tenants, provider, photoStore(cfg), clock.Real{}, logger)
+	deps := wire(database, identity.NewService(identityRepo, tenants), tenants, provider, app.PhotoStore(cfg), clock.Real{}, logger)
 	deps.tracerProvider = tel.TracerProvider()
 	deps.verifier = identity.NewTokenVerifier(keys, cfg.AuthIssuer(), clock.Real{})
 	deps.limiter = ratelimit.New(clock.Real{}, rateLimits)
@@ -191,7 +190,7 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		staff: identity.NewStaffService(identity.StaffDeps{
 			Repo: identitypg.NewStaffRepository(database), Identity: identitySvc, Tx: database, Clock: clk,
 		}),
-		catalog:      catalog.NewService(catalogRepo, identitySvc, photos, clk),
+		catalog:      catalog.NewService(catalogRepo, identitySvc, photos, database, clk),
 		media:        photos,
 		storefront:   catalog.NewStorefront(catalogRepo, tenants),
 		scheduling:   scheduling.NewService(schedulingRepo, identitySvc, orders.NewReader(ordersRepo), clk),
@@ -223,16 +222,6 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		}),
 		db: database,
 	}
-}
-
-// photoStore is Supabase Storage when its key is set (§9.10). Without it,
-// uploads and proof links are Unavailable; config.Load requires the key in
-// production.
-func photoStore(cfg config.Config) media.Store {
-	if !cfg.HasStorage() {
-		return nil
-	}
-	return storage.New(storage.Config{URL: cfg.SupabaseURL, Key: cfg.SupabaseSecretKey}, nil)
 }
 
 // sendSMSHook serves Supabase Auth's Send SMS hook when its secret is set

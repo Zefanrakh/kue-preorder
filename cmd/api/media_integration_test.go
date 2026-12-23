@@ -41,6 +41,13 @@ type memStore struct {
 	hold, entered chan struct{}
 }
 
+func (m *memStore) Delete(_ context.Context, bucket, path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.objects, bucket+"/"+path)
+	return nil
+}
+
 func (m *memStore) Put(_ context.Context, bucket, path, contentType, _ string, _ []byte) error {
 	m.mu.Lock()
 	hold, entered := m.hold, m.entered

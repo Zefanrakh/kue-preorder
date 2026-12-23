@@ -299,3 +299,9 @@ set story          = excluded.story,
     whatsapp_phone = excluded.whatsapp_phone,
     updated_at     = excluded.updated_at
 returning *;
+
+-- name: ProductPhotosInUse :many
+-- Which of paths a product of the tenant shows (#96): the photo cleanup
+-- never deletes those. Inactive products count: they may come back.
+select distinct image_path::text from products
+where tenant_id = sqlc.arg(tenant_id) and image_path = any(sqlc.arg(paths)::text[]);

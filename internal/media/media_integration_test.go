@@ -42,11 +42,22 @@ type put struct {
 // fakeStore stands in for Supabase Storage; platform/storage tests the real
 // client.
 type fakeStore struct {
-	mu     sync.Mutex
-	puts   []put
-	signed []string // bucket/path
-	ttl    time.Duration
-	err    error
+	mu      sync.Mutex
+	puts    []put
+	signed  []string // bucket/path
+	deleted []string // bucket/path
+	ttl     time.Duration
+	err     error
+}
+
+func (f *fakeStore) Delete(_ context.Context, bucket, path string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.deleted = append(f.deleted, bucket+"/"+path)
+	return nil
 }
 
 func (f *fakeStore) Put(_ context.Context, bucket, path, contentType, cacheControl string, body []byte) error {

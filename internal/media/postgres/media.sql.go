@@ -42,22 +42,211 @@ func (q *Queries) AddUpload(ctx context.Context, arg AddUploadParams) error {
 	return err
 }
 
-const uploadExists = `-- name: UploadExists :one
-select exists (
-    select 1 from uploads
-    where tenant_id = $1 and purpose = $2 and path = $3
-)
+const deletedUpload = `-- name: DeletedUpload :one
+select deleted_at, purged_at from uploads
+where tenant_id = $1 and purpose = $2 and path = $3
 `
 
-type UploadExistsParams struct {
+type DeletedUploadParams struct {
 	TenantID uuid.UUID
 	Purpose  string
 	Path     string
 }
 
-func (q *Queries) UploadExists(ctx context.Context, arg UploadExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, uploadExists, arg.TenantID, arg.Purpose, arg.Path)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+type DeletedUploadRow struct {
+	DeletedAt *time.Time
+	PurgedAt  *time.Time
+}
+
+// Whether an upload is marked deleted, and when its object was purged.
+func (q *Queries) DeletedUpload(ctx context.Context, arg DeletedUploadParams) (DeletedUploadRow, error) {
+	row := q.db.QueryRow(ctx, deletedUpload, arg.TenantID, arg.Purpose, arg.Path)
+	var i DeletedUploadRow
+	err := row.Scan(&i.DeletedAt, &i.PurgedAt)
+	return i, err
+}
+
+const liveUploads = `-- name: LiveUploads :many
+select purpose, path, created_at, unreferenced_since from uploads
+where tenant_id = $1 and deleted_at is null
+order by created_at, path
+`
+
+type LiveUploadsRow struct {
+	Purpose           string
+	Path              string
+	CreatedAt         time.Time
+	UnreferencedSince *time.Time
+}
+
+// The uploads not deleted, oldest first.
+func (q *Queries) LiveUploads(ctx context.Context, tenantID uuid.UUID) ([]LiveUploadsRow, error) {
+	rows, err := q.db.Query(ctx, liveUploads, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveUploadsRow{}
+	for rows.Next() {
+		var i LiveUploadsRow
+		if err := rows.Scan(
+			&i.Purpose,
+			&i.Path,
+			&i.CreatedAt,
+			&i.UnreferencedSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockLiveUpload = `-- name: LockLiveUpload :one
+select path from uploads
+where tenant_id = $1 and purpose = $2 and path = $3
+  and deleted_at is null
+for share
+`
+
+type LockLiveUploadParams struct {
+	TenantID uuid.UUID
+	Purpose  string
+	Path     string
+}
+
+// An upload that may still be used, held with a share lock until the
+// transaction ends: the cleanup cannot delete it meanwhile, and once the
+// cleanup has, the row no longer matches (#96).
+func (q *Queries) LockLiveUpload(ctx context.Context, arg LockLiveUploadParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockLiveUpload, arg.TenantID, arg.Purpose, arg.Path)
+	var path string
+	err := row.Scan(&path)
+	return path, err
+}
+
+const lockUnreferenced = `-- name: LockUnreferenced :one
+select path from uploads
+where tenant_id = $1 and purpose = $2 and path = $3
+  and deleted_at is null and unreferenced_since <= $4
+for update
+`
+
+type LockUnreferencedParams struct {
+	TenantID uuid.UUID
+	Purpose  string
+	Path     string
+	Cutoff   *time.Time
+}
+
+// An upload unreferenced since before cutoff, held until the transaction
+// ends, for the cleanup to check once more and delete.
+func (q *Queries) LockUnreferenced(ctx context.Context, arg LockUnreferencedParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockUnreferenced,
+		arg.TenantID,
+		arg.Purpose,
+		arg.Path,
+		arg.Cutoff,
+	)
+	var path string
+	err := row.Scan(&path)
+	return path, err
+}
+
+const markDeleted = `-- name: MarkDeleted :execrows
+update uploads set deleted_at = $1
+where tenant_id = $2 and purpose = $3 and path = $4
+  and deleted_at is null and unreferenced_since is not null
+`
+
+type MarkDeletedParams struct {
+	Now      *time.Time
+	TenantID uuid.UUID
+	Purpose  string
+	Path     string
+}
+
+func (q *Queries) MarkDeleted(ctx context.Context, arg MarkDeletedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markDeleted,
+		arg.Now,
+		arg.TenantID,
+		arg.Purpose,
+		arg.Path,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markPurged = `-- name: MarkPurged :exec
+update uploads set purged_at = $1
+where tenant_id = $2 and purpose = $3 and path = $4
+  and deleted_at is not null and purged_at is null
+`
+
+type MarkPurgedParams struct {
+	Now      *time.Time
+	TenantID uuid.UUID
+	Purpose  string
+	Path     string
+}
+
+func (q *Queries) MarkPurged(ctx context.Context, arg MarkPurgedParams) error {
+	_, err := q.db.Exec(ctx, markPurged,
+		arg.Now,
+		arg.TenantID,
+		arg.Purpose,
+		arg.Path,
+	)
+	return err
+}
+
+const markReferenced = `-- name: MarkReferenced :execrows
+update uploads set unreferenced_since = null
+where tenant_id = $1 and purpose = $2 and path = any($3::text[])
+  and deleted_at is null and unreferenced_since is not null
+`
+
+type MarkReferencedParams struct {
+	TenantID uuid.UUID
+	Purpose  string
+	Paths    []string
+}
+
+func (q *Queries) MarkReferenced(ctx context.Context, arg MarkReferencedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markReferenced, arg.TenantID, arg.Purpose, arg.Paths)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markUnreferenced = `-- name: MarkUnreferenced :execrows
+update uploads set unreferenced_since = $1
+where tenant_id = $2 and purpose = $3 and path = any($4::text[])
+  and deleted_at is null and unreferenced_since is null
+`
+
+type MarkUnreferencedParams struct {
+	Now      *time.Time
+	TenantID uuid.UUID
+	Purpose  string
+	Paths    []string
+}
+
+func (q *Queries) MarkUnreferenced(ctx context.Context, arg MarkUnreferencedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markUnreferenced,
+		arg.Now,
+		arg.TenantID,
+		arg.Purpose,
+		arg.Paths,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

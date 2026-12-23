@@ -12,6 +12,9 @@ import (
 // foreign-key clashes come back as *ValidationError naming the field.
 type Repository interface {
 	ListProducts(ctx context.Context, tenantID uuid.UUID) ([]Product, error)
+	// ProductPhotosInUse returns which of paths a product of the tenant
+	// shows, active or not.
+	ProductPhotosInUse(ctx context.Context, tenantID uuid.UUID, paths []string) ([]string, error)
 	CreateProduct(ctx context.Context, tenantID uuid.UUID, in ProductInput, at time.Time) (Product, error)
 	UpdateProduct(ctx context.Context, tenantID, id uuid.UUID, in ProductInput, at time.Time) (Product, error)
 

@@ -132,3 +132,41 @@ func TestSignedURL_RefusesAnUnexpectedAnswer(t *testing.T) {
 		}
 	}
 }
+
+// Delete asks Storage to remove one object by its path, with the key in the
+// header; an object already gone is no error, and Storage's errors come
+// back without the key.
+func TestDelete(t *testing.T) {
+	f := &fakeStorage{status: http.StatusOK, body: `[{"name":"t/a.jpg","bucket_id":"products"}]`}
+	c := storage.New(storage.Config{URL: f.server(t).URL, Key: "sb_secret_abc"}, nil)
+
+	if err := c.Delete(t.Context(), "products", "t/a.jpg"); err != nil {
+		t.Fatal(err)
+	}
+
+	r := f.got
+	if r.Method != http.MethodDelete || r.URL.Path != "/storage/v1/object/products" {
+		t.Errorf("request = %s %s, want DELETE /storage/v1/object/products", r.Method, r.URL.Path)
+	}
+	if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Apikey") != "sb_secret_abc" || r.Header.Get("Authorization") != "" {
+		t.Errorf("headers = %v, want JSON with the new key in apikey only", r.Header)
+	}
+	var body map[string][]string
+	if err := json.Unmarshal(f.sent, &body); err != nil || len(body["prefixes"]) != 1 || body["prefixes"][0] != "t/a.jpg" {
+		t.Errorf("body = %s, want prefixes [t/a.jpg]", f.sent)
+	}
+
+	f.body = `[]` // gone already
+	if err := c.Delete(t.Context(), "products", "t/a.jpg"); err != nil {
+		t.Errorf("deleting a missing object: %v, want no error", err)
+	}
+	f.status, f.body = http.StatusForbidden, `{"statusCode":"403","error":"Unauthorized","message":"new row violates row-level security policy"}`
+	var apiErr *storage.APIError
+	if err := c.Delete(t.Context(), "products", "t/a.jpg"); !errors.As(err, &apiErr) || apiErr.Status != http.StatusForbidden || strings.Contains(err.Error(), "sb_secret_abc") {
+		t.Errorf("error = %v, want an APIError without the key", err)
+	}
+	f.status, f.body = http.StatusOK, `{"message":"not a list"}`
+	if err := c.Delete(t.Context(), "products", "t/a.jpg"); err == nil {
+		t.Error("an answer that is not a list was taken for a delete")
+	}
+}
