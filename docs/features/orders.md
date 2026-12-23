@@ -9,7 +9,7 @@
   - Pembayaran manual bisa membawa foto bukti, dan staf membukanya lewat signed URL (M5.7, #69, ADR 0002).
   - Jadwal ulang massal: pratinjau dan pemindahan (M6.1, #79, §16).
   - Jawaban pelanggan dan refund terutang (M6.2, #86, ADR 0004).
-  - Pesan permintaan maaf lewat `wa.me` dan setuju otomatis setelah waktu menjawab dari setelan jadwal (default 12 jam; M6.3, #89; bisa diatur sejak #PR).
+  - Pesan permintaan maaf lewat `wa.me` dan setuju otomatis setelah waktu menjawab dari setelan jadwal (default 12 jam; M6.3, #89; bisa diatur sejak #100).
   - Pratinjau jadwal ulang memperingatkan bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91), lewat port `Perishables` yang dipenuhi `aggregation`.
 - **Berikutnya:**
   - draft kurir Biteship di pratinjau jadwal ulang (menunggu akun Biteship);
@@ -143,7 +143,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
-- 2026-12-23 · #PR · Waktu menjawab jadwal ulang dibaca dari setelan jadwal (`scheduling.Settings.RescheduleAnswerHours`) saat pesan pertama dibuat; konstanta `RescheduleAnswerWithin` dihapus (#99).
+- 2026-12-23 · #100 · Waktu menjawab jadwal ulang dibaca dari setelan jadwal (`scheduling.Settings.RescheduleAnswerHours`) saat pesan pertama dibuat; konstanta `RescheduleAnswerWithin` dihapus (#99).
 - 2026-12-23 · #97 · Foto bukti pembayaran manual dan refund diperiksa di dalam transaksinya, setelah order dikunci, supaya pembersihan foto tidak menghapusnya di antara cek dan simpan (#96, ADR 0005).
 - 2026-12-23 · #91 · `PreviewReschedule.perishables`: bahan mudah rusak per batch yang ditinggalkan yang mungkin tidak tahan sampai tanggal baru, lewat port `Perishables` (M6.4).
 - 2026-12-18 · #89 · `GetRescheduleMessages` (teks dan tautan `wa.me`, memulai 12 jam) dan job `reschedule-auto-accept`; migrasi `00021` (M6.3).
