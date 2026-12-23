@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58). `Perishables` memberi pratinjau jadwal ulang bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91). Bahan `never` yang datang untuk batch dihitung sebagai stok milik batch itu, tidak dibagi urut tanggal (M4.3, #PR).
+- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58). `Perishables` memberi pratinjau jadwal ulang bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91). Bahan `never` yang datang untuk batch dihitung sebagai stok milik batch itu, tidak dibagi urut tanggal (M4.3, #93).
 - **Berikutnya:** layar A6 dan C5 di `web/` (M5, menunggu desain disetujui). Tidak ada issue terbuka untuk modul ini.
 - **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2). Stok batch tidak terikat ke lot, jadi peringatan bahan mudah rusak memakai kasus terburuk (Traps 4). Stok milik batch (`Own`) tidak dikurangi jatah batch lain (Traps 5).
 - **Menunggu keputusan:** tidak ada.
@@ -86,7 +86,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Changelog
 
-- 2026-12-23 · #PR · Bahan `never` yang datang lewat procurement dihitung sebagai stok batch pesanannya (`Own`, tidak dikurangi `ClaimedBefore`); `fresh_only` M6.4 diambil dari stok itu; "Produksi selesai" memberi tanggal batch ke `Consume` (M4.3, #92).
+- 2026-12-23 · #93 · Bahan `never` yang datang lewat procurement dihitung sebagai stok batch pesanannya (`Own`, tidak dikurangi `ClaimedBefore`); `fresh_only` M6.4 diambil dari stok itu; "Produksi selesai" memberi tanggal batch ke `Consume` (M4.3, #92).
 - 2026-12-23 · #91 · `Perishables` dan `AtRisk`: bahan mudah rusak yang dihitung batch dari stok, dipesan, atau dibeli baru, yang mungkin tidak tahan sampai tanggal baru order yang pindah (M6.4, §16).
 - 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1). Hitungan batch satu toko bergantian (advisory lock per tenant), dan rantainya membaca batch berikutnya setiap langkah.
 - 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).

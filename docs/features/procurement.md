@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** adapter manual (M4.1, #26): pesan dari daftar belanja satu tanggal, terima per item, batal. Lot yang diterima membawa tanggal batch pesanannya, sehingga bahan `never` dihitung untuk batch itu (M4.3, #PR).
+- **Posisi:** adapter manual (M4.1, #26): pesan dari daftar belanja satu tanggal, terima per item, batal. Lot yang diterima membawa tanggal batch pesanannya, sehingga bahan `never` dihitung untuk batch itu (M4.3, #93).
 - **Berikutnya:** adapter WhatsApp (M4.2), menunggu template Meta disetujui. Layar PWA belanja (M5, menunggu desain disetujui).
 - **Jebakan:** urutan kunci pesanan → kunci tenant → baris batch → stok bahan (Traps 1). Adapter yang benar-benar mengirim hanya lewat outbox (Traps 2).
 - **Menunggu keputusan:** tidak ada.
@@ -54,5 +54,5 @@ Mengubah daftar belanja batch menjadi pesanan pembelian per supplier, lalu menca
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
-- 2026-12-23 · #PR · `inventory.Delivery` membawa `batch_date` pesanan, sehingga bahan `never` yang datang dihitung untuk batch itu (M4.3, #92). Dokumen modul ini dibuat.
+- 2026-12-23 · #93 · `inventory.Delivery` membawa `batch_date` pesanan, sehingga bahan `never` yang datang dihitung untuk batch itu (M4.3, #92). Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · Adapter manual: pesan, terima, batal (M4.1).

@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** stok berbasis ledger (M3.2), pemakaian FIFO saat produksi selesai (M3.3), penerimaan dari procurement (M4.1). `ReceiveStock` dan `CountStock` punya `idempotency_key` untuk antrean offline PWA (M5.1, #46). `LapseBy` dan `Reader.AvailableLots` untuk peringatan bahan mudah rusak di pratinjau jadwal ulang (M6.4, #91). Lot procurement menyimpan `batch_date`; bahan `never` dihitung untuk batch itu saja (`Count.Own`) dan dipakai dulu oleh batch itu (M4.3, #PR).
+- **Posisi:** stok berbasis ledger (M3.2), pemakaian FIFO saat produksi selesai (M3.3), penerimaan dari procurement (M4.1). `ReceiveStock` dan `CountStock` punya `idempotency_key` untuk antrean offline PWA (M5.1, #46). `LapseBy` dan `Reader.AvailableLots` untuk peringatan bahan mudah rusak di pratinjau jadwal ulang (M6.4, #91). Lot procurement menyimpan `batch_date`; bahan `never` dihitung untuk batch itu saja (`Count.Own`) dan dipakai dulu oleh batch itu (M4.3, #93).
 - **Berikutnya:** tidak ada potongan terjadwal. Layar PWA A4/A5 (M5, menunggu desain disetujui) harus membuat satu kunci per isian dan mengirim ulang kunci yang sama.
 - **Jebakan:** kunci diklaim sebelum kunci bahan dan bergantung pada Read Committed (Traps 1). Body kiriman dibandingkan sebelum default diisi (Traps 2). Kiriman ulang dicari sebelum validasi (Traps 3). Stok `never` milik satu batch (Traps 4).
 - **Menunggu keputusan:** tidak ada.
@@ -65,7 +65,7 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
-- 2026-12-23 · #PR · `stock_lots.batch_date` (migrasi `00022`), `Countable` menghitung bahan `never` untuk batch pesanannya, `Count{Shared, Own}` dari `Usable`, `LapseBy.FreshOnly`, `Consume` menerima tanggal batch dan mengambil lot `never`-nya dulu (M4.3, #92).
+- 2026-12-23 · #93 · `stock_lots.batch_date` (migrasi `00022`), `Countable` menghitung bahan `never` untuk batch pesanannya, `Count{Shared, Own}` dari `Usable`, `LapseBy.FreshOnly`, `Consume` menerima tanggal batch dan mengambil lot `never`-nya dulu (M4.3, #92).
 
 - 2026-12-23 · #91 · `LapseBy` (kapan dan kenapa lot berhenti dihitung sebelum akhir suatu tanggal) dan `Reader.AvailableLots`, untuk pratinjau jadwal ulang (M6.4).
 - 2026-10-28 · #46 · `idempotency_key` di `ReceiveStock` dan `CountStock`, tabel `inventory_requests`; dokumen ini dibuat.
