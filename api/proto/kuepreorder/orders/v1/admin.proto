@@ -303,7 +303,9 @@ message PerishableRisk {
   string ingredient_name = 4;
   kuepreorder.catalog.v1.BaseUnit base_unit = 5;
   // In the base unit. The whole batch's, not only the leaving orders'
-  // share; never more than the batch needs.
+  // share; never more than the batch needs. Each batch is weighed against
+  // the same lots, so quantities of one ingredient in different batches
+  // may count the same stock: do not add them up across batches.
   int64 quantity = 6;
   PerishableReason reason = 7;
   // When it stops counting: the earliest expiry, or the earliest check

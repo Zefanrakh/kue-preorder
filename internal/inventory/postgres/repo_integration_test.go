@@ -88,8 +88,6 @@ func TestLots(t *testing.T) {
 	}
 }
 
-// The ledger cannot be edited or erased, and a movement cannot claim
-// another ingredient than its lot's.
 // The reader a reschedule preview uses (M6.4) gives the available lots of
 // the ingredients asked for, with their balance and latest ok check; asked
 // for none, it gives none, not every lot of the shop.
@@ -118,6 +116,8 @@ func TestReader_AvailableLots(t *testing.T) {
 	}
 }
 
+// The ledger cannot be edited or erased, and a movement cannot claim
+// another ingredient than its lot's.
 func TestLedgerIsAppendOnly(t *testing.T) {
 	d := dbtest.New(t)
 	repo := postgres.NewRepository(d)

@@ -629,7 +629,9 @@ export type PerishableRisk = Message<"kuepreorder.orders.v1.PerishableRisk"> & {
 
   /**
    * In the base unit. The whole batch's, not only the leaving orders'
-   * share; never more than the batch needs.
+   * share; never more than the batch needs. Each batch is weighed against
+   * the same lots, so quantities of one ingredient in different batches
+   * may count the same stock: do not add them up across batches.
    *
    * @generated from field: int64 quantity = 6;
    */

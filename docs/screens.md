@@ -399,7 +399,7 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - jumlah order dan pelanggan
     - uang yang sudah masuk
     - tanggal pengganti yang ditawarkan
-    - bahan mudah rusak per batch yang ditinggalkan (`perishables`): nama bahan, jumlah, dan alasan. Kedaluwarsa (`expires`, dengan tanggalnya) dibedakan dari perlu dicek ulang (`check_lapses`), barang yang sudah dipesan (`ordered`), dan barang yang selalu dibeli baru (`fresh_only`). Hanya peringatan; tombol pindah tetap aktif
+    - bahan mudah rusak per batch yang ditinggalkan (`perishables`): nama bahan, jumlah, dan alasan. Kedaluwarsa (`expires`, dengan tanggalnya) dibedakan dari perlu dicek ulang (`check_lapses`), barang yang sudah dipesan (`ordered`), dan barang yang selalu dibeli baru (`fresh_only`). Hanya peringatan; tombol pindah tetap aktif. Jumlah satu bahan di beberapa batch bisa menghitung stok yang sama, jadi jangan dijumlahkan antar-batch
     - pratinjau pesan permintaan maaf WhatsApp
 - **Aksi**: kirim tawaran ke semua pelanggan terdampak.
 - **RPC**: `OrderAdminService` (owner):

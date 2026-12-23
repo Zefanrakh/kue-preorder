@@ -164,7 +164,9 @@ type PerishableRisk struct {
 	Name                         string
 	BaseUnit                     catalog.BaseUnit
 	// Qty is the batch's, not only the leaving orders' share: that would
-	// need the recipes worked out for the orders that stay.
+	// need the recipes worked out for the orders that stay. Every batch is
+	// weighed against the same lots, so it is not to be added up across
+	// batches.
 	Qty    int64
 	Reason PerishableReason
 	// StopsAt is when it stops counting: the earliest expiry, or the

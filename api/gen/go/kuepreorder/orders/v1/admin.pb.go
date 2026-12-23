@@ -1399,7 +1399,9 @@ type PerishableRisk struct {
 	IngredientName    string      `protobuf:"bytes,4,opt,name=ingredient_name,json=ingredientName,proto3" json:"ingredient_name,omitempty"`
 	BaseUnit          v1.BaseUnit `protobuf:"varint,5,opt,name=base_unit,json=baseUnit,proto3,enum=kuepreorder.catalog.v1.BaseUnit" json:"base_unit,omitempty"`
 	// In the base unit. The whole batch's, not only the leaving orders'
-	// share; never more than the batch needs.
+	// share; never more than the batch needs. Each batch is weighed against
+	// the same lots, so quantities of one ingredient in different batches
+	// may count the same stock: do not add them up across batches.
 	Quantity int64            `protobuf:"varint,6,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	Reason   PerishableReason `protobuf:"varint,7,opt,name=reason,proto3,enum=kuepreorder.orders.v1.PerishableReason" json:"reason,omitempty"`
 	// When it stops counting: the earliest expiry, or the earliest check
