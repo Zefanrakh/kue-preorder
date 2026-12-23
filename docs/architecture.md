@@ -1516,7 +1516,7 @@ Tautan desain (draf 2026-10-08, **belum disetujui**; menunggu review pemilik dan
 - Mockup storefront: https://claude.ai/artifact/T3SQBwLkqGhrJxM2okuhmp
 - Mockup CMS: https://claude.ai/artifact/VCAJyPPBVTAhgjDGKfcN2Q
 
-Alternatif 2026-12, **belum dipilih**: lima arah desain sebagai prototipe yang bisa diklik, masing-masing berisi storefront, PWA ibu, dan CMS dengan data contoh yang sama. Pemilik memilih satu arah (atau mencampur per area); setelah itu langkah 1–4 di atas dikerjakan dari arah yang dipilih.
+Alternatif 2026-12, **belum dipilih**: lima arah desain sebagai prototipe yang bisa diklik, masing-masing berisi storefront, PWA ibu, dan CMS dengan data contoh yang sama. Pemilik memilih satu arah (atau mencampur per area); setelah itu langkah 1–4 di atas dikerjakan dari arah yang dipilih. Arah 1 memoles suasana yang sama dengan draf Oktober; draf itu tetap sebagai rujukan, bukan kandidat tersendiri. Takaran per area di §27 berlaku untuk kelima arah.
 - Perbandingan kelima arah: https://claude.ai/artifact/C9ABjvvnjGSPYdm5XLJtRR
 - Arah 1, Buku cerita (suasana brief, dipoles): https://claude.ai/artifact/XJJZr5PF4eb1NJkb7qvbWy
 - Arah 2, Edisi pagi (editorial kinetik): https://claude.ai/artifact/J1ERNDqihH5p5naRWbLX1A
@@ -1611,7 +1611,7 @@ Diputuskan 2026-10-08 (desain M5, §26.1):
 | Topik | Keputusan |
 |---|---|
 | Alur desain | Brief → rencana layar (`docs/screens.md`) → Design System → mockup → uji dengan ibu → revisi, baru kode `web/` |
-| Arah gaya | Suasana buku cerita klasik bergaya ilustrasi lama Winnie-the-Pooh (bukan Disney): kertas krem, garis tinta coklat, sapuan cat air, warna madu. Hanya suasananya: tanpa karakter, nama, atau gambar dari buku itu, karena hak cipta ilustrasi masih berlaku di Indonesia sampai 2046 (`docs/design/brief.md`) |
+| Arah gaya | Suasana buku cerita klasik bergaya ilustrasi lama Winnie-the-Pooh (bukan Disney): kertas krem, garis tinta coklat, sapuan cat air, warna madu. Hanya suasananya: tanpa karakter, nama, atau gambar dari buku itu, karena hak cipta ilustrasi masih berlaku di Indonesia sampai 2046 (`docs/design/brief.md`). Sedang ditinjau ulang lewat alternatif 2026-12 (§26.1); baris ini dan brief diperbarui setelah pemilik memilih |
 | Takaran per area | Storefront penuh, PWA ibu sedikit (palet dan huruf saja), CMS netral dengan tema gelap |
 | Nama toko | Zielfan Cake & Bakery, sesuai tulisan di logo |
 | Asumsi perangkat | HP ibu Android kelas menengah (tetap diuji di iPhone); CMS dirancang untuk laptop, tetap bisa di HP |
