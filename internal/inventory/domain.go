@@ -97,6 +97,35 @@ func Countable(l Lot, policy catalog.LeftoverPolicy, date clock.Date, now time.T
 	}
 }
 
+// Lapse is when and why a lot stops counting as stock.
+type Lapse struct {
+	At time.Time
+	// Expires is true when the lot is past its expiry by then: it never
+	// counts again. False when only its "masih bagus" check is older than 24
+	// hours: a new check lets it count again, if it is still good.
+	Expires bool
+}
+
+// LapseBy tells whether a lot that counts as stock now stops counting
+// before the end of date, when nobody looks at it again (§12, §16): ok is
+// true, with its expiry if that comes first by then, and otherwise the
+// moment its last check of a perishable ingredient (confirm) runs out. The
+// day ends as in Countable: a lot counts for date only if it holds until
+// midnight after it.
+func LapseBy(l Lot, policy catalog.LeftoverPolicy, date clock.Date) (Lapse, bool) {
+	end := date.AddDays(1).At(0)
+	if l.ExpiresAt != nil && l.ExpiresAt.Before(end) {
+		return Lapse{At: *l.ExpiresAt, Expires: true}, true
+	}
+	if policy != catalog.LeftoverConfirm || l.LastOKAt == nil {
+		return Lapse{}, false
+	}
+	if lapse := l.LastOKAt.Add(CheckValidFor); lapse.Before(end) {
+		return Lapse{At: lapse}, true
+	}
+	return Lapse{}, false
+}
+
 // Usable sums, per ingredient, what the lots may count for a batch made on
 // date (§12). An ingredient without a known policy counts nothing.
 func Usable(lots []Lot, policies map[uuid.UUID]catalog.LeftoverPolicy, date clock.Date, now time.Time) map[uuid.UUID]int64 {

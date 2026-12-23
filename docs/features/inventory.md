@@ -2,7 +2,7 @@
 
 ## Handoff
 
-- **Posisi:** stok berbasis ledger (M3.2), pemakaian FIFO saat produksi selesai (M3.3), penerimaan dari procurement (M4.1). `ReceiveStock` dan `CountStock` punya `idempotency_key` untuk antrean offline PWA (M5.1, #46).
+- **Posisi:** stok berbasis ledger (M3.2), pemakaian FIFO saat produksi selesai (M3.3), penerimaan dari procurement (M4.1). `ReceiveStock` dan `CountStock` punya `idempotency_key` untuk antrean offline PWA (M5.1, #46). `LapseBy` dan `Reader.AvailableLots` untuk peringatan bahan mudah rusak di pratinjau jadwal ulang (M6.4, #91).
 - **Berikutnya:** tidak ada potongan terjadwal. Layar PWA A4/A5 (M5, menunggu desain disetujui) harus membuat satu kunci per isian dan mengirim ulang kunci yang sama.
 - **Jebakan:** kunci diklaim sebelum kunci bahan dan bergantung pada Read Committed (Traps 1). Body kiriman dibandingkan sebelum default diisi (Traps 2). Kiriman ulang dicari sebelum validasi (Traps 3).
 - **Menunggu keputusan:** tidak ada.
@@ -34,17 +34,17 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 
 | File | Isi |
 |---|---|
-| `internal/inventory/domain.go` | Tipe lot, status, sumber, `Request`, error domain |
+| `internal/inventory/domain.go` | Tipe lot, status, sumber, `Request`, error domain, `Countable` dan `LapseBy` (§12) |
 | `internal/inventory/service.go` | `Service` (RPC staf), `Receiver`, `Consumer`, `Reader`, port `Repository` |
 | `internal/inventory/postgres/repo.go` | `Repository` di atas query sqlc (`db/queries/inventory.sql`) |
 | `internal/inventory/connect/handler.go` | Handler Connect |
 | `internal/inventory/worker/worker.go` | Job `expire-lots` |
 
-**Dipakai oleh:** `aggregation` (`Reader.Usable` sebagai `aggregation.Stock`, `Consumer.Consume`), `procurement` (`Receiver.ReceiveOrdered`), `cmd/worker` (`Reader.ExpireLots`).
+**Dipakai oleh:** `aggregation` (`Reader.Usable` sebagai `aggregation.Stock`, `Reader.AvailableLots` sebagai `aggregation.Lots`, `LapseBy`, `Consumer.Consume`), `procurement` (`Receiver.ReceiveOrdered`), `cmd/worker` (`Reader.ExpireLots`).
 
 ## Verifikasi
 
-- `go test ./internal/inventory/`: ledger = stok (property test), FIFO, opname, cek, kiriman ulang (`TestRetry_*`, termasuk yang datang setelah kedaluwarsa, lewat 30 hari, atau setelah bahannya dihapus).
+- `go test ./internal/inventory/`: `TestLapseBy` (batas kedaluwarsa dan cek 24 jam, sama dengan `Countable`), ledger = stok (property test), FIFO, opname, cek, kiriman ulang (`TestRetry_*`, termasuk yang datang setelah kedaluwarsa, lewat 30 hari, atau setelah bahannya dihapus).
 - `make test` (integrasi): `internal/inventory/postgres` (append-only, `TestClaimRequest`), `cmd/api` (`TestInventory_*`, termasuk empat `ReceiveStock` bersamaan dengan kunci sama → satu lot, dan empat `CountStock` bersamaan → satu penyesuaian).
 
 ## Celah
@@ -62,4 +62,5 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
+- 2026-12-23 · #91 · `LapseBy` (kapan dan kenapa lot berhenti dihitung sebelum akhir suatu tanggal) dan `Reader.AvailableLots`, untuk pratinjau jadwal ulang (M6.4).
 - 2026-10-28 · #46 · `idempotency_key` di `ReceiveStock` dan `CountStock`, tabel `inventory_requests`; dokumen ini dibuat.

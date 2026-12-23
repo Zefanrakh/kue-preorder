@@ -3,6 +3,7 @@ syntax = "proto3";
 package kuepreorder.orders.v1;
 
 import "google/protobuf/timestamp.proto";
+import "kuepreorder/catalog/v1/catalog.proto";
 import "kuepreorder/orders/v1/orders.proto";
 
 // OrderAdminService is the CMS's side of orders (docs/architecture.md §13,
@@ -267,6 +268,48 @@ message PreviewRescheduleResponse {
   repeated BatchChange batches = 2;
   int32 customers = 3;
   int64 paid_idr = 4;
+  // Perishable ingredients the batches the orders leave count on that may
+  // not last until the day they move to (§16): a warning, never a reason
+  // the move is refused. By batch date, then ingredient name, then reason.
+  repeated PerishableRisk perishables = 5;
+}
+
+// PerishableReason is why a perishable ingredient may not last, from the
+// surest loss to the least sure (§12).
+enum PerishableReason {
+  PERISHABLE_REASON_UNSPECIFIED = 0;
+  // Stock past its expiry by the end of that day; it never counts again.
+  PERISHABLE_REASON_EXPIRES = 1;
+  // Stock still within its expiry whose "masih bagus" check is over 24
+  // hours old by the end of that day; it counts again only after a new
+  // check.
+  PERISHABLE_REASON_CHECK_LAPSES = 2;
+  // Goods ordered for the batch that have not arrived.
+  PERISHABLE_REASON_ORDERED = 3;
+  // Goods that arrived for the batch of an ingredient always bought fresh;
+  // they count for no other day.
+  PERISHABLE_REASON_FRESH_ONLY = 4;
+}
+
+// PerishableRisk is a perishable ingredient a batch counts on, from stock
+// or bought for it, that may not last until the latest day its leaving
+// orders move to.
+message PerishableRisk {
+  // Asia/Jakarta dates, such as "2026-10-07": the batch the orders leave,
+  // and the latest production date they move to.
+  string batch_date = 1;
+  string new_production_date = 2;
+  string ingredient_id = 3;
+  string ingredient_name = 4;
+  kuepreorder.catalog.v1.BaseUnit base_unit = 5;
+  // In the base unit. The whole batch's, not only the leaving orders'
+  // share; never more than the batch needs.
+  int64 quantity = 6;
+  PerishableReason reason = 7;
+  // When it stops counting: the earliest expiry, or the earliest check
+  // running out, among the lots behind quantity. Unset for goods ordered or
+  // bought fresh.
+  google.protobuf.Timestamp stops_at = 8;
 }
 
 // RescheduleItem is an order to move.

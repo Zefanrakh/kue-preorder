@@ -19,19 +19,24 @@ import (
 // through orders.Admin.
 type office struct {
 	*shop
-	staff  *fakeCustomers
-	proofs *fakeProofs
-	admin  *orders.Admin
-	auto   *orders.Automation
-	order  orders.Order // placed for Wednesday: 99,000, a DP of 49,500
+	staff       *fakeCustomers
+	proofs      *fakeProofs
+	perishables *fakePerishables
+	admin       *orders.Admin
+	auto        *orders.Automation
+	order       orders.Order // placed for Wednesday: 99,000, a DP of 49,500
 }
 
 func newOffice(t *testing.T, roles ...identity.Role) *office {
 	t.Helper()
 	s := newShop()
-	o := &office{shop: s, staff: &fakeCustomers{roles: roles, user: uuid.New()}, proofs: &fakeProofs{uploaded: map[string]bool{"t/proof.png": true}}}
+	o := &office{
+		shop: s, staff: &fakeCustomers{roles: roles, user: uuid.New()}, proofs: &fakeProofs{uploaded: map[string]bool{"t/proof.png": true}},
+		perishables: &fakePerishables{},
+	}
 	o.admin = orders.NewAdmin(orders.AdminDeps{
-		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Proofs: o.proofs, Schedules: s.schedules, Tx: fakeTx{}, Clock: s.clock,
+		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Principals: o.staff, Proofs: o.proofs, Schedules: s.schedules,
+		Perishables: o.perishables, Tx: fakeTx{}, Clock: s.clock,
 	})
 	o.auto = orders.NewAutomation(orders.AutomationDeps{
 		Repo: s.repo, Ledger: payments.NewLedger(s.ledger), Policies: s.policies, Provider: s.provider, Tx: fakeTx{}, Clock: s.clock,

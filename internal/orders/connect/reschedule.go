@@ -6,7 +6,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	catalogv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1"
 	ordersv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1"
+	"github.com/Zefanrakh/kue-preorder/internal/catalog"
 	"github.com/Zefanrakh/kue-preorder/internal/orders"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/clock"
@@ -30,7 +32,31 @@ func (h *AdminHandler) PreviewReschedule(ctx context.Context, req *connect.Reque
 	for i, b := range p.Batches {
 		out.Batches[i] = &ordersv1.BatchChange{Date: b.Date.String(), Leaving: b.Leaving, Joining: b.Joining}
 	}
+	out.Perishables = make([]*ordersv1.PerishableRisk, len(p.Perishables))
+	for i, r := range p.Perishables {
+		out.Perishables[i] = &ordersv1.PerishableRisk{
+			BatchDate: r.BatchDate.String(), NewProductionDate: r.NewProductionDate.String(),
+			IngredientId: r.IngredientID.String(), IngredientName: r.Name, BaseUnit: baseUnits[r.BaseUnit],
+			Quantity: r.Qty, Reason: perishableReasons[r.Reason],
+		}
+		if r.StopsAt != nil {
+			out.Perishables[i].StopsAt = timestamppb.New(*r.StopsAt)
+		}
+	}
 	return connect.NewResponse(out), nil
+}
+
+var perishableReasons = map[orders.PerishableReason]ordersv1.PerishableReason{
+	orders.PerishableExpires:     ordersv1.PerishableReason_PERISHABLE_REASON_EXPIRES,
+	orders.PerishableCheckLapses: ordersv1.PerishableReason_PERISHABLE_REASON_CHECK_LAPSES,
+	orders.PerishableOrdered:     ordersv1.PerishableReason_PERISHABLE_REASON_ORDERED,
+	orders.PerishableFreshOnly:   ordersv1.PerishableReason_PERISHABLE_REASON_FRESH_ONLY,
+}
+
+var baseUnits = map[catalog.BaseUnit]catalogv1.BaseUnit{
+	catalog.Gram:       catalogv1.BaseUnit_BASE_UNIT_GRAM,
+	catalog.Millilitre: catalogv1.BaseUnit_BASE_UNIT_MILLILITRE,
+	catalog.Piece:      catalogv1.BaseUnit_BASE_UNIT_PIECE,
 }
 
 // RescheduleOrders implements ordersv1connect.OrderAdminServiceHandler.

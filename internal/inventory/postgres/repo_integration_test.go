@@ -90,6 +90,34 @@ func TestLots(t *testing.T) {
 
 // The ledger cannot be edited or erased, and a movement cannot claim
 // another ingredient than its lot's.
+// The reader a reschedule preview uses (M6.4) gives the available lots of
+// the ingredients asked for, with their balance and latest ok check; asked
+// for none, it gives none, not every lot of the shop.
+func TestReader_AvailableLots(t *testing.T) {
+	d := dbtest.New(t)
+	repo := postgres.NewRepository(d)
+	ctx := t.Context()
+	tenant := dbtest.DefaultTenantID
+	butter, flour := ingredient(t, d, tenant, "Butter"), ingredient(t, d, tenant, "Tepung")
+	expires := now.Add(72 * time.Hour)
+	kept := receive(t, repo, tenant, butter, 500, now.Add(-time.Hour), &expires)
+	thrown := receive(t, repo, tenant, butter, 200, now.Add(-2*time.Hour), nil)
+	receive(t, repo, tenant, flour, 1000, now, nil)
+	noErr(t, repo.InsertCheck(ctx, tenant, inventory.Check{LotID: kept.ID, OK: true, CheckedBy: uuid.New(), At: now}))
+	noErr(t, repo.SetLotStatus(ctx, tenant, thrown.ID, inventory.LotDiscarded, now))
+	reader := inventory.NewReader(repo, nil, nil)
+
+	lots, err := reader.AvailableLots(ctx, tenant, []uuid.UUID{butter})
+
+	if err != nil || len(lots) != 1 || lots[0].ID != kept.ID || lots[0].Balance != 500 ||
+		lots[0].ExpiresAt == nil || !lots[0].ExpiresAt.Equal(expires) || lots[0].LastOKAt == nil || !lots[0].LastOKAt.Equal(now) {
+		t.Errorf("AvailableLots(butter) = %+v, %v; want the kept lot, checked", lots, err)
+	}
+	if none, err := reader.AvailableLots(ctx, tenant, nil); err != nil || len(none) != 0 {
+		t.Errorf("AvailableLots(none) = %d lots, %v; want none", len(none), err)
+	}
+}
+
 func TestLedgerIsAppendOnly(t *testing.T) {
 	d := dbtest.New(t)
 	repo := postgres.NewRepository(d)

@@ -2,9 +2,9 @@
 
 ## Handoff
 
-- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58).
+- **Posisi:** hitungan batch (M3.1), stok per tanggal (M3.2), status batch dan "Produksi selesai" (M3.3), jalur procurement (M4.1) sudah di-merge. `BatchDetail` sekarang membawa jumlah per varian (`variant_totals`, M5.3, #58). `Perishables` memberi pratinjau jadwal ulang bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91).
 - **Berikutnya:** layar A6 dan C5 di `web/` (M5, menunggu desain disetujui). Tidak ada issue terbuka untuk modul ini.
-- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2).
+- **Jebakan:** jumlah per varian disimpan, bukan dibaca langsung dari order, dan tampilan dibaca dalam satu transaksi (Traps 1). Batch `done` tidak dihitung ulang (Traps 3). Stok dialokasikan urut tanggal, jadi hitungan ulang satu tanggal harus diikuti tanggal sesudahnya (Traps 2). Stok batch tidak terikat ke lot, jadi peringatan bahan mudah rusak memakai kasus terburuk (Traps 4).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
@@ -46,12 +46,14 @@ Tabel di §9.7 (migrasi `00011_aggregation.sql`, `00015_batch_variant_totals.sql
 | `internal/aggregation/service.go` | `Service` untuk CMS/PWA: `List`, `Get`, `Recompute`, `View` dengan nama |
 | `internal/aggregation/production.go` | `LockDue`, `MarkInProduction`, `Service.Complete` |
 | `internal/aggregation/purchasing.go` | `Purchasing` untuk procurement |
+| `internal/aggregation/perishables.go` | `Perishables` (memenuhi `orders.Perishables`), aturan murni `AtRisk` dan `drawStock`, port `Lots` |
 | `internal/aggregation/postgres/` | `Repository` (sqlc) |
 | `internal/aggregation/connect/handler.go` | `BatchService` (proto ↔ domain) |
 | `internal/aggregation/worker/` | job River `recompute-batch` dan pemicunya |
 
 **Dipakai oleh:**
 - `procurement`: `Purchasing` (`LockShoppingList`, `Record`), `Batch`, `Line`, `Procured`.
+- `orders`: `Perishables` sebagai port `orders.Perishables` di pratinjau jadwal ulang.
 - `cmd/api` dan `cmd/worker`: wiring.
 
 ## Verifikasi
@@ -63,6 +65,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 - `compute_test.go`: contoh §11 (rumus pada total unit), pembulatan per komponen, urutan input tidak mengubah hasil (rapid), `VariantTotals`.
 - `engine_test.go`: idempoten, mengikuti order (termasuk jumlah per varian), resep rusak menyimpan hasil terakhir, varian tanpa komponen, batch `done` tidak berubah, alokasi stok per tanggal, `View` (urutan, nama, dibaca dalam satu transaksi).
 - `production_test.go`: lock per cutoff, `in_production`, "Produksi selesai".
+- `perishables_test.go`: `AtRisk` (urutan ambil stok, batas kedaluwarsa sehari sebelum, pada hari itu, dan tepat tengah malam sesudahnya, tidak pernah melebihi kebutuhan, bahan tidak mudah rusak diam), `Perishables` (batch belum ada dan `done` dilewati, lot dibaca sekali).
 - `postgres/repo_integration_test.go`: simpan dan baca, procurement tidak ditimpa, isolasi tenant (`GetBatch`, `Variants`), `GetBatch` menahan hitungan sampai transaksinya selesai.
 - `cmd/api/batches_integration_test.go`: API ujung ke ujung dari order sungguhan.
 
@@ -70,6 +73,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 - Batch yang dihitung sebelum migrasi `00015` baru punya jumlah per varian setelah dihitung ulang. Belum ada data produksi, jadi tidak di-backfill.
 - `ListBatches` tidak membawa jumlah per varian; belum ada layar yang memintanya.
+- Bahan `never` yang diterima lewat procurement tidak pernah dihitung sebagai stok, termasuk untuk batch yang memesannya. Setelah barangnya datang, `qty_ordered` turun dan `qty_to_buy` naik lagi sebesar kebutuhannya, jadi daftar belanja meminta membelinya lagi. Ditemukan saat M6.4, belum diperbaiki.
 
 ## Traps
 
@@ -77,8 +81,11 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 2. **Stok dialokasikan urut tanggal.** Batch D hanya mendapat stok dikurangi jatah batch sebelum D yang belum `done`. Hitungan ulang D harus diikuti batch sesudahnya (`RecomputeFrom`), bukan hanya D.
 3. **Batch `done` tidak dihitung ulang** (sejak #58). `RecomputeFrom` tetap memanggil tanggal yang diminta walaupun `UpcomingDates` melewatinya. Sebelum #58, order yang dibatalkan (misalnya DP hangus) sesudah "Produksi selesai" atau tombol "Hitung ulang" menulis ulang batch yang sudah selesai: jumlah yang dibuat dan daftar belanjanya berubah, padahal stoknya sudah diambil. `Engine.Recompute` sekarang melewati batch `done`, dan `RecomputeBatch` mengembalikannya apa adanya. Procurement yang menerima atau membatalkan pesanan lama untuk batch `done` (`Purchasing.Record`) hanya mengubah `qty_ordered`, `qty_received`, dan status barisnya; `qty_to_buy` tetap, karena batch itu tidak dibelanjakan lagi.
 
+4. **Peringatan bahan mudah rusak memakai kasus terburuk.** `qty_usable_stock` adalah jumlah, bukan lot tertentu, dan jatah batch sebelumnya juga tidak terikat lot (Traps 2). Karena itu `drawStock` menganggap batch memakai lot yang paling cepat berhenti dihitung: yang kedaluwarsa dulu, lalu yang ceknya habis dulu. Peringatan bisa lebih besar dari kenyataan, tidak pernah lebih kecil. Cek "masih bagus" bahan `confirm` selalu habis dalam 24 jam, jadi stok bahan itu hampir selalu muncul sebagai `check_lapses`. Memang begitu maksudnya: ibu harus mengeceknya lagi sebelum tanggal baru.
+
 ## Changelog
 
+- 2026-12-23 · #91 · `Perishables` dan `AtRisk`: bahan mudah rusak yang dihitung batch dari stok, dipesan, atau dibeli baru, yang mungkin tidak tahan sampai tanggal baru order yang pindah (M6.4, §16).
 - 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1). Hitungan batch satu toko bergantian (advisory lock per tenant), dan rantainya membaca batch berikutnya setiap langkah.
 - 2026-12-17 · #81 · Hitungan ulang batch berjalan di satu koneksi: katalog dibaca di transaksi yang sama (#80).
 - 2026-12-02 · #58 · `variant_totals` di `BatchDetail`: jumlah per varian disimpan bersama total komponen (celah API 1); tampilan dibaca dalam satu transaksi; batch `done` tidak dihitung ulang. Dokumen modul ini dibuat.

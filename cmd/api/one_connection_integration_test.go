@@ -106,6 +106,10 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 		}))
 		return err
 	})
+	step("preview a move", func(ctx context.Context) error {
+		_, err := orders.PreviewReschedule(ctx, connect.NewRequest(&ordersv1.PreviewRescheduleRequest{Codes: []string{code}, Move: shift(1)}))
+		return err
+	})
 	step("change a price", func(ctx context.Context) error {
 		_, err := cms.ChangeVariantPrice(ctx, connect.NewRequest(&catalogv1.ChangeVariantPriceRequest{Id: w.donut.ID.String(), PriceIdr: 9000, Reason: "Bahan naik"}))
 		return err
