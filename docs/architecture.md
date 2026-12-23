@@ -1516,6 +1516,14 @@ Tautan desain (draf 2026-10-08, **belum disetujui**; menunggu review pemilik dan
 - Mockup storefront: https://claude.ai/artifact/T3SQBwLkqGhrJxM2okuhmp
 - Mockup CMS: https://claude.ai/artifact/VCAJyPPBVTAhgjDGKfcN2Q
 
+Alternatif 2026-12, **belum dipilih**: lima arah desain sebagai prototipe yang bisa diklik, masing-masing berisi storefront, PWA ibu, dan CMS dengan data contoh yang sama. Pemilik memilih satu arah (atau mencampur per area); setelah itu langkah 1–4 di atas dikerjakan dari arah yang dipilih.
+- Perbandingan kelima arah: https://claude.ai/artifact/C9ABjvvnjGSPYdm5XLJtRR
+- Arah 1, Buku cerita (suasana brief, dipoles): https://claude.ai/artifact/XJJZr5PF4eb1NJkb7qvbWy
+- Arah 2, Edisi pagi (editorial kinetik): https://claude.ai/artifact/J1ERNDqihH5p5naRWbLX1A
+- Arah 3, Etalase (patisserie mewah yang tenang): https://claude.ai/artifact/6c9nb51C11SNk1B8ovAMWW
+- Arah 4, Meses (ilustrasi ceria): https://claude.ai/artifact/X6MMmTHEuGQXYbTe8wryet
+- Arah 5, Lapis (imersif, lapis legit 3D): https://claude.ai/artifact/9jorJpZqGbAX7ak4EEHswU
+
 Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membukanya setelah dibagikan lewat menu Share.
 
 ---
