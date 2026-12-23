@@ -161,8 +161,10 @@ type AdminDeps struct {
 	Principals Principals
 	Proofs     Proofs
 	Schedules  Schedules
-	Tx         Transactor
-	Clock      clock.Clock
+	// Perishables warn in a preview of a move (§16).
+	Perishables Perishables
+	Tx          Transactor
+	Clock       clock.Clock
 }
 
 // Admin is the staff's side of orders in the CMS (§13, §14): listing them,
@@ -171,18 +173,22 @@ type AdminDeps struct {
 // the order's row locked, and leaves its outbox events; changes of money also
 // leave an audit entry (§22).
 type Admin struct {
-	repo       Repository
-	ledger     Ledger
-	principals Principals
-	proofs     Proofs
-	schedules  Schedules
-	tx         Transactor
-	clock      clock.Clock
+	repo        Repository
+	ledger      Ledger
+	principals  Principals
+	proofs      Proofs
+	schedules   Schedules
+	perishables Perishables
+	tx          Transactor
+	clock       clock.Clock
 }
 
 // NewAdmin returns an Admin over d.
 func NewAdmin(d AdminDeps) *Admin {
-	return &Admin{repo: d.Repo, ledger: d.Ledger, principals: d.Principals, proofs: d.Proofs, schedules: d.Schedules, tx: d.Tx, clock: d.Clock}
+	return &Admin{
+		repo: d.Repo, ledger: d.Ledger, principals: d.Principals, proofs: d.Proofs, schedules: d.Schedules,
+		perishables: d.Perishables, tx: d.Tx, clock: d.Clock,
+	}
 }
 
 func (a *Admin) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {

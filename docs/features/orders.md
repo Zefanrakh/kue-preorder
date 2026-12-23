@@ -10,8 +10,9 @@
   - Jadwal ulang massal: pratinjau dan pemindahan (M6.1, #79, §16).
   - Jawaban pelanggan dan refund terutang (M6.2, #86, ADR 0004).
   - Pesan permintaan maaf lewat `wa.me` dan setuju otomatis setelah 12 jam (M6.3, #89).
+  - Pratinjau jadwal ulang memperingatkan bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (M6.4, #91), lewat port `Perishables` yang dipenuhi `aggregation`.
 - **Berikutnya:**
-  - bahan mudah rusak di pratinjau jadwal ulang (M6.4);
+  - draft kurir Biteship di pratinjau jadwal ulang (menunggu akun Biteship);
   - adapter Midtrans dan pembatalan tagihan di provider (M2.6b, §14);
   - layar C1 dan C2 di `web/` (M5, menunggu desain disetujui).
 - **Jebakan:**
@@ -56,6 +57,8 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
      2. kunci order urut kode, lalu cocokkan jam ambilnya dengan yang dilihat owner;
      3. `planMoves`: aturan §15 lewat `scheduling.Settings.Plan`, tanpa minimal pemberitahuan. Satu order bermasalah membatalkan semuanya;
      4. `MoveOrder`, tagihan pelunasan terbuka ditutup, audit, dan event `order.rescheduled`.
+
+     Pratinjau juga mengirim ke port `Perishables` setiap batch yang ditinggalkan order yang bisa pindah dan sudah masuk produksi, dengan tanggal produksi baru paling akhir dari batch itu (`batchMoves`). Peringatannya diteruskan apa adanya dan tidak pernah menolak pemindahan.
    - **Jawaban jadwal ulang** (`answer.go`): `Checkout.AnswerMove` (pelanggan) dan `Admin.RecordAnswer` (owner) memakai `answerer` yang sama: baris order dikunci, jawaban dicatat sekali, lalu penolakan mengakhiri pesanan dan mencatat refund terutang.
    - **Refund:** `Admin.RefundsOwed`, lalu `Admin.RecordRefund` setelah uangnya ditransfer.
 3. **Bukti:** `Admin.PaymentProofURL`:
@@ -82,7 +85,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 | `internal/orders/admin.go` | `Admin` (staf), port `Proofs`, `PaymentProofURL` |
 | `internal/orders/message.go` | pesan permintaan maaf (`moveText`), tautan `wa.me`, `Automation.AcceptUnanswered` |
 | `internal/orders/answer.go` | jawaban jadwal ulang (`answerer`), refund terutang |
-| `internal/orders/reschedule.go` | `PreviewReschedule`, `Reschedule`, `Move`, aturan per order (`moveRules.plan`) |
+| `internal/orders/reschedule.go` | `PreviewReschedule`, `Reschedule`, `Move`, aturan per order (`moveRules.plan`), port `Perishables` dengan `BatchMove` dan `PerishableRisk` |
 | `internal/orders/automation.go`, `worker/` | `Automation` dan job River-nya |
 | `internal/orders/postgres/` | `Repository` (sqlc) |
 | `internal/orders/connect/` | `CheckoutHandler`, `CustomerOrderHandler`, `AdminHandler` (`staffOrderToProto` membawa bukti untuk staf) |
@@ -108,10 +111,13 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
   - jadwal, tenggat, dan tagihan setelah dipindah;
   - setiap alasan penolakan, di pratinjau dan saat memindahkan;
   - kirim ulang, kunci dipakai ulang, dan `order_changed`;
-  - property test: hanya lebih lambat, jam ambil tetap, tidak ke hari libur, jarak tenggat pelunasan ke produksi tetap.
+  - property test: hanya lebih lambat, jam ambil tetap, tidak ke hari libur, jarak tenggat pelunasan ke produksi tetap;
+  - bahan mudah rusak: batch yang ditanyakan (tanpa order bermasalah dan order yang menunggu DP), peringatan diteruskan, tidak bertanya kalau tidak ada batch, error diteruskan.
+- `reschedule_internal_test.go`: order dari satu batch ke beberapa tanggal dibandingkan dengan tanggal paling akhir.
 - `postgres/reschedule_integration_test.go`: simpan dan baca, `superseded`, constraint.
 - `cmd/worker/reschedule_integration_test.go`: 5 order dari satu tanggal → 2 batch dihitung ulang dan 5 tagihan baru; event yang diulang tidak mengubah apa pun (§23).
 - `cmd/api/reschedule_integration_test.go`: lewat HTTP, termasuk permintaan kembar yang bersamaan.
+- `cmd/api/perishables_integration_test.go`: peringatan bahan mudah rusak lewat HTTP, sebelum dan sesudah krim pesanan datang.
 - `cmd/api/order_admin_integration_test.go` dan `media_integration_test.go`: alur lewat HTTP, termasuk `GetPaymentProofUrl` untuk pelanggan (`PermissionDenied`), order lain, dan ID rusak.
 
 ## Celah
@@ -120,6 +126,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 - Tagihan Midtrans yang ditutup di sistem belum dibatalkan di Midtrans (M2.6b, §14). Ini juga berlaku untuk tagihan pelunasan lama setelah jadwal ulang.
 - Jadwal ulang yang pesannya tidak pernah diminta, atau yang pesanannya berakhir sebelum dijawab, tetap `pending` tanpa batas waktu dan tidak pernah disetujui otomatis. Teks pesan dibuat Go, dan template Meta-nya (`jadwal_ulang`) harus diubah bersamaan.
 - Tidak ada batas waktu atau pengingat untuk mentransfer refund terutang.
+- Jumlah bahan mudah rusak di pratinjau adalah milik seluruh batch, bukan hanya bagian order yang pindah. Bagian itu butuh resep dihitung ulang untuk order yang tinggal.
 - Batch tujuan yang sudah `done` hanya terdeteksi lewat cutoff-nya. Dengan `shopping_buffer_hours` sangat kecil, order bisa dipindah ke hari ini setelah "Produksi selesai" kalau semua order hari itu ikut pindah. Checkout punya batas yang sama.
 - Batch yang sudah `locked` tetap berlabel `locked` kalau order dengan cutoff paling awal dipindah dari hari itu, walaupun hari itu terbuka lagi untuk order baru. Hanya labelnya yang keliru, dan pembatalan order punya efek yang sama.
 
@@ -136,6 +143,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
+- 2026-12-23 · #91 · `PreviewReschedule.perishables`: bahan mudah rusak per batch yang ditinggalkan yang mungkin tidak tahan sampai tanggal baru, lewat port `Perishables` (M6.4).
 - 2026-12-18 · #89 · `GetRescheduleMessages` (teks dan tautan `wa.me`, memulai 12 jam) dan job `reschedule-auto-accept`; migrasi `00021` (M6.3).
 - 2026-12-17 · #86 · Jawaban jadwal ulang dan refund terutang: `AnswerReschedule`, `RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`, `Order.reschedule`, migrasi `00020` (M6.2, ADR 0004).
 - 2026-12-17 · #79 · Jadwal ulang massal: `PreviewReschedule`, `RescheduleOrders`, migrasi `00019`, event `order.rescheduled` (M6.1).

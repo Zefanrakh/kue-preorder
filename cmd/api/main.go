@@ -180,9 +180,10 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 	aggregationRepo := aggregationpg.NewRepository(database)
 	inventoryRepo := inventorypg.NewRepository(database)
 	catalogReader := catalog.NewReader(catalogRepo)
+	stock := inventory.NewReader(inventoryRepo, catalogReader, clk)
 	engine := aggregation.NewEngine(aggregation.EngineDeps{
 		Repo: aggregationRepo, Orders: orders.NewReader(ordersRepo), Catalog: catalogReader,
-		Stock: inventory.NewReader(inventoryRepo, catalogReader, clk), Tx: database, Clock: clk, Logger: logger,
+		Stock: stock, Tx: database, Clock: clk, Logger: logger,
 	})
 	return handlerDeps{
 		logger:   logger,
@@ -203,7 +204,7 @@ func wire(database *db.DB, identitySvc *identity.Service, tenants identity.Tenan
 		}),
 		orderAdmin: orders.NewAdmin(orders.AdminDeps{
 			Repo: ordersRepo, Ledger: ledger, Principals: identitySvc, Proofs: photos, Schedules: scheduling.NewReader(schedulingRepo),
-			Tx: database, Clock: clk,
+			Perishables: aggregation.NewPerishables(aggregationRepo, stock, catalogReader, clk), Tx: database, Clock: clk,
 		}),
 		paymentSettings: payments.NewSettings(payments.SettingsDeps{
 			Repo: paymentsRepo, Principals: identitySvc, Tx: database, Clock: clk,

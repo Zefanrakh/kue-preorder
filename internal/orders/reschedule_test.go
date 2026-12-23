@@ -1,6 +1,7 @@
 package orders_test
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -233,6 +234,48 @@ func TestPreviewReschedule(t *testing.T) {
 	}
 	if p2, a2, e2 := o.written(); p2 != p || a2 != a || e2 != e || len(o.repo.moves) != 0 {
 		t.Error("a preview wrote something")
+	}
+}
+
+// The preview asks what the batches orders in production leave count on
+// that may not last, each batch with the day it moves to, and passes the
+// warnings on as they are. An order still waiting for its DP leaves no
+// batch, nor does one that cannot move; with no batch left, nothing is
+// asked.
+func TestPreviewReschedule_Perishables(t *testing.T) {
+	o := newOffice(t, identity.RoleOwner)
+	first := o.pay(t, 49500)
+	second, third, stuck := o.also(t, wib(7, 11, 0)), o.also(t, wib(8, 9, 0)), o.also(t, wib(9, 9, 0))
+	waiting := o.place(t, o.placeRequest(wib(6, 12, 0), line(o.chocolate, 10)))
+	o.schedules.closed = map[clock.Date]string{date(10): "Libur"}
+	stops := wib(8, 10, 0)
+	risks := []orders.PerishableRisk{
+		{BatchDate: date(7), NewProductionDate: date(8), Name: "Butter", Qty: 450, Reason: orders.PerishableExpires, StopsAt: &stops},
+		{BatchDate: date(8), NewProductionDate: date(9), Name: "Krim segar", Qty: 100, Reason: orders.PerishableOrdered},
+	}
+	o.perishables.risks = risks
+
+	got, err := o.admin.PreviewReschedule(t.Context(), []string{stuck.Code, waiting.Code, third.Code, second.Code, first.Code}, orders.Move{ShiftDays: 1})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []orders.BatchMove{{From: date(7), To: date(8)}, {From: date(8), To: date(9)}}
+	if len(o.perishables.asked) != 1 || !slices.Equal(o.perishables.asked[0], want) {
+		t.Errorf("asked about %v, want %v", o.perishables.asked, want)
+	}
+	if fmt.Sprint(got.Perishables) != fmt.Sprint(risks) {
+		t.Errorf("perishables = %+v, want %+v", got.Perishables, risks)
+	}
+
+	alone, err := o.admin.PreviewReschedule(t.Context(), []string{waiting.Code, stuck.Code}, orders.Move{ShiftDays: 1})
+	if err != nil || alone.Perishables == nil || len(alone.Perishables) != 0 || len(o.perishables.asked) != 1 {
+		t.Errorf("nothing in production leaves: perishables %v, %v; asked %d times", alone.Perishables, err, len(o.perishables.asked))
+	}
+
+	o.perishables.err = errors.New("connection reset")
+	if _, err := o.admin.PreviewReschedule(t.Context(), []string{first.Code}, orders.Move{ShiftDays: 1}); !errors.Is(err, o.perishables.err) {
+		t.Errorf("stock unreadable: error = %v", err)
 	}
 }
 

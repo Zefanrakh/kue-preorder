@@ -533,3 +533,16 @@ func (f *fakeProofs) PaymentProofURL(_ context.Context, tenantID uuid.UUID, path
 type fakeTx struct{}
 
 func (fakeTx) Tx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
+
+// fakePerishables answers a preview with the risks it holds, and keeps the
+// moves it was asked about.
+type fakePerishables struct {
+	risks []orders.PerishableRisk
+	err   error
+	asked [][]orders.BatchMove
+}
+
+func (f *fakePerishables) PerishablesAtRisk(_ context.Context, _ uuid.UUID, moves []orders.BatchMove) ([]orders.PerishableRisk, error) {
+	f.asked = append(f.asked, slices.Clone(moves))
+	return f.risks, f.err
+}

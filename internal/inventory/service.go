@@ -842,6 +842,16 @@ func (r *Reader) Usable(ctx context.Context, tenantID uuid.UUID, date clock.Date
 	return Usable(lots, policies, date, r.clock.Now()), nil
 }
 
+// AvailableLots returns the available lots of the ingredients, oldest
+// first, with their balance and latest check; nothing when there are no
+// ingredients. It implements aggregation.Lots.
+func (r *Reader) AvailableLots(ctx context.Context, tenantID uuid.UUID, ingredientIDs []uuid.UUID) ([]Lot, error) {
+	if len(ingredientIDs) == 0 {
+		return nil, nil
+	}
+	return r.repo.Lots(ctx, tenantID, ingredientIDs, []LotStatus{LotAvailable})
+}
+
 // ExpireLots marks the tenant's lots past their expiry, for the worker's
 // daily job; it returns how many. Idempotent.
 func (r *Reader) ExpireLots(ctx context.Context, tenantID uuid.UUID) (int64, error) {

@@ -1165,9 +1165,19 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
 **Yang sudah ada** (sejak M6.1, `orders.Admin` lewat `OrderAdminService`, hanya owner):
 - **Pratinjau** (`PreviewReschedule`) tidak menyimpan apa pun. Isinya:
   - per order: jam ambil dan tanggal produksi baru, uang yang sudah masuk, dan alasan kalau tidak bisa dipindah;
-  - jumlah order yang keluar dan masuk per batch, jumlah pelanggan, dan total uang masuk.
+  - jumlah order yang keluar dan masuk per batch, jumlah pelanggan, dan total uang masuk;
+  - bahan mudah rusak yang mungkin tidak tahan sampai tanggal baru (`perishables`, sejak M6.4, lihat di bawah).
 
-  Bahan mudah rusak menyusul di M6.4, dan draft kurir bersama Biteship.
+  Draft kurir menyusul bersama Biteship.
+- **Bahan mudah rusak di pratinjau** (sejak M6.4, `aggregation.Perishables` lewat port `orders.Perishables`). Hanya peringatan: pemindahan tidak pernah ditolak karenanya.
+  - **Batch mana:** setiap batch yang ditinggalkan order yang bisa pindah dan sudah masuk produksi (order yang menunggu DP belum ada di batch mana pun). Batch itu dibandingkan dengan tanggal produksi baru **paling akhir** dari order-order itu, karena yang tahan sampai tanggal itu tahan untuk semuanya. Batch yang belum dihitung tidak mengandalkan apa pun; batch `done` sudah memakai stoknya.
+  - **Bahan mana:** hanya bahan `is_perishable`, dari daftar belanja terakhir batch itu dan lot yang ada sekarang:
+    - `expires`: stok yang dihitung batch itu (`qty_usable_stock`) dari lot yang kedaluwarsa sebelum **akhir** tanggal baru. Batasnya sama dengan §12: kedaluwarsa pada hari produksi baru ikut diperingatkan, tepat 00.00 hari berikutnya tidak. Lot ini tidak pernah dihitung lagi;
+    - `check_lapses`: stok dari lot yang masih berlaku, tetapi cek "masih bagus"-nya sudah lebih dari 24 jam pada akhir tanggal itu. Lot ini baru dihitung lagi setelah dicek ulang dan ternyata masih bagus;
+    - `ordered`: barang yang sudah dipesan untuk batch itu dan belum datang. Bahannya mudah rusak, jadi cek saat diterima habis sebelum tanggal yang lebih lambat;
+    - `fresh_only`: barang yang sudah datang untuk bahan yang selalu dibeli baru (`never`). Barang ini tidak dihitung untuk hari lain.
+  - **Lot mana:** stok batch tidak terikat ke lot tertentu (§11), jadi jumlahnya diambil dari lot yang dihitung untuk batch itu sekarang, mulai dari yang paling cepat berhenti dihitung: yang kedaluwarsa dulu, lalu yang ceknya habis dulu. Ini kasus terburuk, sesuai "kalau ragu" di §12. Peringatan bisa lebih besar dari kenyataan, tidak pernah lebih kecil.
+  - **Jumlahnya** dalam satuan dasar bahan dan tidak pernah melebihi kebutuhan batch, dengan waktu berhenti dihitung yang paling awal (`stops_at`, kosong untuk `ordered` dan `fresh_only`). Setiap batch ditimbang terhadap lot yang sama, jadi jumlah satu bahan di beberapa batch bisa menghitung stok yang sama dan tidak boleh dijumlahkan. Jumlah itu milik seluruh batch, bukan hanya bagian order yang pindah. Bagian itu butuh resep dihitung ulang untuk order yang tinggal, dan belum dibuat.
 - **Ke mana:** mundur 1–60 hari, atau satu tanggal baru. Jam ambil setiap order tetap.
 - **Hanya bisa lebih lambat.** Memajukan pesanan bisa membuat tenggat pelunasan langsung lewat, lalu DP hangus karena ulah toko.
 - **Yang tidak bisa dipindah**, dengan alasan stabil untuk CMS:

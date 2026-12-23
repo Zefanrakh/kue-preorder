@@ -399,11 +399,12 @@ Tombol yang tidak boleh dipakai peran itu **disembunyikan**, tidak hanya dimatik
     - jumlah order dan pelanggan
     - uang yang sudah masuk
     - tanggal pengganti yang ditawarkan
+    - bahan mudah rusak per batch yang ditinggalkan (`perishables`): nama bahan, jumlah, dan alasan. Kedaluwarsa (`expires`, dengan tanggalnya) dibedakan dari perlu dicek ulang (`check_lapses`), barang yang sudah dipesan (`ordered`), dan barang yang selalu dibeli baru (`fresh_only`). Hanya peringatan; tombol pindah tetap aktif. Jumlah satu bahan di beberapa batch bisa menghitung stok yang sama, jadi jangan dijumlahkan antar-batch
     - pratinjau pesan permintaan maaf WhatsApp
 - **Aksi**: kirim tawaran ke semua pelanggan terdampak.
 - **RPC**: `OrderAdminService` (owner):
   - `ListOrders` untuk memilih order dari tanggal yang terdampak;
-  - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah;
+  - `PreviewReschedule` (M6.1) untuk pratinjau, dengan alasan per order yang tidak bisa dipindah, dan bahan mudah rusak (M6.4);
   - `RescheduleOrders` (M6.1) untuk memindahkan, dengan `idempotency_key` baru per konfirmasi dan jam ambil dari pratinjau;
   - jawaban pelanggan: `AnswerReschedule` (B7) atau `RecordRescheduleAnswer` (C2), M6.2;
   - pesan permintaan maaf: `GetRescheduleMessages` (M6.3), satu tombol "Kirim lewat WhatsApp" per pelanggan. Pesan pertama memulai 12 jam pelanggan untuk menjawab.

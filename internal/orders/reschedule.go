@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/catalog"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
@@ -122,6 +123,64 @@ type ReschedulePreview struct {
 	Batches   []BatchChange
 	Customers int32
 	PaidIDR   int64
+	// Perishables warn of what the batches the orders leave count on that
+	// may not last until their new day; they never stop the move.
+	Perishables []PerishableRisk
+}
+
+// BatchMove is orders in production leaving the batch of From for days up
+// to To.
+type BatchMove struct {
+	From, To clock.Date
+}
+
+// PerishableReason is why a perishable ingredient a batch counts on may not
+// last until the day its orders move to (§16).
+type PerishableReason string
+
+// Why a perishable ingredient may not last, from the surest loss to the
+// least sure (§12).
+const (
+	// PerishableExpires: stock past its expiry by the end of that day; it
+	// never counts again.
+	PerishableExpires PerishableReason = "expires"
+	// PerishableCheckLapses: stock whose "masih bagus" check is over 24
+	// hours old by then; it counts again only after a new check.
+	PerishableCheckLapses PerishableReason = "check_lapses"
+	// PerishableOrdered: goods ordered for the batch that have not arrived.
+	PerishableOrdered PerishableReason = "ordered"
+	// PerishableFreshOnly: goods that arrived for the batch of an ingredient
+	// always bought fresh (leftover policy never); they count for no other
+	// day.
+	PerishableFreshOnly PerishableReason = "fresh_only"
+)
+
+// PerishableRisk is a perishable ingredient the batch of BatchDate counts
+// on, from stock or bought for it, that may not last until
+// NewProductionDate, the latest day its leaving orders move to (§16).
+type PerishableRisk struct {
+	BatchDate, NewProductionDate clock.Date
+	IngredientID                 uuid.UUID
+	Name                         string
+	BaseUnit                     catalog.BaseUnit
+	// Qty is the batch's, not only the leaving orders' share: that would
+	// need the recipes worked out for the orders that stay. Every batch is
+	// weighed against the same lots, so it is not to be added up across
+	// batches.
+	Qty    int64
+	Reason PerishableReason
+	// StopsAt is when it stops counting: the earliest expiry, or the
+	// earliest check running out, among the lots behind Qty. Nil for goods
+	// ordered or bought fresh.
+	StopsAt *time.Time
+}
+
+// Perishables tells what the batches orders leave count on that may not
+// last until their new day (§16); aggregation.Perishables implements it.
+type Perishables interface {
+	// PerishablesAtRisk returns the risks of each move, by batch date, then
+	// ingredient name, then reason.
+	PerishablesAtRisk(ctx context.Context, tenantID uuid.UUID, moves []BatchMove) ([]PerishableRisk, error)
 }
 
 // RescheduleItem is an order to move and the pickup time the owner saw, so a
@@ -196,11 +255,38 @@ func (a *Admin) PreviewReschedule(ctx context.Context, codes []string, move Move
 	if err != nil {
 		return ReschedulePreview{}, err
 	}
-	return preview(moved), nil
+	out := preview(moved)
+	if moves := batchMoves(moved); len(moves) > 0 {
+		if out.Perishables, err = a.perishables.PerishablesAtRisk(ctx, p.TenantID, moves); err != nil {
+			return ReschedulePreview{}, err
+		}
+	}
+	return out, nil
+}
+
+// batchMoves returns, by date, the batches the orders that can move leave,
+// each with the latest day they move to: what lasts until then lasts for
+// all of them.
+func batchMoves(moved []RescheduledOrder) []BatchMove {
+	to := map[clock.Date]clock.Date{}
+	for _, m := range moved {
+		if m.Problem != nil || !m.Status.CountsForProduction() {
+			continue
+		}
+		if d, ok := to[m.OldProductionDate]; !ok || m.NewProductionDate.After(d) {
+			to[m.OldProductionDate] = m.NewProductionDate
+		}
+	}
+	out := make([]BatchMove, 0, len(to))
+	for from, d := range to {
+		out = append(out, BatchMove{From: from, To: d})
+	}
+	slices.SortFunc(out, func(x, y BatchMove) int { return x.From.Compare(y.From) })
+	return out
 }
 
 func preview(moved []RescheduledOrder) ReschedulePreview {
-	out := ReschedulePreview{Orders: moved, Batches: []BatchChange{}}
+	out := ReschedulePreview{Orders: moved, Batches: []BatchChange{}, Perishables: []PerishableRisk{}}
 	customers := map[uuid.UUID]bool{}
 	batches := map[clock.Date]*BatchChange{}
 	batch := func(d clock.Date) *BatchChange {

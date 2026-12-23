@@ -6,6 +6,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { BaseUnit } from "../../catalog/v1/catalog_pb";
+import { file_kuepreorder_catalog_v1_catalog } from "../../catalog/v1/catalog_pb";
 import type { Order, OrderStatus, OrderSummary, RescheduleAnswer } from "./orders_pb";
 import { file_kuepreorder_orders_v1_orders } from "./orders_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -14,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kuepreorder/orders/v1/admin.proto.
  */
 export const file_kuepreorder_orders_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIicwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJEhIKCnByb29mX3BhdGgYBSABKAkiSgobUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIn0KEkNhbmNlbE9yZGVyUmVxdWVzdBIMCgRjb2RlGAEgASgJEi8KBG1vZGUYAiABKA4yIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsTW9kZRIOCgZyZWFzb24YAyABKAkSGAoQcmVmdW5kX3JlZmVyZW5jZRgEIAEoCSJCChNDYW5jZWxPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIj0KGUdldFBheW1lbnRQcm9vZlVybFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJIlkKGkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJACg5SZXNjaGVkdWxlTW92ZRIUCgpzaGlmdF9kYXlzGAEgASgFSAASEgoIbmV3X2RhdGUYAiABKAlIAEIECgJ0byI0ChFSZXNjaGVkdWxlUHJvYmxlbRIOCgZyZWFzb24YASABKAkSDwoHbWVzc2FnZRgCIAEoCSLwAgoQUmVzY2hlZHVsZWRPcmRlchIMCgRjb2RlGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSFgoOY3VzdG9tZXJfcGhvbmUYAyABKAkSMgoGc3RhdHVzGAQgASgOMiIua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyU3RhdHVzEjEKDW9sZF9waWNrdXBfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDW5ld19waWNrdXBfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE29sZF9wcm9kdWN0aW9uX2RhdGUYByABKAkSGwoTbmV3X3Byb2R1Y3Rpb25fZGF0ZRgIIAEoCRIQCghwYWlkX2lkchgJIAEoAxI5Cgdwcm9ibGVtGAogASgLMigua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVQcm9ibGVtIj0KC0JhdGNoQ2hhbmdlEgwKBGRhdGUYASABKAkSDwoHbGVhdmluZxgCIAEoBRIPCgdqb2luaW5nGAMgASgFIl4KGFByZXZpZXdSZXNjaGVkdWxlUmVxdWVzdBINCgVjb2RlcxgBIAMoCRIzCgRtb3ZlGAIgASgLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNb3ZlIq4BChlQcmV2aWV3UmVzY2hlZHVsZVJlc3BvbnNlEjcKBm9yZGVycxgBIAMoCzInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlZE9yZGVyEjMKB2JhdGNoZXMYAiADKAsyIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQmF0Y2hDaGFuZ2USEQoJY3VzdG9tZXJzGAMgASgFEhAKCHBhaWRfaWRyGAQgASgDIk0KDlJlc2NoZWR1bGVJdGVtEgwKBGNvZGUYASABKAkSLQoJcGlja3VwX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLsAQoXUmVzY2hlZHVsZU9yZGVyc1JlcXVlc3QSFwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJEjUKBm9yZGVycxgCIAMoCzIlLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlSXRlbRIzCgRtb3ZlGAMgASgLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNb3ZlEjcKBnJlYXNvbhgEIAEoDjInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlUmVhc29uEhMKC3JlYXNvbl90ZXh0GAUgASgJIlMKGFJlc2NoZWR1bGVPcmRlcnNSZXNwb25zZRI3CgZvcmRlcnMYASADKAsyJy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZWRPcmRlciKnAQodUmVjb3JkUmVzY2hlZHVsZUFuc3dlclJlcXVlc3QSDAoEY29kZRgBIAEoCRI3CgZhbnN3ZXIYAiABKA4yJy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZUFuc3dlchIMCgRub3RlGAMgASgJEjEKDW5ld19waWNrdXBfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIk0KHlJlY29yZFJlc2NoZWR1bGVBbnN3ZXJSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlciIYChZMaXN0UmVmdW5kc093ZWRSZXF1ZXN0IogBCgpPd2VkUmVmdW5kEgwKBGNvZGUYASABKAkSFQoNY3VzdG9tZXJfbmFtZRgCIAEoCRIWCg5jdXN0b21lcl9waG9uZRgDIAEoCRISCgphbW91bnRfaWRyGAQgASgDEikKBXNpbmNlGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJNChdMaXN0UmVmdW5kc093ZWRSZXNwb25zZRIyCgdyZWZ1bmRzGAEgAygLMiEua3VlcHJlb3JkZXIub3JkZXJzLnYxLk93ZWRSZWZ1bmQiWAoTUmVjb3JkUmVmdW5kUmVxdWVzdBIMCgRjb2RlGAEgASgJEhEKCXJlZmVyZW5jZRgCIAEoCRIMCgRub3RlGAMgASgJEhIKCnByb29mX3BhdGgYBCABKAkiQwoUUmVjb3JkUmVmdW5kUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIiLQocR2V0UmVzY2hlZHVsZU1lc3NhZ2VzUmVxdWVzdBINCgVjb2RlcxgBIAMoCSKkAQoRUmVzY2hlZHVsZU1lc3NhZ2USDAoEY29kZRgBIAEoCRIVCg1jdXN0b21lcl9uYW1lGAIgASgJEhYKDmN1c3RvbWVyX3Bob25lGAMgASgJEgwKBHRleHQYBCABKAkSFAoMd2hhdHNhcHBfdXJsGAUgASgJEi4KCnJlc3BvbmRfYnkYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlsKHUdldFJlc2NoZWR1bGVNZXNzYWdlc1Jlc3BvbnNlEjoKCG1lc3NhZ2VzGAEgAygLMigua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNZXNzYWdlKnIKCkNhbmNlbE1vZGUSGwoXQ0FOQ0VMX01PREVfVU5TUEVDSUZJRUQQABIWChJDQU5DRUxfTU9ERV9VTlBBSUQQARIXChNDQU5DRUxfTU9ERV9GT1JGRUlUEAISFgoSQ0FOQ0VMX01PREVfUkVGVU5EEAMq2AEKEFJlc2NoZWR1bGVSZWFzb24SIQodUkVTQ0hFRFVMRV9SRUFTT05fVU5TUEVDSUZJRUQQABIhCh1SRVNDSEVEVUxFX1JFQVNPTl9TSE9QX0NMT1NFRBABEiEKHVJFU0NIRURVTEVfUkVBU09OX0lOR1JFRElFTlRTEAISHwobUkVTQ0hFRFVMRV9SRUFTT05fRVFVSVBNRU5UEAMSHQoZUkVTQ0hFRFVMRV9SRUFTT05fSUxMTkVTUxAEEhsKF1JFU0NIRURVTEVfUkVBU09OX09USEVSEAUynQsKEU9yZGVyQWRtaW5TZXJ2aWNlEmYKCkxpc3RPcmRlcnMSKC5rdWVwcmVvcmRlci5vcmRlcnMudjEuTGlzdE9yZGVyc1JlcXVlc3QaKS5rdWVwcmVvcmRlci5vcmRlcnMudjEuTGlzdE9yZGVyc1Jlc3BvbnNlIgOQAgESYAoIR2V0T3JkZXISJi5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0T3JkZXJSZXF1ZXN0Gicua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVzcG9uc2UiA5ACARJsCgxBZHZhbmNlT3JkZXISKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVxdWVzdBorLmt1ZXByZW9yZGVyLm9yZGVycy52MS5BZHZhbmNlT3JkZXJSZXNwb25zZSIDkAICEnwKE1JlY29yZE1hbnVhbFBheW1lbnQSMS5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QaMi5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEmQKC0NhbmNlbE9yZGVyEikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkNhbmNlbE9yZGVyUmVxdWVzdBoqLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlc3BvbnNlEn4KEkdldFBheW1lbnRQcm9vZlVybBIwLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRQYXltZW50UHJvb2ZVcmxSZXF1ZXN0GjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlIgOQAgESewoRUHJldmlld1Jlc2NoZWR1bGUSLy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUHJldmlld1Jlc2NoZWR1bGVSZXF1ZXN0GjAua3VlcHJlb3JkZXIub3JkZXJzLnYxLlByZXZpZXdSZXNjaGVkdWxlUmVzcG9uc2UiA5ACARJ4ChBSZXNjaGVkdWxlT3JkZXJzEi4ua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVPcmRlcnNSZXF1ZXN0Gi8ua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVPcmRlcnNSZXNwb25zZSIDkAICEooBChZSZWNvcmRSZXNjaGVkdWxlQW5zd2VyEjQua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZFJlc2NoZWR1bGVBbnN3ZXJSZXF1ZXN0GjUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZFJlc2NoZWR1bGVBbnN3ZXJSZXNwb25zZSIDkAICEnUKD0xpc3RSZWZ1bmRzT3dlZBItLmt1ZXByZW9yZGVyLm9yZGVycy52MS5MaXN0UmVmdW5kc093ZWRSZXF1ZXN0Gi4ua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RSZWZ1bmRzT3dlZFJlc3BvbnNlIgOQAgESZwoMUmVjb3JkUmVmdW5kEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZFJlZnVuZFJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVjb3JkUmVmdW5kUmVzcG9uc2UShwEKFUdldFJlc2NoZWR1bGVNZXNzYWdlcxIzLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRSZXNjaGVkdWxlTWVzc2FnZXNSZXF1ZXN0GjQua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldFJlc2NoZWR1bGVNZXNzYWdlc1Jlc3BvbnNlIgOQAgJC6gEKGWNvbS5rdWVwcmVvcmRlci5vcmRlcnMudjFCCkFkbWluUHJvdG9QAVpLZ2l0aHViLmNvbS9aZWZhbnJha2gva3VlLXByZW9yZGVyL2FwaS9nZW4vZ28va3VlcHJlb3JkZXIvb3JkZXJzL3YxO29yZGVyc3YxogIDS09YqgIVS3VlcHJlb3JkZXIuT3JkZXJzLlYxygIVS3VlcHJlb3JkZXJcT3JkZXJzXFYx4gIhS3VlcHJlb3JkZXJcT3JkZXJzXFYxXEdQQk1ldGFkYXRh6gIXS3VlcHJlb3JkZXI6Ok9yZGVyczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_kuepreorder_orders_v1_orders]);
+  fileDesc("CiFrdWVwcmVvcmRlci9vcmRlcnMvdjEvYWRtaW4ucHJvdG8SFWt1ZXByZW9yZGVyLm9yZGVycy52MSKRAQoRU3RhZmZPcmRlclN1bW1hcnkSNAoHc3VtbWFyeRgBIAEoCzIjLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlclN1bW1hcnkSFwoPcHJvZHVjdGlvbl9kYXRlGAIgASgJEhUKDWN1c3RvbWVyX25hbWUYAyABKAkSFgoOY3VzdG9tZXJfcGhvbmUYBCABKAkifAoRTGlzdE9yZGVyc1JlcXVlc3QSEQoJZnJvbV9kYXRlGAEgASgJEg8KB3RvX2RhdGUYAiABKAkSNAoIc3RhdHVzZXMYAyADKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMSDQoFcXVlcnkYBCABKAkiTgoSTGlzdE9yZGVyc1Jlc3BvbnNlEjgKBm9yZGVycxgBIAMoCzIoLmt1ZXByZW9yZGVyLm9yZGVycy52MS5TdGFmZk9yZGVyU3VtbWFyeSIfCg9HZXRPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCSI/ChBHZXRPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIlcKE0FkdmFuY2VPcmRlclJlcXVlc3QSDAoEY29kZRgBIAEoCRIyCgZzdGF0dXMYAiABKA4yIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXJTdGF0dXMiQwoUQWR2YW5jZU9yZGVyUmVzcG9uc2USKwoFb3JkZXIYASABKAsyHC5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3JkZXIicwoaUmVjb3JkTWFudWFsUGF5bWVudFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgphbW91bnRfaWRyGAIgASgDEhEKCXJlZmVyZW5jZRgDIAEoCRIMCgRub3RlGAQgASgJEhIKCnByb29mX3BhdGgYBSABKAkiSgobUmVjb3JkTWFudWFsUGF5bWVudFJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIn0KEkNhbmNlbE9yZGVyUmVxdWVzdBIMCgRjb2RlGAEgASgJEi8KBG1vZGUYAiABKA4yIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsTW9kZRIOCgZyZWFzb24YAyABKAkSGAoQcmVmdW5kX3JlZmVyZW5jZRgEIAEoCSJCChNDYW5jZWxPcmRlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIj0KGUdldFBheW1lbnRQcm9vZlVybFJlcXVlc3QSDAoEY29kZRgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJIlkKGkdldFBheW1lbnRQcm9vZlVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJACg5SZXNjaGVkdWxlTW92ZRIUCgpzaGlmdF9kYXlzGAEgASgFSAASEgoIbmV3X2RhdGUYAiABKAlIAEIECgJ0byI0ChFSZXNjaGVkdWxlUHJvYmxlbRIOCgZyZWFzb24YASABKAkSDwoHbWVzc2FnZRgCIAEoCSLwAgoQUmVzY2hlZHVsZWRPcmRlchIMCgRjb2RlGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSFgoOY3VzdG9tZXJfcGhvbmUYAyABKAkSMgoGc3RhdHVzGAQgASgOMiIua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyU3RhdHVzEjEKDW9sZF9waWNrdXBfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDW5ld19waWNrdXBfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE29sZF9wcm9kdWN0aW9uX2RhdGUYByABKAkSGwoTbmV3X3Byb2R1Y3Rpb25fZGF0ZRgIIAEoCRIQCghwYWlkX2lkchgJIAEoAxI5Cgdwcm9ibGVtGAogASgLMigua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVQcm9ibGVtIj0KC0JhdGNoQ2hhbmdlEgwKBGRhdGUYASABKAkSDwoHbGVhdmluZxgCIAEoBRIPCgdqb2luaW5nGAMgASgFIl4KGFByZXZpZXdSZXNjaGVkdWxlUmVxdWVzdBINCgVjb2RlcxgBIAMoCRIzCgRtb3ZlGAIgASgLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVNb3ZlIuoBChlQcmV2aWV3UmVzY2hlZHVsZVJlc3BvbnNlEjcKBm9yZGVycxgBIAMoCzInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlZE9yZGVyEjMKB2JhdGNoZXMYAiADKAsyIi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQmF0Y2hDaGFuZ2USEQoJY3VzdG9tZXJzGAMgASgFEhAKCHBhaWRfaWRyGAQgASgDEjoKC3BlcmlzaGFibGVzGAUgAygLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlBlcmlzaGFibGVSaXNrIp8CCg5QZXJpc2hhYmxlUmlzaxISCgpiYXRjaF9kYXRlGAEgASgJEhsKE25ld19wcm9kdWN0aW9uX2RhdGUYAiABKAkSFQoNaW5ncmVkaWVudF9pZBgDIAEoCRIXCg9pbmdyZWRpZW50X25hbWUYBCABKAkSMwoJYmFzZV91bml0GAUgASgOMiAua3VlcHJlb3JkZXIuY2F0YWxvZy52MS5CYXNlVW5pdBIQCghxdWFudGl0eRgGIAEoAxI3CgZyZWFzb24YByABKA4yJy5rdWVwcmVvcmRlci5vcmRlcnMudjEuUGVyaXNoYWJsZVJlYXNvbhIsCghzdG9wc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiTQoOUmVzY2hlZHVsZUl0ZW0SDAoEY29kZRgBIAEoCRItCglwaWNrdXBfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIuwBChdSZXNjaGVkdWxlT3JkZXJzUmVxdWVzdBIXCg9pZGVtcG90ZW5jeV9rZXkYASABKAkSNQoGb3JkZXJzGAIgAygLMiUua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVJdGVtEjMKBG1vdmUYAyABKAsyJS5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZU1vdmUSNwoGcmVhc29uGAQgASgOMicua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlc2NoZWR1bGVSZWFzb24SEwoLcmVhc29uX3RleHQYBSABKAkiUwoYUmVzY2hlZHVsZU9yZGVyc1Jlc3BvbnNlEjcKBm9yZGVycxgBIAMoCzInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlZE9yZGVyIqcBCh1SZWNvcmRSZXNjaGVkdWxlQW5zd2VyUmVxdWVzdBIMCgRjb2RlGAEgASgJEjcKBmFuc3dlchgCIAEoDjInLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlQW5zd2VyEgwKBG5vdGUYAyABKAkSMQoNbmV3X3BpY2t1cF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiTQoeUmVjb3JkUmVzY2hlZHVsZUFuc3dlclJlc3BvbnNlEisKBW9yZGVyGAEgASgLMhwua3VlcHJlb3JkZXIub3JkZXJzLnYxLk9yZGVyIhgKFkxpc3RSZWZ1bmRzT3dlZFJlcXVlc3QiiAEKCk93ZWRSZWZ1bmQSDAoEY29kZRgBIAEoCRIVCg1jdXN0b21lcl9uYW1lGAIgASgJEhYKDmN1c3RvbWVyX3Bob25lGAMgASgJEhIKCmFtb3VudF9pZHIYBCABKAMSKQoFc2luY2UYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIk0KF0xpc3RSZWZ1bmRzT3dlZFJlc3BvbnNlEjIKB3JlZnVuZHMYASADKAsyIS5rdWVwcmVvcmRlci5vcmRlcnMudjEuT3dlZFJlZnVuZCJYChNSZWNvcmRSZWZ1bmRSZXF1ZXN0EgwKBGNvZGUYASABKAkSEQoJcmVmZXJlbmNlGAIgASgJEgwKBG5vdGUYAyABKAkSEgoKcHJvb2ZfcGF0aBgEIAEoCSJDChRSZWNvcmRSZWZ1bmRSZXNwb25zZRIrCgVvcmRlchgBIAEoCzIcLmt1ZXByZW9yZGVyLm9yZGVycy52MS5PcmRlciItChxHZXRSZXNjaGVkdWxlTWVzc2FnZXNSZXF1ZXN0Eg0KBWNvZGVzGAEgAygJIqQBChFSZXNjaGVkdWxlTWVzc2FnZRIMCgRjb2RlGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSFgoOY3VzdG9tZXJfcGhvbmUYAyABKAkSDAoEdGV4dBgEIAEoCRIUCgx3aGF0c2FwcF91cmwYBSABKAkSLgoKcmVzcG9uZF9ieRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiWwodR2V0UmVzY2hlZHVsZU1lc3NhZ2VzUmVzcG9uc2USOgoIbWVzc2FnZXMYASADKAsyKC5rdWVwcmVvcmRlci5vcmRlcnMudjEuUmVzY2hlZHVsZU1lc3NhZ2UqcgoKQ2FuY2VsTW9kZRIbChdDQU5DRUxfTU9ERV9VTlNQRUNJRklFRBAAEhYKEkNBTkNFTF9NT0RFX1VOUEFJRBABEhcKE0NBTkNFTF9NT0RFX0ZPUkZFSVQQAhIWChJDQU5DRUxfTU9ERV9SRUZVTkQQAyrYAQoQUmVzY2hlZHVsZVJlYXNvbhIhCh1SRVNDSEVEVUxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiEKHVJFU0NIRURVTEVfUkVBU09OX1NIT1BfQ0xPU0VEEAESIQodUkVTQ0hFRFVMRV9SRUFTT05fSU5HUkVESUVOVFMQAhIfChtSRVNDSEVEVUxFX1JFQVNPTl9FUVVJUE1FTlQQAxIdChlSRVNDSEVEVUxFX1JFQVNPTl9JTExORVNTEAQSGwoXUkVTQ0hFRFVMRV9SRUFTT05fT1RIRVIQBSq5AQoQUGVyaXNoYWJsZVJlYXNvbhIhCh1QRVJJU0hBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEh0KGVBFUklTSEFCTEVfUkVBU09OX0VYUElSRVMQARIiCh5QRVJJU0hBQkxFX1JFQVNPTl9DSEVDS19MQVBTRVMQAhIdChlQRVJJU0hBQkxFX1JFQVNPTl9PUkRFUkVEEAMSIAocUEVSSVNIQUJMRV9SRUFTT05fRlJFU0hfT05MWRAEMp0LChFPcmRlckFkbWluU2VydmljZRJmCgpMaXN0T3JkZXJzEigua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXF1ZXN0Gikua3VlcHJlb3JkZXIub3JkZXJzLnYxLkxpc3RPcmRlcnNSZXNwb25zZSIDkAIBEmAKCEdldE9yZGVyEiYua3VlcHJlb3JkZXIub3JkZXJzLnYxLkdldE9yZGVyUmVxdWVzdBonLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRPcmRlclJlc3BvbnNlIgOQAgESbAoMQWR2YW5jZU9yZGVyEioua3VlcHJlb3JkZXIub3JkZXJzLnYxLkFkdmFuY2VPcmRlclJlcXVlc3QaKy5rdWVwcmVvcmRlci5vcmRlcnMudjEuQWR2YW5jZU9yZGVyUmVzcG9uc2UiA5ACAhJ8ChNSZWNvcmRNYW51YWxQYXltZW50EjEua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXF1ZXN0GjIua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZE1hbnVhbFBheW1lbnRSZXNwb25zZRJkCgtDYW5jZWxPcmRlchIpLmt1ZXByZW9yZGVyLm9yZGVycy52MS5DYW5jZWxPcmRlclJlcXVlc3QaKi5rdWVwcmVvcmRlci5vcmRlcnMudjEuQ2FuY2VsT3JkZXJSZXNwb25zZRJ+ChJHZXRQYXltZW50UHJvb2ZVcmwSMC5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0UGF5bWVudFByb29mVXJsUmVxdWVzdBoxLmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRQYXltZW50UHJvb2ZVcmxSZXNwb25zZSIDkAIBEnsKEVByZXZpZXdSZXNjaGVkdWxlEi8ua3VlcHJlb3JkZXIub3JkZXJzLnYxLlByZXZpZXdSZXNjaGVkdWxlUmVxdWVzdBowLmt1ZXByZW9yZGVyLm9yZGVycy52MS5QcmV2aWV3UmVzY2hlZHVsZVJlc3BvbnNlIgOQAgESeAoQUmVzY2hlZHVsZU9yZGVycxIuLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlT3JkZXJzUmVxdWVzdBovLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZXNjaGVkdWxlT3JkZXJzUmVzcG9uc2UiA5ACAhKKAQoWUmVjb3JkUmVzY2hlZHVsZUFuc3dlchI0Lmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZWNvcmRSZXNjaGVkdWxlQW5zd2VyUmVxdWVzdBo1Lmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZWNvcmRSZXNjaGVkdWxlQW5zd2VyUmVzcG9uc2UiA5ACAhJ1Cg9MaXN0UmVmdW5kc093ZWQSLS5rdWVwcmVvcmRlci5vcmRlcnMudjEuTGlzdFJlZnVuZHNPd2VkUmVxdWVzdBouLmt1ZXByZW9yZGVyLm9yZGVycy52MS5MaXN0UmVmdW5kc093ZWRSZXNwb25zZSIDkAIBEmcKDFJlY29yZFJlZnVuZBIqLmt1ZXByZW9yZGVyLm9yZGVycy52MS5SZWNvcmRSZWZ1bmRSZXF1ZXN0Gisua3VlcHJlb3JkZXIub3JkZXJzLnYxLlJlY29yZFJlZnVuZFJlc3BvbnNlEocBChVHZXRSZXNjaGVkdWxlTWVzc2FnZXMSMy5rdWVwcmVvcmRlci5vcmRlcnMudjEuR2V0UmVzY2hlZHVsZU1lc3NhZ2VzUmVxdWVzdBo0Lmt1ZXByZW9yZGVyLm9yZGVycy52MS5HZXRSZXNjaGVkdWxlTWVzc2FnZXNSZXNwb25zZSIDkAICQuoBChljb20ua3VlcHJlb3JkZXIub3JkZXJzLnYxQgpBZG1pblByb3RvUAFaS2dpdGh1Yi5jb20vWmVmYW5yYWtoL2t1ZS1wcmVvcmRlci9hcGkvZ2VuL2dvL2t1ZXByZW9yZGVyL29yZGVycy92MTtvcmRlcnN2MaICA0tPWKoCFUt1ZXByZW9yZGVyLk9yZGVycy5WMcoCFUt1ZXByZW9yZGVyXE9yZGVyc1xWMeICIUt1ZXByZW9yZGVyXE9yZGVyc1xWMVxHUEJNZXRhZGF0YeoCF0t1ZXByZW9yZGVyOjpPcmRlcnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_kuepreorder_catalog_v1_catalog, file_kuepreorder_orders_v1_orders]);
 
 /**
  * StaffOrderSummary is an order as the staff's list shows it.
@@ -571,6 +573,15 @@ export type PreviewRescheduleResponse = Message<"kuepreorder.orders.v1.PreviewRe
    * @generated from field: int64 paid_idr = 4;
    */
   paidIdr: bigint;
+
+  /**
+   * Perishable ingredients the batches the orders leave count on that may
+   * not last until the day they move to (§16): a warning, never a reason
+   * the move is refused. By batch date, then ingredient name, then reason.
+   *
+   * @generated from field: repeated kuepreorder.orders.v1.PerishableRisk perishables = 5;
+   */
+  perishables: PerishableRisk[];
 };
 
 /**
@@ -579,6 +590,74 @@ export type PreviewRescheduleResponse = Message<"kuepreorder.orders.v1.PreviewRe
  */
 export const PreviewRescheduleResponseSchema: GenMessage<PreviewRescheduleResponse> = /*@__PURE__*/
   messageDesc(file_kuepreorder_orders_v1_admin, 18);
+
+/**
+ * PerishableRisk is a perishable ingredient a batch counts on, from stock
+ * or bought for it, that may not last until the latest day its leaving
+ * orders move to.
+ *
+ * @generated from message kuepreorder.orders.v1.PerishableRisk
+ */
+export type PerishableRisk = Message<"kuepreorder.orders.v1.PerishableRisk"> & {
+  /**
+   * Asia/Jakarta dates, such as "2026-10-07": the batch the orders leave,
+   * and the latest production date they move to.
+   *
+   * @generated from field: string batch_date = 1;
+   */
+  batchDate: string;
+
+  /**
+   * @generated from field: string new_production_date = 2;
+   */
+  newProductionDate: string;
+
+  /**
+   * @generated from field: string ingredient_id = 3;
+   */
+  ingredientId: string;
+
+  /**
+   * @generated from field: string ingredient_name = 4;
+   */
+  ingredientName: string;
+
+  /**
+   * @generated from field: kuepreorder.catalog.v1.BaseUnit base_unit = 5;
+   */
+  baseUnit: BaseUnit;
+
+  /**
+   * In the base unit. The whole batch's, not only the leaving orders'
+   * share; never more than the batch needs. Each batch is weighed against
+   * the same lots, so quantities of one ingredient in different batches
+   * may count the same stock: do not add them up across batches.
+   *
+   * @generated from field: int64 quantity = 6;
+   */
+  quantity: bigint;
+
+  /**
+   * @generated from field: kuepreorder.orders.v1.PerishableReason reason = 7;
+   */
+  reason: PerishableReason;
+
+  /**
+   * When it stops counting: the earliest expiry, or the earliest check
+   * running out, among the lots behind quantity. Unset for goods ordered or
+   * bought fresh.
+   *
+   * @generated from field: google.protobuf.Timestamp stops_at = 8;
+   */
+  stopsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message kuepreorder.orders.v1.PerishableRisk.
+ * Use `create(PerishableRiskSchema)` to create a new message.
+ */
+export const PerishableRiskSchema: GenMessage<PerishableRisk> = /*@__PURE__*/
+  messageDesc(file_kuepreorder_orders_v1_admin, 19);
 
 /**
  * RescheduleItem is an order to move.
@@ -604,7 +683,7 @@ export type RescheduleItem = Message<"kuepreorder.orders.v1.RescheduleItem"> & {
  * Use `create(RescheduleItemSchema)` to create a new message.
  */
 export const RescheduleItemSchema: GenMessage<RescheduleItem> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 19);
+  messageDesc(file_kuepreorder_orders_v1_admin, 20);
 
 /**
  * @generated from message kuepreorder.orders.v1.RescheduleOrdersRequest
@@ -648,7 +727,7 @@ export type RescheduleOrdersRequest = Message<"kuepreorder.orders.v1.RescheduleO
  * Use `create(RescheduleOrdersRequestSchema)` to create a new message.
  */
 export const RescheduleOrdersRequestSchema: GenMessage<RescheduleOrdersRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 20);
+  messageDesc(file_kuepreorder_orders_v1_admin, 21);
 
 /**
  * @generated from message kuepreorder.orders.v1.RescheduleOrdersResponse
@@ -667,7 +746,7 @@ export type RescheduleOrdersResponse = Message<"kuepreorder.orders.v1.Reschedule
  * Use `create(RescheduleOrdersResponseSchema)` to create a new message.
  */
 export const RescheduleOrdersResponseSchema: GenMessage<RescheduleOrdersResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 21);
+  messageDesc(file_kuepreorder_orders_v1_admin, 22);
 
 /**
  * @generated from message kuepreorder.orders.v1.RecordRescheduleAnswerRequest
@@ -707,7 +786,7 @@ export type RecordRescheduleAnswerRequest = Message<"kuepreorder.orders.v1.Recor
  * Use `create(RecordRescheduleAnswerRequestSchema)` to create a new message.
  */
 export const RecordRescheduleAnswerRequestSchema: GenMessage<RecordRescheduleAnswerRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 22);
+  messageDesc(file_kuepreorder_orders_v1_admin, 23);
 
 /**
  * @generated from message kuepreorder.orders.v1.RecordRescheduleAnswerResponse
@@ -724,7 +803,7 @@ export type RecordRescheduleAnswerResponse = Message<"kuepreorder.orders.v1.Reco
  * Use `create(RecordRescheduleAnswerResponseSchema)` to create a new message.
  */
 export const RecordRescheduleAnswerResponseSchema: GenMessage<RecordRescheduleAnswerResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 23);
+  messageDesc(file_kuepreorder_orders_v1_admin, 24);
 
 /**
  * @generated from message kuepreorder.orders.v1.ListRefundsOwedRequest
@@ -737,7 +816,7 @@ export type ListRefundsOwedRequest = Message<"kuepreorder.orders.v1.ListRefundsO
  * Use `create(ListRefundsOwedRequestSchema)` to create a new message.
  */
 export const ListRefundsOwedRequestSchema: GenMessage<ListRefundsOwedRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 24);
+  messageDesc(file_kuepreorder_orders_v1_admin, 25);
 
 /**
  * OwedRefund is money the shop has to transfer back to a customer.
@@ -778,7 +857,7 @@ export type OwedRefund = Message<"kuepreorder.orders.v1.OwedRefund"> & {
  * Use `create(OwedRefundSchema)` to create a new message.
  */
 export const OwedRefundSchema: GenMessage<OwedRefund> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 25);
+  messageDesc(file_kuepreorder_orders_v1_admin, 26);
 
 /**
  * @generated from message kuepreorder.orders.v1.ListRefundsOwedResponse
@@ -795,7 +874,7 @@ export type ListRefundsOwedResponse = Message<"kuepreorder.orders.v1.ListRefunds
  * Use `create(ListRefundsOwedResponseSchema)` to create a new message.
  */
 export const ListRefundsOwedResponseSchema: GenMessage<ListRefundsOwedResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 26);
+  messageDesc(file_kuepreorder_orders_v1_admin, 27);
 
 /**
  * @generated from message kuepreorder.orders.v1.RecordRefundRequest
@@ -833,7 +912,7 @@ export type RecordRefundRequest = Message<"kuepreorder.orders.v1.RecordRefundReq
  * Use `create(RecordRefundRequestSchema)` to create a new message.
  */
 export const RecordRefundRequestSchema: GenMessage<RecordRefundRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 27);
+  messageDesc(file_kuepreorder_orders_v1_admin, 28);
 
 /**
  * @generated from message kuepreorder.orders.v1.RecordRefundResponse
@@ -850,7 +929,7 @@ export type RecordRefundResponse = Message<"kuepreorder.orders.v1.RecordRefundRe
  * Use `create(RecordRefundResponseSchema)` to create a new message.
  */
 export const RecordRefundResponseSchema: GenMessage<RecordRefundResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 28);
+  messageDesc(file_kuepreorder_orders_v1_admin, 29);
 
 /**
  * @generated from message kuepreorder.orders.v1.GetRescheduleMessagesRequest
@@ -869,7 +948,7 @@ export type GetRescheduleMessagesRequest = Message<"kuepreorder.orders.v1.GetRes
  * Use `create(GetRescheduleMessagesRequestSchema)` to create a new message.
  */
 export const GetRescheduleMessagesRequestSchema: GenMessage<GetRescheduleMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 29);
+  messageDesc(file_kuepreorder_orders_v1_admin, 30);
 
 /**
  * RescheduleMessage is the apology for one move, in Indonesian.
@@ -919,7 +998,7 @@ export type RescheduleMessage = Message<"kuepreorder.orders.v1.RescheduleMessage
  * Use `create(RescheduleMessageSchema)` to create a new message.
  */
 export const RescheduleMessageSchema: GenMessage<RescheduleMessage> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 30);
+  messageDesc(file_kuepreorder_orders_v1_admin, 31);
 
 /**
  * @generated from message kuepreorder.orders.v1.GetRescheduleMessagesResponse
@@ -936,7 +1015,7 @@ export type GetRescheduleMessagesResponse = Message<"kuepreorder.orders.v1.GetRe
  * Use `create(GetRescheduleMessagesResponseSchema)` to create a new message.
  */
 export const GetRescheduleMessagesResponseSchema: GenMessage<GetRescheduleMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_kuepreorder_orders_v1_admin, 31);
+  messageDesc(file_kuepreorder_orders_v1_admin, 32);
 
 /**
  * CancelMode is how an order ends early.
@@ -1023,6 +1102,56 @@ export enum RescheduleReason {
  */
 export const RescheduleReasonSchema: GenEnum<RescheduleReason> = /*@__PURE__*/
   enumDesc(file_kuepreorder_orders_v1_admin, 1);
+
+/**
+ * PerishableReason is why a perishable ingredient may not last, from the
+ * surest loss to the least sure (§12).
+ *
+ * @generated from enum kuepreorder.orders.v1.PerishableReason
+ */
+export enum PerishableReason {
+  /**
+   * @generated from enum value: PERISHABLE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Stock past its expiry by the end of that day; it never counts again.
+   *
+   * @generated from enum value: PERISHABLE_REASON_EXPIRES = 1;
+   */
+  EXPIRES = 1,
+
+  /**
+   * Stock still within its expiry whose "masih bagus" check is over 24
+   * hours old by the end of that day; it counts again only after a new
+   * check.
+   *
+   * @generated from enum value: PERISHABLE_REASON_CHECK_LAPSES = 2;
+   */
+  CHECK_LAPSES = 2,
+
+  /**
+   * Goods ordered for the batch that have not arrived.
+   *
+   * @generated from enum value: PERISHABLE_REASON_ORDERED = 3;
+   */
+  ORDERED = 3,
+
+  /**
+   * Goods that arrived for the batch of an ingredient always bought fresh;
+   * they count for no other day.
+   *
+   * @generated from enum value: PERISHABLE_REASON_FRESH_ONLY = 4;
+   */
+  FRESH_ONLY = 4,
+}
+
+/**
+ * Describes the enum kuepreorder.orders.v1.PerishableReason.
+ */
+export const PerishableReasonSchema: GenEnum<PerishableReason> = /*@__PURE__*/
+  enumDesc(file_kuepreorder_orders_v1_admin, 2);
 
 /**
  * OrderAdminService is the CMS's side of orders (docs/architecture.md §13,
