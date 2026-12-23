@@ -73,6 +73,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 - Batch yang dihitung sebelum migrasi `00015` baru punya jumlah per varian setelah dihitung ulang. Belum ada data produksi, jadi tidak di-backfill.
 - `ListBatches` tidak membawa jumlah per varian; belum ada layar yang memintanya.
+- Mengubah `leftover_policy` bahan tidak memicu hitungan ulang (tidak ada event katalog untuk itu); daftar belanja mengikutinya pada hitungan berikutnya atau lewat tombol "Hitung ulang". Sejak #93 dampaknya lebih besar, karena `auto` ↔ `never` mengubah stok yang dihitung batch.
 
 ## Traps
 

@@ -305,4 +305,7 @@ func TestMigration22_LotsRememberTheirBatch(t *testing.T) {
 	if _, err := conn.Exec(ctx, "update stock_lots set batch_date = '2026-10-09' where id = $1", manual); err == nil {
 		t.Error("a manual lot took a batch date")
 	}
+	if _, err := conn.Exec(ctx, "update stock_lots set batch_date = null where id = $1", ordered); err == nil {
+		t.Error("a procurement lot lost its batch date")
+	}
 }

@@ -575,6 +575,60 @@ func TestLotsToCheck(t *testing.T) {
 	}
 }
 
+// Of an ingredient always bought fresh, only lots ordered for a batch still
+// to come need a look once their check on arrival is a day old: leftovers of
+// an earlier batch, and what was bought without an order, count for no
+// batch whatever a check says.
+func TestLotsToCheck_FreshForUpcomingBatches(t *testing.T) {
+	p := newPantry()
+	today := clock.DateOf(p.clock.Now())
+	arrived := p.clock.Now().Add(-25 * time.Hour)
+	receiver := inventory.NewReceiver(p.repo, fixedCatalog{labels: p.labels()})
+	var lots []inventory.Lot
+	for _, d := range []clock.Date{today.AddDays(-1), today, today.AddDays(1)} {
+		l, err := receiver.ReceiveOrdered(t.Context(), tenant,
+			inventory.Delivery{IngredientID: p.cream, Qty: 100, ReceivedAt: arrived, ProcurementItemID: uuid.New(), BatchDate: d}, p.caller.user, p.clock.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		lots = append(lots, l)
+	}
+	p.receive(t, p.cream, 50)
+	p.clock.Advance(24 * time.Hour) // the manual one is a day old too
+
+	got, err := p.service.LotsToCheck(t.Context())
+
+	var ids []uuid.UUID
+	for _, l := range got {
+		ids = append(ids, l.ID)
+	}
+	if err != nil || len(ids) != 1 || ids[0] != lots[2].ID {
+		t.Errorf("LotsToCheck() = %v, %v; want tomorrow's cream only (today's day passed meanwhile)", ids, err)
+	}
+}
+
+// More cream found in a count is a leftover: it never joins the lot
+// ordered for Thursday, whose 400 ml stay Thursday's own.
+func TestCount_FreshSurplusIsALeftover(t *testing.T) {
+	p := newPantry()
+	thursday := clock.DateOf(p.clock.Now()).AddDays(1)
+	l, err := inventory.NewReceiver(p.repo, fixedCatalog{labels: p.labels()}).ReceiveOrdered(t.Context(), tenant,
+		inventory.Delivery{IngredientID: p.cream, Qty: 400, ReceivedAt: p.clock.Now(), ProcurementItemID: uuid.New(), BatchDate: thursday}, p.caller.user, p.clock.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.service.Count(t.Context(), countOf(p.cream, 500, "Ada sisa krim di kulkas")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := p.repo.GetLot(t.Context(), tenant, l.ID)
+	usable, _ := p.reader.Usable(t.Context(), tenant, thursday, []uuid.UUID{p.cream})
+	if got.Balance != 400 || usable[p.cream] != (inventory.Count{Own: 400}) || p.repo.ledger(p.cream) != 500 {
+		t.Errorf("Thursday's lot %d, Thursday counts %+v, ledger %d; want 400 ml its own and the 100 ml found apart", got.Balance, usable[p.cream], p.repo.ledger(p.cream))
+	}
+}
+
 func TestService_Roles(t *testing.T) {
 	p := newPantry()
 	p.caller.roles = nil
@@ -730,8 +784,8 @@ func TestConsumer_LocksInIDOrder(t *testing.T) {
 }
 
 // Of an ingredient always bought fresh, a finished batch takes the lots
-// ordered for it first, so Friday's cream that came early is left for
-// Friday; then the rest, oldest first. Flour keeps strict FIFO: the old lot
+// ordered for it first, then what no batch counts on, and Friday's cream
+// that came early last. Flour keeps strict FIFO: the old lot
 // goes before the one ordered for the batch.
 func TestConsumer_FreshForTheBatchFirst(t *testing.T) {
 	p := newPantry()
@@ -748,6 +802,7 @@ func TestConsumer_FreshForTheBatchFirst(t *testing.T) {
 		return l
 	}
 	fridayCream, thursdayCream := deliver(p.cream, 500, friday), deliver(p.cream, 400, thursday)
+	leftover := p.receive(t, p.cream, 30) // bought without an order: no batch counts on it
 	oldFlour := p.receive(t, p.flour, 300)
 	thursdayFlour := deliver(p.flour, 1000, thursday)
 
@@ -761,8 +816,9 @@ func TestConsumer_FreshForTheBatchFirst(t *testing.T) {
 		got, _ := p.repo.GetLot(t.Context(), tenant, l.ID)
 		return got.Balance
 	}
-	if balance(thursdayCream) != 0 || balance(fridayCream) != 450 {
-		t.Errorf("cream: Thursday's lot %d, Friday's %d; want Thursday's used up, then 50 ml of Friday's", balance(thursdayCream), balance(fridayCream))
+	if balance(thursdayCream) != 0 || balance(leftover) != 0 || balance(fridayCream) != 480 {
+		t.Errorf("cream: Thursday's lot %d, the leftover %d, Friday's %d; want Thursday's and the leftover used up, then 20 ml of Friday's",
+			balance(thursdayCream), balance(leftover), balance(fridayCream))
 	}
 	if balance(oldFlour) != 0 || balance(thursdayFlour) != 500 {
 		t.Errorf("flour: old lot %d, Thursday's %d; want the old one first", balance(oldFlour), balance(thursdayFlour))

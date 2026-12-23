@@ -890,7 +890,7 @@ RecomputeBatch(ctx, tenantID, date):
 - Perpindahan status hanya maju dan dijaga di database (`SetBatchStatus` hanya dari status asal yang disebut), jadi langkah yang sudah terjadi tidak mengubah apa pun.
 - `locked` adalah tanda untuk ibu bahwa daftar belanja sudah final. Checkout sudah menolak order baru untuk tanggal itu sejak cutoff (§15); jadwal ulang dari toko bisa menambah order kalau order lama hari itu ikut pindah (§16). Hitungan ulang tetap berjalan, misalnya untuk DP yang masuk dalam masa jeda, dan selisihnya muncul sebagai tambahan belanja.
 - **"Produksi selesai"** berjalan dalam satu transaksi dengan baris batch dikunci, hanya pada hari produksi atau sesudahnya, dan hanya sekali:
-  1. Kebutuhan resep setiap bahan (`qty_needed`) diambil dari stok (§12). Untuk bahan `never`, lot yang dibeli untuk batch itu diambil dulu, supaya krim batch berikutnya yang datang lebih awal tidak terpakai.
+  1. Kebutuhan resep setiap bahan (`qty_needed`) diambil dari stok (§12). Untuk bahan `never`, lot yang dibeli untuk batch itu diambil dulu, lalu lot yang tidak dihitung batch mana pun, dan lot untuk batch berikutnya paling akhir, supaya krim batch berikutnya yang datang lebih awal tidak terpakai.
   2. Batch menjadi `done`, sehingga jatah stoknya dilepas dan batch berikutnya dihitung ulang dengan sisanya.
   3. Tercatat di audit (`aggregation.batch.completed`) dan event `batch.completed`.
 - **Tidak ada "batalkan selesai".** Kesalahan diperbaiki lewat stok opname, supaya ledger tetap jujur.
@@ -910,8 +910,8 @@ Sisa produksi boleh dihitung untuk pesanan berikutnya, **tapi** kenyataannya bis
 | Bahan mudah rusak (`leftover_policy = confirm`), sudah dicek "masih bagus" dalam 24 jam terakhir | Ya |
 | Bahan mudah rusak, **belum dicek** | **Tidak** |
 | Sudah lewat `expires_at` pada tanggal D | Tidak |
-| `leftover_policy = never` (mis. bahan yang ibu selalu beli baru), barang yang datang dari pesanan pembelian **untuk batch tanggal D** (sejak #92) | Ya, hanya untuk batch D |
-| `leftover_policy = never`, sisa batch lain, barang untuk tanggal lain, atau belanja masuk manual | Tidak |
+| `leftover_policy = never` (mis. bahan yang ibu selalu beli baru), barang yang datang dari pesanan pembelian **untuk batch tanggal D** (sejak #92), sudah dicek "masih bagus" dalam 24 jam terakhir (dianggap dicek saat diterima) | Ya, hanya untuk batch D |
+| `leftover_policy = never`, belum dicek dalam 24 jam, sisa batch lain, barang untuk tanggal lain, atau belanja masuk manual | Tidak |
 
 **Alur cek stok di PWA ibu:**
 1. Sebelum cutoff belanja, PWA menampilkan daftar "Cek sisa bahan": semua lot mudah rusak yang masih ada.
@@ -921,7 +921,7 @@ Sisa produksi boleh dihitung untuk pesanan berikutnya, **tapi** kenyataannya bis
 
 **Pergerakan stok:**
 - Bahan dari supplier diterima (checklist `received`) → `receive` dan lot baru dengan `expires_at = received_at + shelf_life_days`.
-- Batch selesai → `consume` sesuai hasil agregasi, diambil dari lot tertua dulu (FIFO); bahan `never` dari lot yang dibeli untuk batch itu dulu (#92). Sejak M3.3 (`inventory.Consumer`):
+- Batch selesai → `consume` sesuai hasil agregasi, diambil dari lot tertua dulu (FIFO); bahan `never` dari lot yang dibeli untuk batch itu dulu, lot batch berikutnya paling akhir (#92). Sejak M3.3 (`inventory.Consumer`):
   - Hanya lot `available` yang dipakai; lot kedaluwarsa tidak dianggap terpakai.
   - Lot yang habis ditandai `exhausted`.
   - Stok tidak pernah negatif. Kebutuhan yang tidak ada di ledger, misalnya belanjaan yang lupa dicatat, dilaporkan sebagai **tidak tercatat** (`missing`), supaya ibu membetulkannya lewat opname.
@@ -936,18 +936,18 @@ Semua perubahan lewat ledger, jadi selalu bisa dijawab "kenapa stok tepung sekar
   - Lot dihitung hanya kalau `available` dan masih ada isinya.
   - "Belum lewat `expires_at` pada tanggal D" berarti lot masih berlaku sampai **akhir** hari D (00.00 WIB hari berikutnya).
   - Cek "masih bagus" berlaku 24 jam dihitung dari saat batch dihitung. Kalau jendela 24 jam itu lewat, hitungan berikutnya berhenti menghitung lot itu, dan daftar belanja naik. Itu arah yang aman.
-  - **Bahan `never`** (sejak #92): lot dari pesanan pembelian menyimpan tanggal batch pesanannya (`stock_lots.batch_date`), dan dihitung hanya untuk batch bertanggal sama, selama masih `available`, ada isinya, dan belum kedaluwarsa pada hari itu. Barang itu dibeli untuk batch itu, jadi "kalau ragu, jangan dihitung" tidak berlaku untuknya; sisanya tetap tidak pernah dihitung untuk hari lain. Sebelumnya lot `never` tidak pernah dihitung, sehingga setelah barangnya datang daftar belanja meminta membelinya lagi. Belanja segar untuk satu batch dicatat lewat procurement ("Belanja sendiri" kalau tanpa supplier); belanja masuk manual tidak terikat ke batch, jadi bahan `never`-nya tidak dihitung.
+  - **Bahan `never`** (sejak #92): lot dari pesanan pembelian menyimpan tanggal batch pesanannya (`stock_lots.batch_date`), dan dihitung hanya untuk batch bertanggal sama, selama masih `available`, ada isinya, belum kedaluwarsa pada hari itu, dan **sudah dicek "masih bagus" dalam 24 jam**, sama seperti bahan `confirm`: barangnya dianggap dicek saat diterima, dan setelah 24 jam ibu harus mengeceknya lagi supaya tetap dihitung. Sisanya tetap tidak pernah dihitung untuk hari lain. Sebelumnya lot `never` tidak pernah dihitung, sehingga setelah barangnya datang daftar belanja meminta membelinya lagi. Belanja segar untuk satu batch dicatat lewat procurement ("Belanja sendiri" kalau tanpa supplier); belanja masuk manual tidak terikat ke batch, jadi bahan `never`-nya tidak dihitung.
 - **Belanja masuk** (sebelum M4, diisi ibu dari PWA):
   - Setiap belanjaan menjadi lot baru dan pergerakan `receive`.
   - **Barang segar dianggap sudah dicek "masih bagus" saat diterima** (diputuskan 2026-09-29), sehingga langsung dihitung. Setelah 24 jam, aturan cek ulang tetap berlaku. Ini juga berlaku untuk barang yang diterima dari pesanan pembelian (§19).
   - `expires_at` = tanggal belanja + umur simpan bahan, atau diisi manual. Tanggal belanja paling lama 30 hari ke belakang.
 - **Cek sisa bahan**:
-  - Daftarnya berisi lot bahan `confirm` yang belum dicek "masih bagus" dalam 24 jam, ditambah lot yang sudah kedaluwarsa.
+  - Daftarnya berisi lot bahan `confirm` yang belum dicek "masih bagus" dalam 24 jam, lot bahan `never` untuk batch hari ini atau sesudahnya yang belum dicek dalam 24 jam (sisa bahan `never` tidak pernah dihitung, jadi tidak perlu dicek), ditambah lot yang sudah kedaluwarsa.
   - **Masih bagus** menambah catatan cek. Lot yang sudah kedaluwarsa tidak bisa dinyatakan masih bagus.
   - **Buang** mencatat pergerakan `waste` sebesar semua sisa, dengan alasan (bau, berjamur, kedaluwarsa, atau lainnya dengan catatan), lalu menandai lot `discarded`.
 - **Stok opname per bahan** (diputuskan 2026-09-29). Ibu mengisi jumlah yang ada sekarang, dengan alasan wajib:
   - Kalau lebih sedikit dari catatan, selisihnya dikurangi dari lot tertua dulu, dan lot yang habis ditandai `exhausted`.
-  - Kalau lebih banyak, selisihnya ditambahkan ke lot `available` terbaru, atau ke lot `adjustment` baru kalau tidak ada.
+  - Kalau lebih banyak, selisihnya ditambahkan ke lot `available` terbaru, atau ke lot `adjustment` baru kalau tidak ada. Untuk bahan `never`, lot yang dipesan untuk satu batch dilewati (#92): kelebihan itu sisa, bukan bagian barang segar milik batch itu.
   - Jumlah yang sama dengan catatan tidak mengubah apa pun.
 - **Kunci per bahan**: setiap perubahan stok memakai advisory lock per bahan dalam satu transaksi, jadi saldo yang dibaca tetap benar selama dipakai. Setiap perubahan diaudit (§22) dan menulis event `inventory.stock_changed`, sehingga daftar belanja mendatang dihitung ulang.
 - **Lot kedaluwarsa**: job `expire-lots` berjalan setiap hari pukul 00.05 WIB (juga saat worker start) dan menandai lot `expired`. Stoknya tetap di ledger sampai ibu menekan "Buang". Penandaan ini tidak mengubah daftar belanja, karena lot itu memang sudah tidak dihitung untuk batch sesudah tanggal kedaluwarsanya.

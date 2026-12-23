@@ -54,9 +54,10 @@ func describe(rs []orders.PerishableRisk) []string {
 	return out
 }
 
-// creamLot is fresh cream that arrived for the batch of date.
+// creamLot is fresh cream that arrived for the batch of date on Tuesday at
+// 08.00, checked on arrival.
 func creamLot(qty int64, date clock.Date) inventory.Lot {
-	return inventory.Lot{ID: uuid.New(), IngredientID: cream, Status: inventory.LotAvailable, Balance: qty, BatchDate: &date}
+	return inventory.Lot{ID: uuid.New(), IngredientID: cream, Status: inventory.LotAvailable, Balance: qty, BatchDate: &date, LastOKAt: ptr(wib(6, 8, 0))}
 }
 
 // Wednesday's batch, moving to Saturday, counts on 500 g of butter: drawn

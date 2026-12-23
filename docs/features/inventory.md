@@ -44,7 +44,7 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 
 ## Verifikasi
 
-- `go test ./internal/inventory/`: `TestCountable` (setiap baris §12, termasuk `never` untuk batch sendiri, hari sebelum dan sesudah, tanpa pesanan), `TestUsable_SumsPerIngredient` (`Shared` dan `Own`), `TestLapseBy` (batas kedaluwarsa, cek 24 jam, dan `FreshOnly`, sama dengan `Countable`), `TestConsumer_FreshForTheBatchFirst`, ledger = stok (property test), FIFO, opname, cek, kiriman ulang (`TestRetry_*`, termasuk yang datang setelah kedaluwarsa, lewat 30 hari, atau setelah bahannya dihapus).
+- `go test ./internal/inventory/`: `TestCountable` (setiap baris §12, termasuk `never` untuk batch sendiri, hari sebelum dan sesudah, tanpa pesanan), `TestUsable_SumsPerIngredient` (`Shared` dan `Own`), `TestLapseBy` (batas kedaluwarsa, cek 24 jam, dan `FreshOnly`, sama dengan `Countable`), `TestConsumer_FreshForTheBatchFirst`, `TestLotsToCheck_FreshForUpcomingBatches`, `TestCount_FreshSurplusIsALeftover`, ledger = stok (property test), FIFO, opname, cek, kiriman ulang (`TestRetry_*`, termasuk yang datang setelah kedaluwarsa, lewat 30 hari, atau setelah bahannya dihapus).
 - `make test` (integrasi): `db/migrations` `TestMigration22_LotsRememberTheirBatch` (backfill dan constraint), `internal/inventory/postgres` (append-only, `TestClaimRequest`), `cmd/api` (`TestInventory_*`, termasuk empat `ReceiveStock` bersamaan dengan kunci sama → satu lot, dan empat `CountStock` bersamaan → satu penyesuaian).
 
 ## Celah
@@ -59,13 +59,12 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 2. **Body kiriman, bukan hasil default.** `Receive` menyusun body sebelum `received_at` diisi `now`. Kalau body memakai nilai yang sudah di-default, kiriman ulang beberapa menit kemudian akan dianggap berbeda dan ditolak `idempotency_key_reused`.
 3. **Kiriman ulang sebelum validasi.** Validasi `received_at` (paling lama 30 hari), `expires_at` setelah `now`, dan bahan yang dikenal bergantung pada jam dan katalog saat itu. Kiriman ulang dicari lebih dulu (`retried`), supaya yang datang berhari-hari kemudian tetap mendapat hasil pertama, bukan error yang membuat antrean macet.
 
-4. **Stok `never` milik satu batch** (#92). `Countable` menghitung lot `never` hanya kalau `batch_date`-nya sama dengan tanggal batch, dan `Usable` memisahkannya sebagai `Own`, supaya `aggregation` tidak mengurangkan jatah batch lain darinya. Kalau `Own` digabung ke `Shared`, hari kedua dari dua hari berturut-turut yang sama-sama menerima krim segar membeli lagi. `Consume` mengambil lot `never` untuk tanggal batch dulu; untuk bahan lain FIFO tetap murni, supaya lot lama tidak tertinggal sampai kedaluwarsa.
+4. **Stok `never` milik satu batch** (#92). `Countable` menghitung lot `never` hanya kalau `batch_date`-nya sama dengan tanggal batch dan cek "masih bagus"-nya belum lewat 24 jam (dicatat saat diterima, seperti `confirm`; `NeedsCheck`), dan `Usable` memisahkannya sebagai `Own`, supaya `aggregation` tidak mengurangkan jatah batch lain darinya. Kalau `Own` digabung ke `Shared`, hari kedua dari dua hari berturut-turut yang sama-sama menerima krim segar membeli lagi. `Consume` mengambil lot `never` untuk tanggal batch dulu, lalu yang tidak dihitung batch mana pun, lalu lot batch sesudahnya; untuk bahan lain FIFO tetap murni, supaya lot lama tidak tertinggal sampai kedaluwarsa. Kelebihan opname bahan `never` tidak pernah masuk ke lot milik batch (`newestAvailable`), karena itu akan menjadikan sisa sebagai stok batch itu.
 
 ## Changelog
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
-- 2026-12-23 · #93 · `stock_lots.batch_date` (migrasi `00022`), `Countable` menghitung bahan `never` untuk batch pesanannya, `Count{Shared, Own}` dari `Usable`, `LapseBy.FreshOnly`, `Consume` menerima tanggal batch dan mengambil lot `never`-nya dulu (M4.3, #92).
-
+- 2026-12-23 · #93 · `stock_lots.batch_date` (migrasi `00022`), `Countable` menghitung bahan `never` untuk batch pesanannya dengan cek 24 jam (dicek saat diterima), `Count{Shared, Own}` dari `Usable`, `LapseBy.FreshOnly`, `Consume` menerima tanggal batch dan mengambil lot `never`-nya dulu, `LotsToCheck` memuat lot `never` untuk batch mendatang, kelebihan opname `never` tidak masuk lot milik batch (M4.3, #92).
 - 2026-12-23 · #91 · `LapseBy` (kapan dan kenapa lot berhenti dihitung sebelum akhir suatu tanggal) dan `Reader.AvailableLots`, untuk pratinjau jadwal ulang (M6.4).
 - 2026-10-28 · #46 · `idempotency_key` di `ReceiveStock` dan `CountStock`, tabel `inventory_requests`; dokumen ini dibuat.

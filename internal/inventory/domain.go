@@ -85,8 +85,9 @@ const CheckValidFor = 24 * time.Hour
 //     check in the last 24 hours; unchecked means absent.
 //   - An ingredient always bought fresh (never) counts only for the batch it
 //     was ordered for: what arrived for date counts for date, and for no
-//     other day. What is left of it, and what was bought without an order,
-//     never counts.
+//     other day, and like a perishable one only with a "masih bagus" check
+//     in the last 24 hours (it counts as checked on arrival). What is left
+//     of it, and what was bought without an order, never counts.
 func Countable(l Lot, policy catalog.LeftoverPolicy, date clock.Date, now time.Time) bool {
 	if l.Status != LotAvailable || l.Balance <= 0 {
 		return false
@@ -98,12 +99,25 @@ func Countable(l Lot, policy catalog.LeftoverPolicy, date clock.Date, now time.T
 	case catalog.LeftoverAuto:
 		return true
 	case catalog.LeftoverConfirm:
-		return l.LastOKAt != nil && !l.LastOKAt.After(now) && now.Sub(*l.LastOKAt) <= CheckValidFor
+		return checked(l, now)
 	case catalog.LeftoverNever:
-		return l.BatchDate != nil && *l.BatchDate == date
+		return l.BatchDate != nil && *l.BatchDate == date && checked(l, now)
 	default:
 		return false
 	}
+}
+
+// checked reports whether l had a "masih bagus" check in the 24 hours up to
+// now.
+func checked(l Lot, now time.Time) bool {
+	return l.LastOKAt != nil && !l.LastOKAt.After(now) && now.Sub(*l.LastOKAt) <= CheckValidFor
+}
+
+// NeedsCheck reports whether lots of an ingredient with policy count only
+// with a recent "masih bagus" check: perishable ones (confirm), and those
+// always bought fresh (never), for the batch they were ordered for.
+func NeedsCheck(policy catalog.LeftoverPolicy) bool {
+	return policy == catalog.LeftoverConfirm || policy == catalog.LeftoverNever
 }
 
 // Lapse is when and why a lot stops counting as stock.
@@ -123,7 +137,7 @@ type Lapse struct {
 // before the end of date, when nobody looks at it again (§12, §16): ok is
 // true, and the lot bought fresh (never) for another day stops at the end of
 // that day; otherwise its expiry if that comes first by then, and otherwise
-// the moment its last check of a perishable ingredient (confirm) runs out.
+// the moment its last check runs out (confirm, or never on its own day).
 // The day ends as in Countable: a lot counts for date only if it holds until
 // midnight after it.
 func LapseBy(l Lot, policy catalog.LeftoverPolicy, date clock.Date) (Lapse, bool) {
@@ -138,7 +152,7 @@ func LapseBy(l Lot, policy catalog.LeftoverPolicy, date clock.Date) (Lapse, bool
 	if l.ExpiresAt != nil && l.ExpiresAt.Before(end) {
 		return Lapse{At: *l.ExpiresAt, Expires: true}, true
 	}
-	if policy != catalog.LeftoverConfirm || l.LastOKAt == nil {
+	if !NeedsCheck(policy) || l.LastOKAt == nil {
 		return Lapse{}, false
 	}
 	if lapse := l.LastOKAt.Add(CheckValidFor); lapse.Before(end) {

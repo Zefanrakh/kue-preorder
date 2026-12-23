@@ -21,7 +21,10 @@ func at(t time.Time) *time.Time { return &t }
 // 7 October; now is Tuesday 6 October, 18.00.
 func TestCountable(t *testing.T) {
 	wednesday, now := clock.Date{Year: 2026, Month: time.October, Day: 7}, wib(6, 18, 0)
-	forDay := func(d clock.Date) func(*inventory.Lot) { return func(l *inventory.Lot) { l.BatchDate = &d } }
+	// forDay is a delivery ordered for d, checked on arrival an hour ago.
+	forDay := func(d clock.Date) func(*inventory.Lot) {
+		return func(l *inventory.Lot) { l.BatchDate, l.LastOKAt = &d, at(now.Add(-time.Hour)) }
+	}
 	lot := func(mut func(*inventory.Lot)) inventory.Lot {
 		l := inventory.Lot{ID: uuid.New(), IngredientID: uuid.New(), ReceivedAt: wib(1, 9, 0), Status: inventory.LotAvailable, Balance: 500}
 		if mut != nil {
@@ -51,11 +54,18 @@ func TestCountable(t *testing.T) {
 		{"never, ordered for the batch", lot(forDay(wednesday)), catalog.LeftoverNever, true},
 		{"never, ordered for the day before", lot(forDay(wednesday.AddDays(-1))), catalog.LeftoverNever, false},
 		{"never, ordered for the day after", lot(forDay(wednesday.AddDays(1))), catalog.LeftoverNever, false},
+		{"never, ordered for the batch, checked exactly 24h ago", lot(func(l *inventory.Lot) {
+			l.BatchDate, l.LastOKAt = &wednesday, at(now.Add(-24*time.Hour))
+		}), catalog.LeftoverNever, true},
+		{"never, ordered for the batch, checked 24h01m ago", lot(func(l *inventory.Lot) {
+			l.BatchDate, l.LastOKAt = &wednesday, at(now.Add(-24*time.Hour-time.Minute))
+		}), catalog.LeftoverNever, false},
+		{"never, ordered for the batch, never checked", lot(func(l *inventory.Lot) { l.BatchDate = &wednesday }), catalog.LeftoverNever, false},
 		{"never, ordered for the batch but expiring on its day", lot(func(l *inventory.Lot) {
-			l.BatchDate, l.ExpiresAt = &wednesday, at(wib(7, 12, 0))
+			l.BatchDate, l.LastOKAt, l.ExpiresAt = &wednesday, at(now.Add(-time.Hour)), at(wib(7, 12, 0))
 		}), catalog.LeftoverNever, false},
 		{"never, ordered for the batch but thrown away", lot(func(l *inventory.Lot) {
-			l.BatchDate, l.Status = &wednesday, inventory.LotDiscarded
+			l.BatchDate, l.LastOKAt, l.Status = &wednesday, at(now.Add(-time.Hour)), inventory.LotDiscarded
 		}), catalog.LeftoverNever, false},
 		{"auto, ordered for another day", lot(forDay(wednesday.AddDays(1))), catalog.LeftoverAuto, true},
 		{"expired lot", lot(func(l *inventory.Lot) { l.Status = inventory.LotExpired }), catalog.LeftoverAuto, false},
@@ -77,9 +87,9 @@ func TestUsable_SumsPerIngredient(t *testing.T) {
 	now, wednesday := wib(6, 18, 0), clock.Date{Year: 2026, Month: time.October, Day: 7}
 	thursday := wednesday.AddDays(1)
 	lots := []inventory.Lot{
-		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 200, BatchDate: &wednesday},
-		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 300, BatchDate: &thursday},
-		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 50}, // bought without an order
+		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 200, BatchDate: &wednesday, LastOKAt: at(now.Add(-time.Hour))},
+		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 300, BatchDate: &thursday, LastOKAt: at(now.Add(-time.Hour))},
+		{IngredientID: cream, Status: inventory.LotAvailable, Balance: 50, LastOKAt: at(now.Add(-time.Hour))}, // bought without an order
 		{IngredientID: flour, Status: inventory.LotAvailable, Balance: 300},
 		{IngredientID: flour, Status: inventory.LotAvailable, Balance: 700},
 		{IngredientID: egg, Status: inventory.LotAvailable, Balance: 6}, // unchecked
@@ -111,6 +121,11 @@ func TestLapseBy(t *testing.T) {
 		l.BatchDate = &d
 		return l
 	}
+	checkedFresh := func(d clock.Date, ok time.Time) inventory.Lot {
+		l := lot(nil, &ok)
+		l.BatchDate = &d
+		return l
+	}
 	tests := []struct {
 		name   string
 		lot    inventory.Lot
@@ -133,6 +148,8 @@ func TestLapseBy(t *testing.T) {
 		{"bought fresh for Wednesday, expiring Friday", fresh(day(7), at(wib(9, 9, 0))), catalog.LeftoverNever, inventory.Lapse{At: wib(8, 0, 0), FreshOnly: true}, true},
 		{"bought fresh for that very day", fresh(saturday, nil), catalog.LeftoverNever, inventory.Lapse{}, false},
 		{"bought fresh for that day, expiring on it", fresh(saturday, at(wib(10, 10, 0))), catalog.LeftoverNever, inventory.Lapse{At: wib(10, 10, 0), Expires: true}, true},
+		{"bought fresh for that day, check running out on it", checkedFresh(saturday, wib(9, 20, 0)), catalog.LeftoverNever, inventory.Lapse{At: wib(10, 20, 0)}, true},
+		{"bought fresh for that day, check lasting", checkedFresh(saturday, wib(10, 1, 0)), catalog.LeftoverNever, inventory.Lapse{}, false},
 		{"bought fresh without an order", lot(nil, nil), catalog.LeftoverNever, inventory.Lapse{FreshOnly: true}, true},
 		{"a batch date means nothing to auto", fresh(day(7), nil), catalog.LeftoverAuto, inventory.Lapse{}, false},
 	}
