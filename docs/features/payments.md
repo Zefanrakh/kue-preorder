@@ -49,11 +49,11 @@ Tabel di §9.8. Yang perlu diingat saat mengubah kode:
 | `internal/payments/ledger.go` | `Payment`, `ManualProof`, `Provider`, `DevProvider`, `Ledger` |
 | `internal/payments/status.go` | `Settle` dan status bayar |
 | `internal/payments/dp.go`, `methods.go` | `Policy` (DP), `Method`, `FeeRule.Fee` |
-| `internal/payments/settings.go`, `reader.go` | `Settings` (CMS), `Reader` (kebijakan dan tarif untuk checkout) |
+| `internal/payments/settings.go`, `reader.go` | `Settings` (CMS), `Reader` (kebijakan dan tarif untuk checkout), `Proofs` (foto bukti yang disimpan ledger, untuk pembersihan foto) |
 | `internal/payments/postgres/` | repository (sqlc); `raw` ↔ `ManualProof` |
 | `internal/payments/connect/settings.go` | `PaymentSettingsService` |
 
-**Dipakai oleh:** `orders` (`Ledger`, `Reader`, `Settle`, `Provider`); `cmd/internal/app` memilih provider.
+**Dipakai oleh:** `orders` (`Ledger`, `Reader`, `Settle`, `Provider`); `cmd/internal/app` memilih provider; `cmd/worker` memberi `Proofs.InUse` (`reader.go`) ke pembersihan foto `media` (#96).
 
 ## Verifikasi
 

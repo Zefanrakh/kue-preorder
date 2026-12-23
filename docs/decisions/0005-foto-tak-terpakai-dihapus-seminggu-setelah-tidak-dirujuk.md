@@ -18,16 +18,17 @@
 
 ## Keputusan
 
-1. **Masa tenggang dihitung sejak tidak dirujuk, bukan sejak upload.** Job harian `clean-uploads` (03.30 WIB, juga saat start) memberi tanda `unreferenced_since` pada upload yang tidak dirujuk, dan menghapus tanda itu kalau upload dirujuk lagi. Upload dihapus setelah tandanya berumur `media.UnusedFor` (7 hari). Foto yang diganti hari ini hilang seminggu kemudian, walaupun di-upload jauh sebelumnya.
+1. **Masa tenggang dihitung sejak tidak dirujuk, bukan sejak upload.** Job harian `clean-uploads` (03.30 WIB, juga saat start) memberi tanda `unreferenced_since` pada upload yang tidak dirujuk, dan menghapus tanda itu kalau upload dirujuk lagi. Upload dihapus setelah tandanya berumur `media.UnusedFor` (7 hari). Memakai path juga menghapus tandanya (keputusan 3). Foto yang diganti hari ini hilang seminggu kemudian, walaupun di-upload jauh sebelumnya.
 2. **Rujukan ditanyakan lewat port.** `media.InUse` diimplementasikan `catalog.Reader.ProductPhotosInUse` (produk aktif maupun nonaktif) dan `payments.Proofs.InUse` (pembayaran manual dan refund), dan dirangkai di `cmd/worker`.
 3. **Path yang dipakai dijaga kunci baris `uploads`.**
-   - `CheckProductPhoto` dan `CheckPaymentProof` mengunci baris upload `FOR SHARE` dan menolak upload yang sudah ditandai terhapus.
+   - `CheckProductPhoto` dan `CheckPaymentProof` mengunci baris upload dengan UPDATE yang menghapus tanda "tidak dirujuk", dan menolak upload yang sudah ditandai terhapus.
    - Keduanya sekarang dipanggil di dalam transaksi yang menulis path itu: `catalog` Create/UpdateProduct, serta pembayaran manual dan refund di `orders`.
    - Penghapusan mengunci baris yang sama `FOR UPDATE`, lalu menanyakan rujukan sekali lagi di transaksi yang sama.
    - Akibatnya hanya ada dua kemungkinan. Path yang sedang dipakai membuat penghapusan menunggu commit-nya, lalu path itu terlihat dirujuk. Atau penghapusan selesai lebih dulu, lalu pemakaiannya ditolak dengan "Foto tidak ditemukan. Upload ulang fotonya."
 4. **Menghapus = tandai, lalu objeknya dihapus lewat outbox.**
    - Transaksi penghapusan mengisi `deleted_at` dan menulis event `media.upload.deleted`. Job `purge-upload` menghapus objeknya dari Storage (`storage.Client.Delete`, idempoten), lalu mengisi `purged_at`.
    - Job itu menolak upload yang belum ditandai (`ErrNotDeleted`, job dibatalkan).
+   - Retry-nya bawaan River. Job harian juga mengirim ulang event untuk upload yang sudah ditandai terhapus tetapi belum di-purge: retry bisa habis, dan worker tanpa Storage membuang event yang tidak punya pelanggan.
    - Baris `uploads` tidak pernah dihapus; baris itulah catatan apa yang dihapus dan kapan. Log INFO juga mencatat bucket dan path.
 5. **Tanpa `SUPABASE_SECRET_KEY`, pembersihan tidak didaftarkan** di worker. Agent tidak pernah menjalankannya ke project Supabase hosted; pengujian memakai Storage palsu.
 
@@ -50,7 +51,6 @@
 - **Perlu dijaga:**
   - Penulis path baru (misalnya foto untuk modul lain) harus memanggil `Check…` di dalam transaksi tulisnya, dan menambah port `InUse`. Tanpa itu, path-nya dianggap tidak dirujuk dan terhapus seminggu kemudian.
   - Objek yang tersimpan tanpa baris `uploads` tetap tertinggal (celah).
-  - Satu path yang dirujuk, dilepas, dirujuk lagi, lalu dilepas lagi di antara dua job harian dihitung dari tanda pertama.
 - **Dokumen yang diperbarui:**
   - architecture.md §9.10, §21, §27 (baris "Stok opname" juga dibetulkan, janji di #93);
   - `docs/features/media.md`, `catalog.md`, `payments.md`, `orders.md`;

@@ -514,7 +514,13 @@ type fakeProofs struct {
 	signed   []string
 }
 
-func (f *fakeProofs) CheckPaymentProof(_ context.Context, tenantID uuid.UUID, path string) error {
+// CheckPaymentProof refuses a check outside a transaction: only inside the
+// one that records the payment does media hold the upload against the photo
+// cleanup (#96).
+func (f *fakeProofs) CheckPaymentProof(ctx context.Context, tenantID uuid.UUID, path string) error {
+	if ctx.Value(inFakeTx{}) == nil {
+		return errors.New("proof checked outside the payment's transaction")
+	}
 	if tenantID != tenant || !f.uploaded[path] {
 		return apperr.ErrNotFound
 	}
@@ -532,7 +538,12 @@ func (f *fakeProofs) PaymentProofURL(_ context.Context, tenantID uuid.UUID, path
 // fakeTx runs the unit of work directly; rollback is platform/db's to test.
 type fakeTx struct{}
 
-func (fakeTx) Tx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
+// inFakeTx marks a context inside fakeTx.
+type inFakeTx struct{}
+
+func (fakeTx) Tx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(context.WithValue(ctx, inFakeTx{}, true))
+}
 
 // fakePerishables answers a preview with the risks it holds, and keeps the
 // moves it was asked about.

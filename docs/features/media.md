@@ -42,13 +42,13 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
    4. Buat path baru dan simpan ke bucket sesuai tujuan (`Store.Put`, `x-upsert: false`). Gagal → `apperr.ErrUnavailable`.
    5. Catat di `uploads`.
 2. **Memakai path** (dipanggil `catalog` dan `orders` setelah mereka mengotorisasi pemanggil):
-   - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`;
+   - `CheckProductPhoto` dan `CheckPaymentProof` mengembalikan nil atau `ErrNotFound`, mengunci baris upload sampai transaksi pemanggil selesai, dan menghapus tanda "tidak dirujuk";
    - pemanggil mengubah `ErrNotFound` menjadi pesan per field.
 3. **Membuka bukti** (`PaymentProofURL`): `orders.Admin.PaymentProofURL` mengambil path dari pembayaran, lalu modul ini membuat signed URL 5 menit. Path di luar tenant ditolak tanpa menghubungi Storage. CMS mengambil fotonya dengan `cache: "no-store"` (Traps 5).
 4. **Pembersihan** (worker, `Cleaner`, ADR 0005):
    1. `clean-uploads` harian 03.30 WIB (juga saat start): `Sweep` menanyakan rujukan semua upload hidup (`InUse` dari `catalog` dan `payments`), mengisi atau mengosongkan `unreferenced_since`.
    2. Upload yang tandanya berumur `UnusedFor` (7 hari): di transaksinya sendiri, baris dikunci `FOR UPDATE`, rujukan ditanya ulang, lalu `deleted_at` + outbox `media.upload.deleted`.
-   3. `purge-upload` (dari outbox): `Purge` menghapus objeknya di Storage, lalu `purged_at`. Upload yang belum ditandai ditolak (`ErrNotDeleted`, job dibatalkan).
+   3. `purge-upload` (dari outbox, membawa `tenant_id`): `Purge` menghapus objeknya di Storage, lalu `purged_at`. Upload yang belum ditandai atau tidak ada ditolak (`ErrNotDeleted`/`ErrNotFound`, job dibatalkan). Retry bawaan River; upload terhapus yang belum di-purge dikirim ulang oleh sweep berikutnya.
 
 ## Akses
 
@@ -150,7 +150,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
    - Yang mencegah foto bukti tertinggal di perangkat adalah client: `fetch(url, { cache: "no-store" })`, lalu blob. Service worker juga tidak boleh menyimpannya (ADR 0003).
 
-6. **`Check…` di dalam transaksi tulis.** Pembersihan hanya aman karena `CheckProductPhoto`/`CheckPaymentProof` mengunci baris upload `FOR SHARE` sampai transaksi pemanggil selesai. Kalau dipanggil sebelum transaksinya (seperti sebelum #96), ada jendela di antara cek dan simpan tempat job bisa menghapus path yang sedang dipasang. Penulis path baru juga butuh port `InUse` di `cmd/worker`; tanpa itu path-nya dianggap tidak dirujuk dan terhapus seminggu kemudian.
+6. **`Check…` di dalam transaksi tulis.** Pembersihan hanya aman karena `CheckProductPhoto`/`CheckPaymentProof` mengunci baris upload sampai transaksi pemanggil selesai. Stub di test `catalog` dan `orders` menolak cek di luar transaksi, dan `TestAPI_OneConnectionIsEnough` memasang foto produk dan bukti bayar. Kalau dipanggil sebelum transaksinya (seperti sebelum #96), ada jendela di antara cek dan simpan tempat job bisa menghapus path yang sedang dipasang. Penulis path baru juga butuh port `InUse` di `cmd/worker`; tanpa itu path-nya dianggap tidak dirujuk dan terhapus seminggu kemudian.
 
 ## Changelog
 

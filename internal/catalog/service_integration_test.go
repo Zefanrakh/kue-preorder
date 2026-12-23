@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Zefanrakh/kue-preorder/internal/catalog"
 	"github.com/Zefanrakh/kue-preorder/internal/catalog/postgres"
@@ -33,10 +34,15 @@ type principals struct {
 func (s principals) Principal(context.Context) (identity.Principal, error) { return s.p, s.err }
 
 // photos stands in for media: a tenant's product photos are the paths under
-// its id, as media makes them. Media's own tests check the real records.
-type photos struct{}
+// its id, as media makes them. Media's own tests check the real records. A
+// check outside the transaction that saves the product is refused: only
+// inside it does media hold the upload against the photo cleanup (#96).
+type photos struct{ d *db.DB }
 
-func (photos) CheckProductPhoto(_ context.Context, tenant uuid.UUID, path string) error {
+func (p photos) CheckProductPhoto(ctx context.Context, tenant uuid.UUID, path string) error {
+	if _, inTx := p.d.Conn(ctx).(pgx.Tx); !inTx {
+		return errors.New("photo checked outside the product's transaction")
+	}
 	if strings.HasPrefix(path, tenant.String()+"/") {
 		return nil
 	}
@@ -64,11 +70,11 @@ type caller struct {
 
 func (c caller) service(d *db.DB) *catalog.Service {
 	p := identity.Principal{AuthUserID: c.user, TenantID: c.tenant, Roles: c.roles}
-	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{}, d, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{d}, d, clock.NewFake(now))
 }
 
 func anonymous(d *db.DB) *catalog.Service {
-	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, photos{}, d, clock.NewFake(now))
+	return catalog.NewService(postgres.NewRepository(d), principals{err: identity.ErrUnauthenticated}, photos{d}, d, clock.NewFake(now))
 }
 
 func owner(tenant uuid.UUID) caller {

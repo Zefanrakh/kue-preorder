@@ -122,8 +122,9 @@ type Store interface {
 type Repository interface {
 	AddUpload(ctx context.Context, tenantID uuid.UUID, u Upload) error
 	// LockUpload reports whether the upload exists and is not deleted, and
-	// holds it with a share lock until the caller's transaction ends, so the
-	// cleanup cannot delete it meanwhile (#96).
+	// holds its row until the caller's transaction ends, so the cleanup
+	// cannot delete it meanwhile; it clears the upload's unreferenced mark
+	// (#96).
 	LockUpload(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string) (bool, error)
 }
 

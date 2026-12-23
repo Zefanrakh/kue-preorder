@@ -105,29 +105,6 @@ func (q *Queries) LiveUploads(ctx context.Context, tenantID uuid.UUID) ([]LiveUp
 	return items, nil
 }
 
-const lockLiveUpload = `-- name: LockLiveUpload :one
-select path from uploads
-where tenant_id = $1 and purpose = $2 and path = $3
-  and deleted_at is null
-for share
-`
-
-type LockLiveUploadParams struct {
-	TenantID uuid.UUID
-	Purpose  string
-	Path     string
-}
-
-// An upload that may still be used, held with a share lock until the
-// transaction ends: the cleanup cannot delete it meanwhile, and once the
-// cleanup has, the row no longer matches (#96).
-func (q *Queries) LockLiveUpload(ctx context.Context, arg LockLiveUploadParams) (string, error) {
-	row := q.db.QueryRow(ctx, lockLiveUpload, arg.TenantID, arg.Purpose, arg.Path)
-	var path string
-	err := row.Scan(&path)
-	return path, err
-}
-
 const lockUnreferenced = `-- name: LockUnreferenced :one
 select path from uploads
 where tenant_id = $1 and purpose = $2 and path = $3
@@ -249,4 +226,65 @@ func (q *Queries) MarkUnreferenced(ctx context.Context, arg MarkUnreferencedPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const pendingPurges = `-- name: PendingPurges :many
+select purpose, path from uploads
+where tenant_id = $1 and deleted_at < $2 and purged_at is null
+order by deleted_at, path
+`
+
+type PendingPurgesParams struct {
+	TenantID uuid.UUID
+	Before   *time.Time
+}
+
+type PendingPurgesRow struct {
+	Purpose string
+	Path    string
+}
+
+// The uploads deleted before before whose objects are not purged yet.
+func (q *Queries) PendingPurges(ctx context.Context, arg PendingPurgesParams) ([]PendingPurgesRow, error) {
+	rows, err := q.db.Query(ctx, pendingPurges, arg.TenantID, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PendingPurgesRow{}
+	for rows.Next() {
+		var i PendingPurgesRow
+		if err := rows.Scan(&i.Purpose, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const useLiveUpload = `-- name: UseLiveUpload :one
+update uploads set unreferenced_since = null
+where tenant_id = $1 and purpose = $2 and path = $3
+  and deleted_at is null
+returning path
+`
+
+type UseLiveUploadParams struct {
+	TenantID uuid.UUID
+	Purpose  string
+	Path     string
+}
+
+// An upload being put to use, if it is not deleted: its row is held until
+// the transaction ends, so the cleanup cannot delete it meanwhile, and once
+// the cleanup has, the row no longer matches (#96). Its mark is cleared:
+// in use now, its week starts again when it is let go.
+func (q *Queries) UseLiveUpload(ctx context.Context, arg UseLiveUploadParams) (string, error) {
+	row := q.db.QueryRow(ctx, useLiveUpload, arg.TenantID, arg.Purpose, arg.Path)
+	var path string
+	err := row.Scan(&path)
+	return path, err
 }

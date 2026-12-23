@@ -74,3 +74,23 @@ func TestWorker_DeletesUnusedPhotos(t *testing.T) {
 		t.Errorf("shown photo: unreferenced since %v, deleted %t; want kept and unmarked", since, deleted)
 	}
 }
+
+// Without Storage (no SUPABASE_SECRET_KEY) the worker runs no cleanup: the
+// jobs that run at start are there, the sweep is not.
+func TestWorker_NoCleanupWithoutStorage(t *testing.T) {
+	d := dbtest.New(t)
+	ctx := t.Context()
+	start(t, d, wib(5, 10, 0))
+
+	eventually(t, "the jobs that run at start", func() bool {
+		var n int
+		noErr(t, d.Pool().QueryRow(ctx, "select count(*) from river.river_job where kind = 'expire-lots'").Scan(&n))
+		return n > 0
+	})
+
+	var n int
+	noErr(t, d.Pool().QueryRow(ctx, "select count(*) from river.river_job where kind in ('clean-uploads', 'purge-upload')").Scan(&n))
+	if n != 0 {
+		t.Errorf("%d cleanup jobs without Storage, want none", n)
+	}
+}

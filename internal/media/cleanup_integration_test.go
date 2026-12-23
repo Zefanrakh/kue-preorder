@@ -207,6 +207,10 @@ func TestCleaner_Purge(t *testing.T) {
 		t.Fatalf("Purge() with Storage down = %v, %s; want an error and the upload still to purge", err, c.state(t, gone))
 	}
 	c.store.err = nil
+	c.clock.Advance(24 * time.Hour)
+	if s := c.sweep(t); s.Repurged != 1 || !slices.Equal(c.deletedEvents(t), []string{gone, gone}) {
+		t.Fatalf("next sweep = %+v, events %v; want the purge asked for again", s, c.deletedEvents(t))
+	}
 
 	if err := c.cleaner.Purge(t.Context(), c.tenant, media.PurposePaymentProof, gone); err != nil {
 		t.Fatal(err)
@@ -218,11 +222,37 @@ func TestCleaner_Purge(t *testing.T) {
 	if err := c.cleaner.Purge(t.Context(), c.tenant, media.PurposePaymentProof, gone); err != nil || len(c.store.deleted) != 1 {
 		t.Errorf("Purge() again = %v with %d deletes; want nothing more", err, len(c.store.deleted))
 	}
+	c.clock.Advance(24 * time.Hour)
+	if s := c.sweep(t); s.Repurged != 0 {
+		t.Errorf("sweep after the purge = %+v, want nothing asked again", s)
+	}
 	if err := c.cleaner.Purge(t.Context(), c.tenant, media.PurposePaymentProof, live); !errors.Is(err, media.ErrNotDeleted) || len(c.store.deleted) != 1 {
 		t.Errorf("Purge(live) = %v; want ErrNotDeleted and nothing deleted", err)
 	}
 	if err := c.cleaner.Purge(t.Context(), c.tenant, media.PurposeProductPhoto, gone); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("Purge(wrong purpose) = %v, want ErrNotFound", err)
+	}
+}
+
+// Putting a marked photo to use clears its mark: let go again, it gets a
+// whole new week, even when no sweep saw it in use.
+func TestCleaner_UseClearsTheMark(t *testing.T) {
+	c := newCleanup(t)
+	path := c.upload(t, media.PurposeProductPhoto)
+	c.sweep(t)
+	c.clock.Advance(6 * 24 * time.Hour)
+
+	if err := c.owner().CheckProductPhoto(t.Context(), c.tenant, path); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := c.state(t, path); got != "live" {
+		t.Fatalf("after use = %s, want unmarked", got)
+	}
+	c.sweep(t) // the product let it go again before this sweep
+	c.clock.Advance(24 * time.Hour)
+	if c.sweep(t); c.state(t, path) != "unreferenced" {
+		t.Errorf("a day after it was let go = %s, want kept", c.state(t, path))
 	}
 }
 

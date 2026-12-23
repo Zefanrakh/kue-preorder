@@ -16,6 +16,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/catalog/v1/catalogv1connect"
 	identityv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/identity/v1"
 	inventoryv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/inventory/v1"
+	mediav1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/media/v1"
 	ordersv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/orders/v1"
 	paymentsv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/payments/v1"
 	procurementv1 "github.com/Zefanrakh/kue-preorder/api/gen/go/kuepreorder/procurement/v1"
@@ -56,8 +57,25 @@ func TestAPI_OneConnectionIsEnough(t *testing.T) {
 		}
 		return err
 	})
-	step("record the whole payment", func(ctx context.Context) error {
-		_, err := orders.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 160000, Reference: "BCA 1", Note: "Lunas"}))
+	photos := w.media(t, owner)
+	var proof string
+	step("upload a proof", func(ctx context.Context) error {
+		res, err := photos.UploadImage(ctx, connect.NewRequest(&mediav1.UploadImageRequest{Purpose: mediav1.ImagePurpose_IMAGE_PURPOSE_PAYMENT_PROOF, Content: jpeg(1000)}))
+		if err == nil {
+			proof = res.Msg.GetPath()
+		}
+		return err
+	})
+	step("record the whole payment, with its proof", func(ctx context.Context) error {
+		_, err := orders.RecordManualPayment(ctx, connect.NewRequest(&ordersv1.RecordManualPaymentRequest{Code: code, AmountIdr: 160000, Reference: "BCA 1", Note: "Lunas", ProofPath: proof}))
+		return err
+	})
+	step("show a product photo", func(ctx context.Context) error {
+		res, err := photos.UploadImage(ctx, connect.NewRequest(&mediav1.UploadImageRequest{Purpose: mediav1.ImagePurpose_IMAGE_PURPOSE_PRODUCT_PHOTO, Content: jpeg(1000)}))
+		if err != nil {
+			return err
+		}
+		_, err = cms.CreateProduct(ctx, connect.NewRequest(&catalogv1.CreateProductRequest{Name: "Bolu", Slug: "bolu", ImagePath: res.Msg.GetPath()}))
 		return err
 	})
 	step("move another order", func(ctx context.Context) error {

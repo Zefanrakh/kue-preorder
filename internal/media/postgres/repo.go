@@ -49,7 +49,7 @@ func (r *Repository) AddUpload(ctx context.Context, tenantID uuid.UUID, u media.
 
 // LockUpload implements media.Repository.
 func (r *Repository) LockUpload(ctx context.Context, tenantID uuid.UUID, purpose media.Purpose, path string) (bool, error) {
-	_, err := r.q(ctx).LockLiveUpload(ctx, LockLiveUploadParams{TenantID: tenantID, Purpose: string(purpose), Path: path})
+	_, err := r.q(ctx).UseLiveUpload(ctx, UseLiveUploadParams{TenantID: tenantID, Purpose: string(purpose), Path: path})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -103,6 +103,19 @@ func (r *Repository) MarkDeleted(ctx context.Context, tenantID uuid.UUID, purpos
 		err = fmt.Errorf("mark %s deleted: %d rows", path, n)
 	}
 	return err
+}
+
+// PendingPurges implements media.CleanupRepository.
+func (r *Repository) PendingPurges(ctx context.Context, tenantID uuid.UUID, before time.Time) ([]media.Deleted, error) {
+	rows, err := r.q(ctx).PendingPurges(ctx, PendingPurgesParams{TenantID: tenantID, Before: &before})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]media.Deleted, len(rows))
+	for i, row := range rows {
+		out[i] = media.Deleted{Purpose: media.Purpose(row.Purpose), Path: row.Path}
+	}
+	return out, nil
 }
 
 // DeletedUpload implements media.CleanupRepository.

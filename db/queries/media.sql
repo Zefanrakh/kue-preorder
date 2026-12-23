@@ -4,14 +4,15 @@ insert into uploads (tenant_id, purpose, path, content_type, size_bytes, uploade
 values (sqlc.arg(tenant_id), sqlc.arg(purpose), sqlc.arg(path), sqlc.arg(content_type),
         sqlc.arg(size_bytes), sqlc.arg(uploaded_by), sqlc.arg(created_at));
 
--- name: LockLiveUpload :one
--- An upload that may still be used, held with a share lock until the
--- transaction ends: the cleanup cannot delete it meanwhile, and once the
--- cleanup has, the row no longer matches (#96).
-select path from uploads
+-- name: UseLiveUpload :one
+-- An upload being put to use, if it is not deleted: its row is held until
+-- the transaction ends, so the cleanup cannot delete it meanwhile, and once
+-- the cleanup has, the row no longer matches (#96). Its mark is cleared:
+-- in use now, its week starts again when it is let go.
+update uploads set unreferenced_since = null
 where tenant_id = sqlc.arg(tenant_id) and purpose = sqlc.arg(purpose) and path = sqlc.arg(path)
   and deleted_at is null
-for share;
+returning path;
 
 -- name: LiveUploads :many
 -- The uploads not deleted, oldest first.
@@ -41,6 +42,12 @@ for update;
 update uploads set deleted_at = sqlc.arg(now)
 where tenant_id = sqlc.arg(tenant_id) and purpose = sqlc.arg(purpose) and path = sqlc.arg(path)
   and deleted_at is null and unreferenced_since is not null;
+
+-- name: PendingPurges :many
+-- The uploads deleted before before whose objects are not purged yet.
+select purpose, path from uploads
+where tenant_id = sqlc.arg(tenant_id) and deleted_at < sqlc.arg(before) and purged_at is null
+order by deleted_at, path;
 
 -- name: DeletedUpload :one
 -- Whether an upload is marked deleted, and when its object was purged.

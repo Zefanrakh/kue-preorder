@@ -51,8 +51,17 @@ type CleanupRepository interface {
 	// DeletedUpload tells whether the upload is marked deleted and whether
 	// its object was purged; ErrNotFound when there is no such upload.
 	DeletedUpload(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string) (deleted, purged bool, err error)
+	// PendingPurges returns the uploads deleted before before whose objects
+	// are not purged yet.
+	PendingPurges(ctx context.Context, tenantID uuid.UUID, before time.Time) ([]Deleted, error)
 	MarkPurged(ctx context.Context, tenantID uuid.UUID, purpose Purpose, path string, at time.Time) error
 	Publish(ctx context.Context, e outbox.Event) error
+}
+
+// Deleted is an upload the cleanup deleted.
+type Deleted struct {
+	Purpose Purpose
+	Path    string
 }
 
 // Transactor runs a unit of work in one transaction; *db.DB implements it.
@@ -98,6 +107,9 @@ type Swept struct {
 	Unreferenced, Referenced int
 	// Deleted were marked deleted, their objects to be purged.
 	Deleted int
+	// Repurged were deleted by an earlier sweep and still not purged: their
+	// media.upload.deleted is sent again.
+	Repurged int
 }
 
 // Sweep looks at every live upload of tenant once. Those nothing points at
@@ -106,7 +118,10 @@ type Swept struct {
 // the references are asked again, so a path put to use meanwhile is kept,
 // and a path being put to use right now (CheckProductPhoto holds the row)
 // waits for that to commit first. The object goes from Storage after
-// commit, through the outbox (media.upload.deleted, Purge).
+// commit, through the outbox (media.upload.deleted, Purge). An upload an
+// earlier sweep deleted whose object is still there gets its event again:
+// its purge may have run out of retries, or reached a worker without
+// Storage, which drops the event.
 func (c *Cleaner) Sweep(ctx context.Context, tenant uuid.UUID) (Swept, error) {
 	now := c.clock.Now()
 	cutoff := now.Add(-UnusedFor)
@@ -117,6 +132,16 @@ func (c *Cleaner) Sweep(ctx context.Context, tenant uuid.UUID) (Swept, error) {
 	var out Swept
 	var due []LiveUpload
 	err = c.tx.Tx(ctx, func(ctx context.Context) error {
+		pending, err := c.repo.PendingPurges(ctx, tenant, now)
+		if err != nil {
+			return err
+		}
+		for _, d := range pending {
+			if err := c.repo.Publish(ctx, deletedEvent(tenant, d, now)); err != nil {
+				return err
+			}
+		}
+		out.Repurged = len(pending)
 		for _, purpose := range []Purpose{PurposeProductPhoto, PurposePaymentProof} {
 			var ups []LiveUpload
 			for _, u := range live {
@@ -210,15 +235,20 @@ func (c *Cleaner) remove(ctx context.Context, tenant uuid.UUID, u LiveUpload, no
 			return err
 		}
 		deleted = true
-		return c.repo.Publish(ctx, outbox.Event{
-			TenantID: tenant, Aggregate: "upload", Type: "media.upload.deleted", At: now,
-			Payload: map[string]any{"purpose": u.Purpose, "path": u.Path},
-		})
+		return c.repo.Publish(ctx, deletedEvent(tenant, Deleted{Purpose: u.Purpose, Path: u.Path}, now))
 	})
 	if err != nil {
 		return false, fmt.Errorf("delete upload %s/%s: %w", u.Purpose.Bucket(), u.Path, err)
 	}
 	return deleted, nil
+}
+
+// deletedEvent asks the worker to purge d's object from Storage.
+func deletedEvent(tenant uuid.UUID, d Deleted, at time.Time) outbox.Event {
+	return outbox.Event{
+		TenantID: tenant, Aggregate: "upload", Type: "media.upload.deleted", At: at,
+		Payload: map[string]any{"purpose": d.Purpose, "path": d.Path},
+	}
 }
 
 // ErrNotDeleted refuses to purge an upload the cleanup has not marked

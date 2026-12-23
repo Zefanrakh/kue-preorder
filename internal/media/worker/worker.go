@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/media"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/jobs"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/outbox"
 )
@@ -26,17 +28,16 @@ func (CleanUploadsArgs) Kind() string { return "clean-uploads" }
 
 // PurgeUploadArgs asks for the object of an upload the cleanup deleted to be
 // removed from Storage.
+// It keeps River's default retries, about three weeks of backoff; past them,
+// the daily sweep sends the event again for an upload still not purged.
 type PurgeUploadArgs struct {
-	Purpose media.Purpose `json:"purpose"`
-	Path    string        `json:"path"`
+	TenantID uuid.UUID     `json:"tenant_id"`
+	Purpose  media.Purpose `json:"purpose"`
+	Path     string        `json:"path"`
 }
 
 // Kind implements river.JobArgs.
 func (PurgeUploadArgs) Kind() string { return "purge-upload" }
-
-// InsertOpts implements river.JobArgsWithInsertOpts. Storage that is down
-// for a while is retried with River's backoff, over about a day.
-func (PurgeUploadArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 10} }
 
 // Deps are what the workers work with.
 type Deps struct {
@@ -71,6 +72,7 @@ func purgeUpload(e outbox.Stored) (river.JobArgs, error) {
 	if err := json.Unmarshal(e.Payload, &args); err != nil {
 		return nil, fmt.Errorf("read event %d: %w", e.Seq, err)
 	}
+	args.TenantID = e.TenantID
 	return args, nil
 }
 
@@ -83,7 +85,7 @@ func (w *cleanWorker) Work(ctx context.Context, _ *river.Job[CleanUploadsArgs]) 
 	swept, err := w.deps.Cleaner.Sweep(ctx, w.deps.Tenants.TenantID(ctx))
 	if swept != (media.Swept{}) {
 		w.deps.Logger.InfoContext(ctx, "uploads swept", slog.Int("unreferenced", swept.Unreferenced),
-			slog.Int("referenced_again", swept.Referenced), slog.Int("deleted", swept.Deleted))
+			slog.Int("referenced_again", swept.Referenced), slog.Int("deleted", swept.Deleted), slog.Int("purge_again", swept.Repurged))
 	}
 	return err
 }
@@ -94,10 +96,15 @@ type purgeWorker struct {
 }
 
 // Work removes the object. An upload not marked deleted is never touched,
-// and asking again cannot change that, so the job is cancelled.
+// nor one that does not exist, and asking again cannot change that, so the
+// job is cancelled.
 func (w *purgeWorker) Work(ctx context.Context, job *river.Job[PurgeUploadArgs]) error {
-	err := w.deps.Cleaner.Purge(ctx, w.deps.Tenants.TenantID(ctx), job.Args.Purpose, job.Args.Path)
-	if errors.Is(err, media.ErrNotDeleted) {
+	tenant := job.Args.TenantID
+	if tenant == uuid.Nil {
+		tenant = w.deps.Tenants.TenantID(ctx)
+	}
+	err := w.deps.Cleaner.Purge(ctx, tenant, job.Args.Purpose, job.Args.Path)
+	if errors.Is(err, media.ErrNotDeleted) || errors.Is(err, apperr.ErrNotFound) {
 		w.deps.Logger.ErrorContext(ctx, "upload not purged", slog.String("path", job.Args.Path), slog.Any("error", err))
 		return river.JobCancel(err)
 	}
