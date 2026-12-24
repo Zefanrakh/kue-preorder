@@ -298,7 +298,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
   - `RevokeStaffInvite`: membatalkan undangan.
   - `SetStaffRole`: tepat satu peran per staf.
   - `RemoveStaff`: mencabut semua peran. Akun Supabase-nya tetap ada, tetapi tidak lagi membuka CMS atau PWA. Orang itu bisa diundang lagi.
-  - Mencabut atau menurunkan owner juga membatalkan undangan terbuka yang dibuatnya, supaya ia tidak bisa masuk lagi lewat tautan yang ia kirim sendiri.
+  - Mencabut staf, atau memberinya peran yang tidak memegang `staff.invite` (hari ini: menurunkan owner), juga membatalkan undangan terbuka yang dibuatnya, supaya ia tidak bisa masuk lagi lewat tautan yang ia kirim sendiri.
   - `AcceptStaffInvite` dengan token yang tidak cocok dengan undangan mana pun ditolak sebelum kunci staf diambil, jadi tebakan tidak menahan perubahan owner.
 - **Owner terakhir** tidak bisa dicabut atau diturunkan menjadi kitchen (`last_owner`).
   - Setiap perubahan staf berjalan dalam satu transaksi di bawah advisory lock per tenant, jadi dua owner yang saling mencabut atau mundur bersamaan tetap menyisakan satu owner.
