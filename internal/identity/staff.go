@@ -358,6 +358,8 @@ func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role)
 			if err := s.keepAnOwner(ctx, p.TenantID, userID); err != nil {
 				return err
 			}
+		}
+		if !Can(Principal{Roles: []Role{role}}, ModuleStaff, ActionInvite) {
 			if err := s.revokeInvitesBy(ctx, p, userID, now); err != nil {
 				return err
 			}
@@ -447,10 +449,10 @@ func (s *StaffService) lockFor(ctx context.Context, p Principal, action Action) 
 	return nil
 }
 
-// revokeInvitesBy revokes the open invites userID made, because they no
-// longer hold the owner role that made them: an owner removed or demoted
-// must not get back in through a link they sent themselves. Each revoked
-// invite is audited with the actor who took the role.
+// revokeInvitesBy revokes the open invites userID made, because they may no
+// longer invite staff: an owner removed or demoted must not get back in
+// through a link they sent themselves. Each revoked invite is audited with
+// the actor who took the role.
 func (s *StaffService) revokeInvitesBy(ctx context.Context, p Principal, userID uuid.UUID, now time.Time) error {
 	revoked, err := s.repo.RevokeStaffInvitesBy(ctx, p.TenantID, userID, now)
 	if err != nil {

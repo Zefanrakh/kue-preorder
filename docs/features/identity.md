@@ -37,7 +37,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 3. **Terima** (`StaffService.Accept`, siapa pun yang masuk):
    - email di token wajib ada;
    - lalu dalam satu transaksi: kunci staf, cari undangan dari hash token, cek masih berlaku, cek email sama, cek belum staf, lalu tambah member dan peran, tandai undangan terpakai, audit.
-4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang izin (`lockFor`), baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan owner yang dicabut atau diturunkan (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
+4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang izin (`lockFor`), baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan orang yang dicabut atau yang peran barunya tidak memegang `staff.invite` (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
 5. **Token yang tidak cocok** dengan undangan mana pun ditolak di `Accept` sebelum kunci staf diambil.
 6. **Route dengan request besar** (upload foto, §9.10): `AuthInterceptor.RequirePermission` memeriksa token dan izin di lapisan HTTP, sebelum Connect membaca body. Interceptor dan service tetap memeriksa lagi seperti biasa.
 
