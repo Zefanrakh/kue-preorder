@@ -48,15 +48,11 @@ func TestCan(t *testing.T) {
 }
 
 // Every permission has a holder, the owner holds them all, and whoever may
-// do something in a module may read it.
+// do something in a module may read it. Photos alone have nothing to read.
 func TestPermissions_Rules(t *testing.T) {
 	permissions := identity.Permissions()
 	if len(permissions) == 0 {
 		t.Fatal("no permissions")
-	}
-	readable := map[identity.Module]bool{}
-	for _, p := range permissions {
-		readable[p.Module] = readable[p.Module] || p.Action == identity.ActionRead
 	}
 	for _, p := range permissions {
 		if p.Module == "" || p.Action == "" || strings.ToLower(p.String()) != p.String() {
@@ -67,7 +63,7 @@ func TestPermissions_Rules(t *testing.T) {
 		}
 		for _, role := range identity.Roles {
 			who := holding(role)
-			if readable[p.Module] && identity.Can(who, p.Module, p.Action) && !identity.Can(who, p.Module, identity.ActionRead) {
+			if p.Module != identity.ModulePhotos && identity.Can(who, p.Module, p.Action) && !identity.Can(who, p.Module, identity.ActionRead) {
 				t.Errorf("%s may %s but not read %s", role, p, p.Module)
 			}
 		}

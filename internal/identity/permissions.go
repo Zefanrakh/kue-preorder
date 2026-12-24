@@ -73,7 +73,8 @@ var (
 // registry is the one place that says who may do what in the admin (§8):
 // every module, its actions, and the roles that hold each. What is not here
 // is refused, also for the owner. Whoever holds an action in a module can
-// also read it.
+// also read it; only ModulePhotos has nothing to read, because a photo is
+// seen through the product or the order it belongs to.
 var registry = map[Module]map[Action][]Role{
 	ModuleProducts:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
 	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly, ActionChangePrice: ownerOnly},
@@ -100,6 +101,8 @@ var registry = map[Module]map[Action][]Role{
 	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerOnly, ActionRecordAnswer: ownerOnly},
 	ModuleRefunds:     {ActionRead: ownerOnly, ActionRecord: ownerOnly},
 
+	// Invite and update hand out any role, owner included, also to oneself:
+	// whoever holds one of them can become the owner.
 	ModuleStaff: {ActionRead: ownerOnly, ActionInvite: ownerOnly, ActionUpdate: ownerOnly, ActionDelete: ownerOnly},
 }
 

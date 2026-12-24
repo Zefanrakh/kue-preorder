@@ -19,7 +19,7 @@
    - Aksi umum: `read`, `create`, `update`, `delete`, `publish`. Aksi bisnis yang tidak cocok punya nama sendiri, misalnya `orders.cancel`.
 2. **Satu fungsi yang memutuskan**, `identity.Can(principal, modul, aksi)`. Service memakainya lewat `identity.Authorize`, dan route upload lewat `RequirePermission`.
 3. **Yang tidak terdaftar ditolak, juga untuk owner.** Peran baru mulai tanpa izin apa pun, karena registry menyebut nama perannya satu per satu.
-4. **Pemegang aksi apa pun di sebuah modul juga bisa membaca modul itu.** Karena itu jadwal ulang dan refund menjadi modul sendiri: kitchen membaca order, tetapi tidak membaca keduanya.
+4. **Pemegang aksi apa pun di sebuah modul juga bisa membaca modul itu.** Karena itu jadwal ulang dan refund menjadi modul sendiri: kitchen membaca order, tetapi tidak membaca keduanya. Satu-satunya pengecualian `photos`, yang tidak punya `read`: foto dilihat lewat produk atau pesanannya.
 5. **Aturannya dijaga test, bukan ingatan:**
    - `cmd/api/permissions_test.go` mendaftar setiap RPC dari descriptor hasil generate. RPC yang belum didaftarkan membuat test merah.
    - Setiap RPC dicoba lewat HTTP dengan setiap jenis pemanggil. Penolakannya dicatat di log beserta nama izinnya, sehingga test juga tahu izin mana yang benar-benar diminta service.

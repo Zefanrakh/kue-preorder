@@ -90,7 +90,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
   - token yang tidak dikenal tidak menunggu kunci.
 - Test konkurensi:
   - kunci ditahan test, lalu owner kedua mundur → `last_owner`;
-  - owner yang dicabut atau diturunkan saat menunggu kunci → `ErrForbidden`;
+  - owner yang dicabut atau diturunkan saat menunggu kunci → `ErrForbidden`, untuk keempat perubahan staf;
   - dua penerimaan bersamaan → satu berhasil, satu `invite_invalid`.
 - `postgres/staff_integration_test.go`: constraint skema (huruf kecil, peran, panjang hash, kedaluwarsa, diterima dan dicabut sekaligus, satu undangan terbuka per email, hash unik, peran tanpa member) dan cascade.
 - `db/migrations` `TestMigration17_GivesExistingRolesAMember`; `cmd/api/staff_integration_test.go` (alur lewat HTTP dan kode Connect).
@@ -111,6 +111,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
    - RPC admin: tambah aksinya di registry (`permissions.go`), panggil `Authorize` di service, lalu daftarkan izin dan perannya di tabel itu dan di §8.
    - RPC publik atau pelanggan: daftarkan sebagai `public` atau `signedIn`.
    - Handler yang mem-parse tanggal atau enum sebelum service dipanggil menjawab `invalid_argument` lebih dulu. Beri RPC itu isi permintaan (`body`) yang lolos parsing.
+4. **`staff.invite` dan `staff.update` setara dengan kuasa owner.** Keduanya bisa memberi peran apa pun, termasuk `owner`, juga ke diri sendiri. Sebelum memberikannya ke peran selain owner, batasi dulu peran yang boleh diberikan. Alasan audit "Pengundang bukan owner lagi" juga hanya benar selama cuma owner yang memegang `staff.invite`.
 
 ## Changelog
 

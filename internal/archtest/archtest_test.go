@@ -270,13 +270,26 @@ func roleChecks(t *testing.T, name string, src any) []string {
 		t.Fatal(err)
 	}
 	var out []string
+	local := "" // what the file calls the identity package
+	for _, imp := range f.Imports {
+		if imp.Path.Value != `"`+internalRoot+`identity"` {
+			continue
+		}
+		local = "identity"
+		if imp.Name != nil {
+			local = imp.Name.Name
+		}
+		if local == "." {
+			out = append(out, fmt.Sprintf("%s hides which names are identity's: import it by name", fset.Position(imp.Pos())))
+		}
+	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
 		pkg, _ := sel.X.(*ast.Ident)
-		fromIdentity := pkg != nil && pkg.Name == "identity" && strings.HasPrefix(sel.Sel.Name, "Role")
+		fromIdentity := pkg != nil && pkg.Name == local && strings.HasPrefix(sel.Sel.Name, "Role")
 		if fromIdentity || sel.Sel.Name == "Roles" || sel.Sel.Name == "HasRole" {
 			out = append(out, fmt.Sprintf("%s checks a role: ask identity.Authorize or identity.Can", fset.Position(sel.Pos())))
 		}
@@ -311,17 +324,20 @@ func TestArch_OnlyIdentityLooksAtRoles(t *testing.T) {
 		t.Fatalf("checked %d files, want all of cmd/ and internal/ but identity", checked)
 	}
 
+	const imported = "package orders\nimport \"" + internalRoot + "identity\"\n"
 	for name, src := range map[string]string{
-		"a role constant": "package orders\nvar owners = []string{string(identity.RoleOwner)}",
-		"a role list":     "package orders\nfunc f(p identity.Principal) bool { return len(p.Roles) > 0 }",
-		"a role type":     "package orders\nfunc f(r identity.Role) {}",
-		"a role method":   "package orders\nfunc f(m identity.StaffMember) bool { return m.HasRole(\"owner\") }",
+		"a role constant":    imported + "var owners = []string{string(identity.RoleOwner)}",
+		"a role list":        imported + "func f(p identity.Principal) bool { return len(p.Roles) > 0 }",
+		"a role type":        imported + "func f(r identity.Role) {}",
+		"a role method":      imported + "func f(m identity.StaffMember) bool { return m.HasRole(\"owner\") }",
+		"an aliased package": "package orders\nimport id \"" + internalRoot + "identity\"\nvar owner = id.RoleOwner",
+		"a dot import":       "package orders\nimport . \"" + internalRoot + "identity\"\nvar owner = RoleOwner",
 	} {
 		if len(roleChecks(t, "bad.go", src)) == 0 {
 			t.Errorf("the rule misses %s", name)
 		}
 	}
-	if got := roleChecks(t, "good.go", "package orders\nfunc f() { identity.Authorize(ctx, who, identity.ModuleOrders, identity.ActionRead) }"); len(got) != 0 {
+	if got := roleChecks(t, "good.go", imported+"func f() { identity.Authorize(ctx, who, identity.ModuleOrders, identity.ActionRead) }"); len(got) != 0 {
 		t.Errorf("the rule refuses identity.Authorize: %v", got)
 	}
 }

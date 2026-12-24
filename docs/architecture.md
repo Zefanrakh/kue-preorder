@@ -326,7 +326,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 **Registry izin** (`internal/identity/permissions.go`, sejak M5.11; ADR 0006):
 - Satu registry berisi semua modul admin, aksinya, dan peran yang memegangnya. Izin ditulis `modul.aksi`, misalnya `orders.cancel`. Aksi umumnya `read`, `create`, `update`, `delete`, `publish`; aksi yang tidak cocok dengan itu punya nama sendiri (`cancel`, `advance`, `change_price`). `publish` belum dipakai modul mana pun.
 - Satu fungsi yang memutuskan: `identity.Can(principal, modul, aksi)`. Service memanggilnya lewat `identity.Authorize(ctx, principals, modul, aksi)`, yang sekaligus mengembalikan pemanggilnya. Pengaman route upload (`RequirePermission`, §9.10) menanyakan hal yang sama.
-- **Yang tidak ada di registry ditolak, juga untuk owner.** Peran baru mulai tanpa izin apa pun. Siapa pun yang memegang sebuah aksi di suatu modul juga bisa membaca modul itu.
+- **Yang tidak ada di registry ditolak, juga untuk owner.** Peran baru mulai tanpa izin apa pun. Siapa pun yang memegang sebuah aksi di suatu modul juga bisa membaca modul itu. Satu-satunya pengecualian `photos`, yang tidak punya `read`: foto dilihat lewat produk atau pesanannya.
 - Di luar `internal/identity`, tidak ada kode yang memeriksa peran sendiri (`internal/archtest`).
 - `cmd/api/permissions_test.go` mendaftar setiap RPC beserta izin dan perannya. RPC baru membuat test merah sampai didaftarkan di sana, sebagai RPC staf, publik, atau pelanggan.
 - Izin yang ditolak dicatat di log INFO dengan namanya (`permission denied`, `needs orders.cancel`), tetapi tidak dikirim ke client.
