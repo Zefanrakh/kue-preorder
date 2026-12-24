@@ -155,7 +155,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 
 ## Changelog
 
-- 2026-12-24 · #PRNUM · Upload meminta izin `photos.create` dari registry (`identity.Authorize`, `RequirePermission`); tetap hanya owner (M5.11, #102, ADR 0006).
+- 2026-12-24 · #103 · Upload meminta izin `photos.create` dari registry (`identity.Authorize`, `RequirePermission`); tetap hanya owner (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
 - 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).
 - 2026-12-03 · #69 · Modul dibuat: `MediaService.UploadImage`, tabel `uploads`, client `platform/storage`, `SUPABASE_SECRET_KEY` (celah API 5, ADR 0002).

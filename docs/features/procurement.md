@@ -54,6 +54,6 @@ Mengubah daftar belanja batch menjadi pesanan pembelian per supplier, lalu menca
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
-- 2026-12-24 · #PRNUM · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
+- 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #93 · `inventory.Delivery` membawa `batch_date` pesanan, sehingga bahan `never` yang datang dihitung untuk batch itu (M4.3, #92). Dokumen modul ini dibuat.
 - 2026-10-22 · #26 · Adapter manual: pesan, terima, batal (M4.1).

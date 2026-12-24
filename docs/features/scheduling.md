@@ -78,7 +78,7 @@ go test -race -tags=integration ./internal/scheduling/... ./cmd/api/   # butuh D
 
 ## Changelog
 
-- 2026-12-24 · #PRNUM · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
+- 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #100 · `Settings.RescheduleAnswerHours` (migrasi `00024`, 1–72, default 12 di Go) dan field proto aditif; `UpdateScheduleSettings` tanpa field itu mempertahankan nilai yang tersimpan (#99).
 - 2026-12-18 · #89 · `FormatInstant` diekspor untuk pesan jadwal ulang.
 - 2026-12-17 · #79 · `Plan` juga dipakai jadwal ulang massal (M6.1); tidak ada perubahan kode di modul ini.
