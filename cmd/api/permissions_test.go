@@ -39,9 +39,11 @@ const (
 // rpcAccess is who may call an RPC (docs/architecture.md §8).
 type rpcAccess struct {
 	audience audience
+	// needs is the permission a staffOnly RPC asks for.
+	needs identity.Permission
 	// roles are the staff roles that may call a staffOnly RPC, written out
-	// here instead of asked from the code, so a change of who may do what
-	// shows in this table.
+	// here instead of asked from the registry, so a change of who may do what
+	// shows in this table too.
 	roles []identity.Role
 	// body is a JSON request that gets past the handler's own parsing, such
 	// as of dates, which runs before authorization; "" sends an empty one.
@@ -53,6 +55,10 @@ var (
 	everyStaff = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
 )
 
+func may(module identity.Module, action identity.Action) identity.Permission {
+	return identity.Permission{Module: module, Action: action}
+}
+
 const (
 	oneDay  = `{"date": "2026-10-20"}`
 	someDay = `{"from_date": "2026-10-20", "to_date": "2026-10-21"}`
@@ -61,79 +67,79 @@ const (
 // access lists every RPC the API serves. A new RPC belongs here: the tests
 // fail until it is.
 var access = map[string]rpcAccess{
-	catalogv1connect.CatalogAdminServiceListProductsProcedure:              {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateProductProcedure:             {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceUpdateProductProcedure:             {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceListVariantsProcedure:              {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateVariantProcedure:             {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceUpdateVariantProcedure:             {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceChangeVariantPriceProcedure:        {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceListComponentsProcedure:            {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateComponentProcedure:           {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceUpdateComponentProcedure:           {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceListIngredientsProcedure:           {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateIngredientProcedure:          {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceUpdateIngredientProcedure:          {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceListSuppliersProcedure:             {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateSupplierProcedure:            {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceUpdateSupplierProcedure:            {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceListPacksProcedure:                 {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreatePackProcedure:                {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceUpdatePackProcedure:                {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceSetDefaultPackProcedure:            {roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceListVariantComponentsProcedure:     {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceSetVariantComponentsProcedure:      {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceListRecipeLinesProcedure:           {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceSetRecipeLineProcedure:             {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceRemoveRecipeLineProcedure:          {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceFitPreviewProcedure:                {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceGetShopProfileSettingsProcedure:    {roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceUpdateShopProfileSettingsProcedure: {roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceListProductsProcedure:              {needs: may(identity.ModuleProducts, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreateProductProcedure:             {needs: may(identity.ModuleProducts, identity.ActionCreate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceUpdateProductProcedure:             {needs: may(identity.ModuleProducts, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceListVariantsProcedure:              {needs: may(identity.ModuleVariants, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionCreate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceUpdateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceChangeVariantPriceProcedure:        {needs: may(identity.ModuleVariants, identity.ActionChangePrice), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceListComponentsProcedure:            {needs: may(identity.ModuleComponents, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreateComponentProcedure:           {needs: may(identity.ModuleComponents, identity.ActionCreate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceUpdateComponentProcedure:           {needs: may(identity.ModuleComponents, identity.ActionUpdate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceListIngredientsProcedure:           {needs: may(identity.ModuleIngredients, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreateIngredientProcedure:          {needs: may(identity.ModuleIngredients, identity.ActionCreate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceUpdateIngredientProcedure:          {needs: may(identity.ModuleIngredients, identity.ActionUpdate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceListSuppliersProcedure:             {needs: may(identity.ModuleSuppliers, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreateSupplierProcedure:            {needs: may(identity.ModuleSuppliers, identity.ActionCreate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceUpdateSupplierProcedure:            {needs: may(identity.ModuleSuppliers, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceListPacksProcedure:                 {needs: may(identity.ModulePacks, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceCreatePackProcedure:                {needs: may(identity.ModulePacks, identity.ActionCreate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceUpdatePackProcedure:                {needs: may(identity.ModulePacks, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceSetDefaultPackProcedure:            {needs: may(identity.ModulePacks, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceListVariantComponentsProcedure:     {needs: may(identity.ModuleRecipes, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceSetVariantComponentsProcedure:      {needs: may(identity.ModuleRecipes, identity.ActionUpdate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceListRecipeLinesProcedure:           {needs: may(identity.ModuleRecipes, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceSetRecipeLineProcedure:             {needs: may(identity.ModuleRecipes, identity.ActionUpdate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceRemoveRecipeLineProcedure:          {needs: may(identity.ModuleRecipes, identity.ActionUpdate), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceFitPreviewProcedure:                {needs: may(identity.ModuleRecipes, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceGetShopProfileSettingsProcedure:    {needs: may(identity.ModuleShopProfile, identity.ActionRead), roles: everyStaff},
+	catalogv1connect.CatalogAdminServiceUpdateShopProfileSettingsProcedure: {needs: may(identity.ModuleShopProfile, identity.ActionUpdate), roles: ownerOnly},
 
 	catalogv1connect.StorefrontServiceListShopProductsProcedure: {audience: public},
 	catalogv1connect.StorefrontServiceGetShopProductProcedure:   {audience: public},
 	catalogv1connect.StorefrontServiceGetShopProfileProcedure:   {audience: public},
 
-	schedulingv1connect.ScheduleAdminServiceGetScheduleSettingsProcedure: {roles: everyStaff},
+	schedulingv1connect.ScheduleAdminServiceGetScheduleSettingsProcedure: {needs: may(identity.ModuleScheduleSettings, identity.ActionRead), roles: everyStaff},
 	schedulingv1connect.ScheduleAdminServiceUpdateScheduleSettingsProcedure: {
-		roles: ownerOnly,
-		body:  `{"pickup_window_start": "09:00", "pickup_window_end": "17:00", "reschedule_answer_hours": 12}`,
+		needs: may(identity.ModuleScheduleSettings, identity.ActionUpdate), roles: ownerOnly,
+		body: `{"pickup_window_start": "09:00", "pickup_window_end": "17:00", "reschedule_answer_hours": 12}`,
 	},
-	schedulingv1connect.ScheduleAdminServiceListClosedDatesProcedure:  {roles: everyStaff, body: someDay},
-	schedulingv1connect.ScheduleAdminServiceAddClosedDateProcedure:    {roles: everyStaff, body: oneDay},
-	schedulingv1connect.ScheduleAdminServiceRemoveClosedDateProcedure: {roles: everyStaff, body: oneDay},
+	schedulingv1connect.ScheduleAdminServiceListClosedDatesProcedure:  {needs: may(identity.ModuleClosedDates, identity.ActionRead), roles: everyStaff, body: someDay},
+	schedulingv1connect.ScheduleAdminServiceAddClosedDateProcedure:    {needs: may(identity.ModuleClosedDates, identity.ActionCreate), roles: everyStaff, body: oneDay},
+	schedulingv1connect.ScheduleAdminServiceRemoveClosedDateProcedure: {needs: may(identity.ModuleClosedDates, identity.ActionDelete), roles: everyStaff, body: oneDay},
 
 	schedulingv1connect.ShopScheduleServiceGetShopScheduleProcedure: {audience: public, body: someDay},
 
-	aggregationv1connect.BatchServiceListBatchesProcedure:    {roles: everyStaff, body: someDay},
-	aggregationv1connect.BatchServiceGetBatchProcedure:       {roles: everyStaff, body: oneDay},
-	aggregationv1connect.BatchServiceRecomputeBatchProcedure: {roles: everyStaff, body: oneDay},
-	aggregationv1connect.BatchServiceCompleteBatchProcedure:  {roles: everyStaff, body: oneDay},
+	aggregationv1connect.BatchServiceListBatchesProcedure:    {needs: may(identity.ModuleBatches, identity.ActionRead), roles: everyStaff, body: someDay},
+	aggregationv1connect.BatchServiceGetBatchProcedure:       {needs: may(identity.ModuleBatches, identity.ActionRead), roles: everyStaff, body: oneDay},
+	aggregationv1connect.BatchServiceRecomputeBatchProcedure: {needs: may(identity.ModuleBatches, identity.ActionRecompute), roles: everyStaff, body: oneDay},
+	aggregationv1connect.BatchServiceCompleteBatchProcedure:  {needs: may(identity.ModuleBatches, identity.ActionComplete), roles: everyStaff, body: oneDay},
 
-	inventoryv1connect.InventoryServiceListStockProcedure:       {roles: everyStaff},
-	inventoryv1connect.InventoryServiceListLotsToCheckProcedure: {roles: everyStaff},
-	inventoryv1connect.InventoryServiceReceiveStockProcedure:    {roles: everyStaff},
-	inventoryv1connect.InventoryServiceCheckLotProcedure:        {roles: everyStaff, body: `{"result": "CHECK_RESULT_OK"}`},
-	inventoryv1connect.InventoryServiceCountStockProcedure:      {roles: everyStaff},
+	inventoryv1connect.InventoryServiceListStockProcedure:       {needs: may(identity.ModuleStock, identity.ActionRead), roles: everyStaff},
+	inventoryv1connect.InventoryServiceListLotsToCheckProcedure: {needs: may(identity.ModuleStock, identity.ActionRead), roles: everyStaff},
+	inventoryv1connect.InventoryServiceReceiveStockProcedure:    {needs: may(identity.ModuleStock, identity.ActionReceive), roles: everyStaff},
+	inventoryv1connect.InventoryServiceCheckLotProcedure:        {needs: may(identity.ModuleStock, identity.ActionCheck), roles: everyStaff, body: `{"result": "CHECK_RESULT_OK"}`},
+	inventoryv1connect.InventoryServiceCountStockProcedure:      {needs: may(identity.ModuleStock, identity.ActionCount), roles: everyStaff},
 
-	procurementv1connect.ProcurementServiceListOrdersProcedure:   {roles: everyStaff, body: oneDay},
-	procurementv1connect.ProcurementServiceGetOrderProcedure:     {roles: everyStaff},
-	procurementv1connect.ProcurementServiceCreateOrderProcedure:  {roles: everyStaff, body: oneDay},
-	procurementv1connect.ProcurementServiceReceiveOrderProcedure: {roles: everyStaff},
-	procurementv1connect.ProcurementServiceCancelOrderProcedure:  {roles: everyStaff},
+	procurementv1connect.ProcurementServiceListOrdersProcedure:   {needs: may(identity.ModulePurchaseOrders, identity.ActionRead), roles: everyStaff, body: oneDay},
+	procurementv1connect.ProcurementServiceGetOrderProcedure:     {needs: may(identity.ModulePurchaseOrders, identity.ActionRead), roles: everyStaff},
+	procurementv1connect.ProcurementServiceCreateOrderProcedure:  {needs: may(identity.ModulePurchaseOrders, identity.ActionCreate), roles: everyStaff, body: oneDay},
+	procurementv1connect.ProcurementServiceReceiveOrderProcedure: {needs: may(identity.ModulePurchaseOrders, identity.ActionReceive), roles: everyStaff},
+	procurementv1connect.ProcurementServiceCancelOrderProcedure:  {needs: may(identity.ModulePurchaseOrders, identity.ActionCancel), roles: everyStaff},
 
-	ordersv1connect.OrderAdminServiceListOrdersProcedure:             {roles: everyStaff, body: someDay},
-	ordersv1connect.OrderAdminServiceGetOrderProcedure:               {roles: everyStaff},
-	ordersv1connect.OrderAdminServiceGetPaymentProofUrlProcedure:     {roles: everyStaff},
-	ordersv1connect.OrderAdminServiceAdvanceOrderProcedure:           {roles: everyStaff},
-	ordersv1connect.OrderAdminServiceRecordManualPaymentProcedure:    {roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceCancelOrderProcedure:            {roles: ownerOnly},
-	ordersv1connect.OrderAdminServicePreviewRescheduleProcedure:      {roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRescheduleOrdersProcedure:       {roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceGetRescheduleMessagesProcedure:  {roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {roles: ownerOnly, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
-	ordersv1connect.OrderAdminServiceListRefundsOwedProcedure:        {roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRecordRefundProcedure:           {roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceListOrdersProcedure:             {needs: may(identity.ModuleOrders, identity.ActionRead), roles: everyStaff, body: someDay},
+	ordersv1connect.OrderAdminServiceGetOrderProcedure:               {needs: may(identity.ModuleOrders, identity.ActionRead), roles: everyStaff},
+	ordersv1connect.OrderAdminServiceGetPaymentProofUrlProcedure:     {needs: may(identity.ModuleOrders, identity.ActionRead), roles: everyStaff},
+	ordersv1connect.OrderAdminServiceAdvanceOrderProcedure:           {needs: may(identity.ModuleOrders, identity.ActionAdvance), roles: everyStaff},
+	ordersv1connect.OrderAdminServiceRecordManualPaymentProcedure:    {needs: may(identity.ModuleOrders, identity.ActionRecordPayment), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceCancelOrderProcedure:            {needs: may(identity.ModuleOrders, identity.ActionCancel), roles: ownerOnly},
+	ordersv1connect.OrderAdminServicePreviewRescheduleProcedure:      {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceRescheduleOrdersProcedure:       {needs: may(identity.ModuleReschedules, identity.ActionCreate), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceGetRescheduleMessagesProcedure:  {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {needs: may(identity.ModuleReschedules, identity.ActionRecordAnswer), roles: ownerOnly, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
+	ordersv1connect.OrderAdminServiceListRefundsOwedProcedure:        {needs: may(identity.ModuleRefunds, identity.ActionRead), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceRecordRefundProcedure:           {needs: may(identity.ModuleRefunds, identity.ActionRecord), roles: ownerOnly},
 
 	ordersv1connect.CheckoutServiceQuoteOrderProcedure: {audience: public},
 	ordersv1connect.CustomerOrderServicePlaceOrderProcedure: {
@@ -144,19 +150,19 @@ var access = map[string]rpcAccess{
 	ordersv1connect.CustomerOrderServiceGetMyOrderProcedure:       {audience: signedIn},
 	ordersv1connect.CustomerOrderServiceAnswerRescheduleProcedure: {audience: signedIn, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
 
-	paymentsv1connect.PaymentSettingsServiceGetPaymentSettingsProcedure:  {roles: everyStaff},
-	paymentsv1connect.PaymentSettingsServiceUpdatePaymentPolicyProcedure: {roles: ownerOnly},
-	paymentsv1connect.PaymentSettingsServiceUpdatePaymentMethodProcedure: {roles: ownerOnly},
-	paymentsv1connect.PaymentSettingsServiceResetPaymentMethodProcedure:  {roles: ownerOnly},
+	paymentsv1connect.PaymentSettingsServiceGetPaymentSettingsProcedure:  {needs: may(identity.ModulePaymentSettings, identity.ActionRead), roles: everyStaff},
+	paymentsv1connect.PaymentSettingsServiceUpdatePaymentPolicyProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
+	paymentsv1connect.PaymentSettingsServiceUpdatePaymentMethodProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
+	paymentsv1connect.PaymentSettingsServiceResetPaymentMethodProcedure:  {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
 
-	mediav1connect.MediaServiceUploadImageProcedure: {roles: ownerOnly},
+	mediav1connect.MediaServiceUploadImageProcedure: {needs: may(identity.ModulePhotos, identity.ActionCreate), roles: ownerOnly},
 
 	identityv1connect.IdentityServiceWhoAmIProcedure:         {audience: signedIn},
-	identityv1connect.StaffServiceListStaffProcedure:         {roles: ownerOnly},
-	identityv1connect.StaffServiceInviteStaffProcedure:       {roles: ownerOnly},
-	identityv1connect.StaffServiceRevokeStaffInviteProcedure: {roles: ownerOnly},
-	identityv1connect.StaffServiceSetStaffRoleProcedure:      {roles: ownerOnly},
-	identityv1connect.StaffServiceRemoveStaffProcedure:       {roles: ownerOnly},
+	identityv1connect.StaffServiceListStaffProcedure:         {needs: may(identity.ModuleStaff, identity.ActionRead), roles: ownerOnly},
+	identityv1connect.StaffServiceInviteStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly},
+	identityv1connect.StaffServiceRevokeStaffInviteProcedure: {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly},
+	identityv1connect.StaffServiceSetStaffRoleProcedure:      {needs: may(identity.ModuleStaff, identity.ActionUpdate), roles: ownerOnly},
+	identityv1connect.StaffServiceRemoveStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionDelete), roles: ownerOnly},
 	identityv1connect.StaffServiceAcceptStaffInviteProcedure: {audience: signedIn},
 }
 
@@ -196,8 +202,32 @@ func TestAccess_ListsEveryRPC(t *testing.T) {
 		if !slices.Contains(served, procedure) {
 			t.Errorf("%s is in access but not in the generated descriptors", procedure)
 		}
-		if (a.audience == staffOnly) != (len(a.roles) > 0) {
-			t.Errorf("%s: only a staffOnly RPC lists roles, and it lists at least one", procedure)
+		if (a.audience == staffOnly) != (len(a.roles) > 0) || (a.audience == staffOnly) != (a.needs != identity.Permission{}) {
+			t.Errorf("%s: only a staffOnly RPC needs a permission and lists roles, and it lists at least one", procedure)
+		}
+	}
+}
+
+// The registry gives every permission to the roles in access and to nobody
+// else, and holds no permission that no RPC needs.
+func TestAccess_MatchesTheRegistry(t *testing.T) {
+	needed := map[identity.Permission]bool{}
+	for _, procedure := range slices.Sorted(maps.Keys(access)) {
+		a := access[procedure]
+		if a.audience != staffOnly {
+			continue
+		}
+		needed[a.needs] = true
+		for _, role := range identity.Roles {
+			p := identity.Principal{Roles: []identity.Role{role}}
+			if got, want := identity.Can(p, a.needs.Module, a.needs.Action), slices.Contains(a.roles, role); got != want {
+				t.Errorf("%s needs %s: Can(%s) = %v, want %v", procedure, a.needs, role, got, want)
+			}
+		}
+	}
+	for _, p := range identity.Permissions() {
+		if !needed[p] {
+			t.Errorf("no RPC needs %s: take it out of the registry", p)
 		}
 	}
 }

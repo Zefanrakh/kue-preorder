@@ -28,6 +28,7 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/clock"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
+	"github.com/Zefanrakh/kue-preorder/internal/platform/log"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/ratelimit"
 )
 
@@ -54,6 +55,7 @@ type wired struct {
 	donut  catalog.Variant
 	clock  *clock.Fake
 	store  *memStore // Supabase Storage
+	logs   *syncBuffer
 }
 
 func wiredCheckout(t *testing.T, opts ...connect.ClientOption) (ordersv1connect.CheckoutServiceClient, catalog.Variant) {
@@ -86,7 +88,8 @@ func newWiredOn(t *testing.T, d *db.DB) *wired {
 	t.Helper()
 	ctx := t.Context()
 	clk := clock.NewFake(wib(5, 10, 0))
-	logger := slog.New(slog.DiscardHandler)
+	logs := &syncBuffer{}
+	logger := log.New(logs, slog.LevelInfo)
 
 	cms := catalog.NewService(catalogpg.NewRepository(d), ownerOf(dbtest.DefaultTenantID), nil, d, clk)
 	product, err := cms.CreateProduct(ctx, catalog.ProductInput{Name: "Donut", Slug: "donut", Active: true})
@@ -112,7 +115,7 @@ func newWiredOn(t *testing.T, d *db.DB) *wired {
 	noErr(t, err)
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return &wired{url: srv.URL, http: srv.Client(), issuer: issuer, d: d, donut: donut, clock: clk, store: store}
+	return &wired{url: srv.URL, http: srv.Client(), issuer: issuer, d: d, donut: donut, clock: clk, store: store, logs: logs}
 }
 
 func noErr(t *testing.T, err error) {

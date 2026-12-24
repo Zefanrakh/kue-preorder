@@ -2,7 +2,6 @@ package payments
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,12 +38,6 @@ type Principals interface {
 type Transactor interface {
 	Tx(ctx context.Context, fn func(ctx context.Context) error) error
 }
-
-// Who may do what (§8): the owner sets the money rules; the kitchen sees them.
-var (
-	owners = []identity.Role{identity.RoleOwner}
-	staff  = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-)
 
 // maxReason bounds the reason given for a change.
 const maxReason = 500
@@ -111,20 +104,9 @@ func NewSettings(d SettingsDeps) *Settings {
 	return &Settings{repo: d.Repo, reader: NewReader(d.Repo), principals: d.Principals, tx: d.Tx, clock: d.Clock}
 }
 
-func (s *Settings) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(roles, p.HasRole) {
-		return identity.Principal{}, apperr.ErrForbidden
-	}
-	return p, nil
-}
-
 // Get returns the payment settings. Staff only.
 func (s *Settings) Get(ctx context.Context) (SettingsView, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePaymentSettings, identity.ActionRead)
 	if err != nil {
 		return SettingsView{}, err
 	}
@@ -133,7 +115,7 @@ func (s *Settings) Get(ctx context.Context) (SettingsView, error) {
 
 // UpdatePolicy replaces the payment policy. Owner only.
 func (s *Settings) UpdatePolicy(ctx context.Context, in Policy, reason string) (SettingsView, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePaymentSettings, identity.ActionUpdate)
 	if err != nil {
 		return SettingsView{}, err
 	}
@@ -174,7 +156,7 @@ func (s *Settings) UpdatePolicy(ctx context.Context, in Policy, reason string) (
 // UpdateMethod replaces one method's fee rule. At least one method stays
 // on offer. Owner only.
 func (s *Settings) UpdateMethod(ctx context.Context, in FeeRule, reason string) (SettingsView, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePaymentSettings, identity.ActionUpdate)
 	if err != nil {
 		return SettingsView{}, err
 	}
@@ -220,7 +202,7 @@ func (s *Settings) UpdateMethod(ctx context.Context, in FeeRule, reason string) 
 // ResetMethod returns one method to Midtrans' published price, which is
 // on offer. A method already at the default changes nothing. Owner only.
 func (s *Settings) ResetMethod(ctx context.Context, m Method, reason string) (SettingsView, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePaymentSettings, identity.ActionUpdate)
 	if err != nil {
 		return SettingsView{}, err
 	}

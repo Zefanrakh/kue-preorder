@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 )
 
 // ShopProfile is what the storefront tells customers about the shop
@@ -85,7 +87,7 @@ func linkable(s string) bool {
 // ShopProfile returns the shop's profile, empty until the owner first saves
 // it. Staff only.
 func (s *Service) ShopProfile(ctx context.Context) (ShopProfile, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleShopProfile, identity.ActionRead)
 	if err != nil {
 		return ShopProfile{}, err
 	}
@@ -94,7 +96,7 @@ func (s *Service) ShopProfile(ctx context.Context) (ShopProfile, error) {
 
 // UpdateShopProfile replaces the shop's profile. Owners only.
 func (s *Service) UpdateShopProfile(ctx context.Context, in ShopProfileInput) (ShopProfile, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleShopProfile, identity.ActionUpdate)
 	if err != nil {
 		return ShopProfile{}, err
 	}

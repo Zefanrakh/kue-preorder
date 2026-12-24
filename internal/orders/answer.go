@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
@@ -164,7 +165,7 @@ func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool, see
 // is money to give back. seen is the new pickup time the customer answered
 // about.
 func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, seen time.Time, note string) (Order, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionRecordAnswer)
 	if err != nil {
 		return Order{}, err
 	}
@@ -214,7 +215,7 @@ type OwedRefund struct {
 
 // RefundsOwed lists the refunds not transferred yet, oldest first. Owner only.
 func (a *Admin) RefundsOwed(ctx context.Context) ([]OwedRefund, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleRefunds, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +247,7 @@ type RefundRecord struct {
 // RecordRefund records that the owner has transferred the refund an order is
 // owed. Audited. Owner only.
 func (a *Admin) RecordRefund(ctx context.Context, code string, in RefundRecord) (Order, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleRefunds, identity.ActionRecord)
 	if err != nil {
 		return Order{}, err
 	}

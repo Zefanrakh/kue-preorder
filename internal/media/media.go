@@ -164,12 +164,9 @@ func NewService(d Deps) *Service {
 // object stays in Storage unused, which costs a little space and nothing
 // else; the reverse would leave a recorded path with no photo behind it.
 func (s *Service) Upload(ctx context.Context, purpose Purpose, content []byte) (Upload, error) {
-	p, err := s.principals.Principal(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePhotos, identity.ActionCreate)
 	if err != nil {
 		return Upload{}, err
-	}
-	if !p.HasRole(identity.RoleOwner) {
-		return Upload{}, ErrForbidden
 	}
 	contentType := http.DetectContentType(content)
 	ext, known := extensions[contentType]

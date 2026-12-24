@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -47,10 +48,24 @@ func (w *wired) call(t *testing.T, procedure, token, body string) string {
 	return answer.Code
 }
 
+// denials are the permissions refused so far, as the log names them.
+func (w *wired) denials(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, rec := range w.logs.records(t) {
+		if rec["msg"] == "permission denied" {
+			_, permission, _ := strings.Cut(fmt.Sprint(rec["error"]), "needs ")
+			out = append(out, permission)
+		}
+	}
+	return out
+}
+
 // TestAccess_EveryRPC calls every RPC over HTTP as nobody, as a signed-in
 // customer without a role, and as each staff role, and compares who gets
-// past authorization with access. The requests are mostly empty: past
-// authorization, a refusal of the request itself is what is expected.
+// past authorization with access, and which permission the service asked for.
+// The requests are mostly empty: past authorization, a refusal of the
+// request itself is what is expected.
 func TestAccess_EveryRPC(t *testing.T) {
 	w := newWired(t)
 	token := func(user uuid.UUID) string {
@@ -60,7 +75,7 @@ func TestAccess_EveryRPC(t *testing.T) {
 	}
 	withoutRole := token(uuid.New())
 	staff := map[identity.Role]string{}
-	for _, role := range everyStaff {
+	for _, role := range identity.Roles {
 		user := uuid.New()
 		dbtest.AddStaff(t, w.d, dbtest.DefaultTenantID, user, string(role))
 		staff[role] = token(user)
@@ -89,7 +104,11 @@ func TestAccess_EveryRPC(t *testing.T) {
 				check("without a role", withoutRole, past...)
 			case staffOnly:
 				check("nobody", "", refusedNobody)
+				before := len(w.denials(t))
 				check("without a role", withoutRole, refusedRole)
+				if got := w.denials(t)[before:]; len(got) != 1 || got[0] != a.needs.String() {
+					t.Errorf("asked for %q, want %s once", got, a.needs)
+				}
 				for role, token := range staff {
 					if slices.Contains(a.roles, role) {
 						check(string(role), token, past...)

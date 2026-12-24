@@ -138,21 +138,9 @@ func NewStaffService(d StaffDeps) *StaffService {
 	return &StaffService{repo: d.Repo, identity: d.Identity, tx: d.Tx, clock: d.Clock}
 }
 
-// owner returns the caller when they are an owner of the request's tenant.
-func (s *StaffService) owner(ctx context.Context) (Principal, error) {
-	p, err := s.identity.Principal(ctx)
-	if err != nil {
-		return Principal{}, err
-	}
-	if !p.HasRole(RoleOwner) {
-		return Principal{}, ErrForbidden
-	}
-	return p, nil
-}
-
 // List returns the staff and the invites that can still be used.
 func (s *StaffService) List(ctx context.Context) (Staff, error) {
-	p, err := s.owner(ctx)
+	p, err := Authorize(ctx, s.identity, ModuleStaff, ActionRead)
 	if err != nil {
 		return Staff{}, err
 	}
@@ -170,7 +158,7 @@ func (s *StaffService) List(ctx context.Context) (Staff, error) {
 // Invite creates an invite for in.Email with in.Role, replacing the email's
 // open invite if it has one.
 func (s *StaffService) Invite(ctx context.Context, in StaffInviteInput) (IssuedInvite, error) {
-	p, err := s.owner(ctx)
+	p, err := Authorize(ctx, s.identity, ModuleStaff, ActionInvite)
 	if err != nil {
 		return IssuedInvite{}, err
 	}
@@ -187,7 +175,7 @@ func (s *StaffService) Invite(ctx context.Context, in StaffInviteInput) (IssuedI
 	now := s.clock.Now()
 	var out IssuedInvite
 	err = s.tx.Tx(ctx, func(ctx context.Context) error {
-		if err := s.lockAsOwner(ctx, p); err != nil {
+		if err := s.lockFor(ctx, p, ActionInvite); err != nil {
 			return err
 		}
 		taken, err := s.repo.StaffEmailTaken(ctx, p.TenantID, email)
@@ -234,7 +222,7 @@ func (s *StaffService) Invite(ctx context.Context, in StaffInviteInput) (IssuedI
 
 // RevokeInvite cancels an open invite.
 func (s *StaffService) RevokeInvite(ctx context.Context, id uuid.UUID) error {
-	p, err := s.owner(ctx)
+	p, err := Authorize(ctx, s.identity, ModuleStaff, ActionInvite)
 	if err != nil {
 		return err
 	}
@@ -243,7 +231,7 @@ func (s *StaffService) RevokeInvite(ctx context.Context, id uuid.UUID) error {
 	}
 	now := s.clock.Now()
 	err = s.tx.Tx(ctx, func(ctx context.Context) error {
-		if err := s.lockAsOwner(ctx, p); err != nil {
+		if err := s.lockFor(ctx, p, ActionInvite); err != nil {
 			return err
 		}
 		inv, err := s.repo.RevokeStaffInvite(ctx, p.TenantID, id, now)
@@ -342,7 +330,7 @@ func (s *StaffService) Accept(ctx context.Context, token string) (StaffMember, e
 // SetRole gives a staff member exactly role. The last owner keeps the owner
 // role.
 func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role) (StaffMember, error) {
-	p, err := s.owner(ctx)
+	p, err := Authorize(ctx, s.identity, ModuleStaff, ActionUpdate)
 	if err != nil {
 		return StaffMember{}, err
 	}
@@ -355,7 +343,7 @@ func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role)
 	now := s.clock.Now()
 	var out StaffMember
 	err = s.tx.Tx(ctx, func(ctx context.Context) error {
-		if err := s.lockAsOwner(ctx, p); err != nil {
+		if err := s.lockFor(ctx, p, ActionUpdate); err != nil {
 			return err
 		}
 		m, err := s.repo.GetStaffMember(ctx, p.TenantID, userID)
@@ -398,7 +386,7 @@ func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role)
 
 // Remove takes every role from a staff member. The last owner stays.
 func (s *StaffService) Remove(ctx context.Context, userID uuid.UUID) error {
-	p, err := s.owner(ctx)
+	p, err := Authorize(ctx, s.identity, ModuleStaff, ActionDelete)
 	if err != nil {
 		return err
 	}
@@ -407,7 +395,7 @@ func (s *StaffService) Remove(ctx context.Context, userID uuid.UUID) error {
 	}
 	now := s.clock.Now()
 	err = s.tx.Tx(ctx, func(ctx context.Context) error {
-		if err := s.lockAsOwner(ctx, p); err != nil {
+		if err := s.lockFor(ctx, p, ActionDelete); err != nil {
 			return err
 		}
 		m, err := s.repo.GetStaffMember(ctx, p.TenantID, userID)
@@ -438,21 +426,23 @@ func (s *StaffService) Remove(ctx context.Context, userID uuid.UUID) error {
 	return nil
 }
 
-// lockAsOwner takes the staff lock and checks again that the caller is an
-// owner. Principal was read before the lock, so another owner may have
+// lockFor takes the staff lock and checks again that the caller may do
+// action. Principal was read before the lock, so another owner may have
 // removed them meanwhile, and a removed owner must not change staff.
-func (s *StaffService) lockAsOwner(ctx context.Context, p Principal) error {
+func (s *StaffService) lockFor(ctx context.Context, p Principal, action Action) error {
 	if err := s.repo.LockStaff(ctx, p.TenantID); err != nil {
 		return err
 	}
 	m, err := s.repo.GetStaffMember(ctx, p.TenantID, p.AuthUserID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return ErrForbidden
+		return forbidden(ModuleStaff, action)
 	case err != nil:
 		return err
-	case !m.HasRole(RoleOwner):
-		return ErrForbidden
+	}
+	p.Roles = m.Roles
+	if !Can(p, ModuleStaff, action) {
+		return forbidden(ModuleStaff, action)
 	}
 	return nil
 }
@@ -517,5 +507,5 @@ func ascii(s string) bool {
 
 // valid reports whether r is a role staff can hold.
 func (r Role) valid() bool {
-	return r == RoleOwner || r == RoleKitchen
+	return slices.Contains(Roles, r)
 }

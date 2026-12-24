@@ -56,7 +56,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
   - owner saja;
   - kitchen dan pelanggan mendapat `PermissionDenied`, tanpa login `Unauthenticated`;
   - pesan maksimal `MaxRequestBytes` di `internal/media/connect`: foto 5 MiB dalam base64 ditambah 64 KiB, sekitar 6,7 MiB;
-  - sebelum body dibaca: token sah dan peran owner (`RequireRole`), lalu paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`; yang lain `Unavailable`).
+  - sebelum body dibaca: token sah dan izin `photos.create` (`RequirePermission`), lalu paling banyak 4 upload berjalan bersamaan (`LimitConcurrent`; yang lain `Unavailable`).
 - `CheckProductPhoto`, `CheckPaymentProof`, dan `PaymentProofURL` hanya dipanggil in-process oleh modul lain. Otorisasinya di modul pemanggil.
 - Job River di worker, tanpa peran, hanya kalau `SUPABASE_SECRET_KEY` ada: `clean-uploads`, `purge-upload`.
 
@@ -71,9 +71,9 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `internal/media/worker/worker.go` | job `clean-uploads` dan `purge-upload`, pelanggan `media.upload.deleted` |
 | `internal/platform/storage/storage.go` | client Storage API: `Put`, `SignedURL`, `Delete`, header kunci, `APIError` |
 | `cmd/internal/app/app.go` | `PhotoStore` (client hanya kalau `SUPABASE_SECRET_KEY` ada), dipakai api dan worker |
-| `cmd/api/main.go` | batas request `MediaService`, `RequireRole` (owner) dan `LimitConcurrent` di route-nya |
+| `cmd/api/main.go` | batas request `MediaService`, `RequirePermission` (`photos.create`) dan `LimitConcurrent` di route-nya |
 | `cmd/worker/main.go` | `Cleaner` dengan `catalog.Reader.ProductPhotosInUse` dan `payments.Proofs.InUse`, hanya dengan Storage |
-| `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequireRole`: token dan peran diperiksa di lapisan HTTP |
+| `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequirePermission`: token dan izin diperiksa di lapisan HTTP |
 | `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
 
 **Dipakai oleh:**
@@ -144,8 +144,8 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Opsi bersama di-`slices.Clip` dulu supaya `append` tidak menimpa slice milik handler lain.
    - Batasnya dihitung untuk JSON, karena `connect-web` memakai JSON secara default dan bytes menjadi base64 (4/3). Batas `MaxImageBytes + sedikit` membuat foto di atas sekitar 3,75 MiB ditolak sebagai `ResourceExhausted` untuk client JSON.
 4. **Connect membaca seluruh pesan sebelum interceptor berjalan.**
-   - Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequireRole` (owner) lalu `LimitConcurrent` di lapisan HTTP.
-   - Peran harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai koneksinya putus, karena server tidak punya read deadline. Beberapa koneksi seperti itu memenuhi semua slot.
+   - Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequirePermission` (`photos.create`) lalu `LimitConcurrent` di lapisan HTTP.
+   - Izin harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai koneksinya putus, karena server tidak punya read deadline. Beberapa koneksi seperti itu memenuhi semua slot.
    - Jangan memasang handler `MediaService` langsung ke mux.
 5. **`no-store` di objek tidak sampai ke browser lewat signed URL.**
    - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
@@ -155,6 +155,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 
 ## Changelog
 
+- 2026-12-24 · #PRNUM · Upload meminta izin `photos.create` dari registry (`identity.Authorize`, `RequirePermission`); tetap hanya owner (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
 - 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).
 - 2026-12-03 · #69 · Modul dibuat: `MediaService.UploadImage`, tabel `uploads`, client `platform/storage`, `SUPABASE_SECRET_KEY` (celah API 5, ADR 0002).

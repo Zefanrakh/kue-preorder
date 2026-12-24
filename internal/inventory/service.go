@@ -87,9 +87,6 @@ type Transactor interface {
 	Tx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// staff keep the stock (§8): ibu receives, checks, and counts it.
-var staff = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-
 // receivedWithin bounds how far back a delivery may be recorded.
 const receivedWithin = 30 * 24 * time.Hour
 
@@ -122,17 +119,6 @@ func NewService(d ServiceDeps) *Service {
 	return &Service{repo: d.Repo, catalog: d.Catalog, principals: d.Principals, tx: d.Tx, clock: d.Clock}
 }
 
-func (s *Service) authorize(ctx context.Context) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(staff, p.HasRole) {
-		return identity.Principal{}, apperr.ErrForbidden
-	}
-	return p, nil
-}
-
 // ReceiveInput is a delivery of one ingredient.
 type ReceiveInput struct {
 	IngredientID uuid.UUID
@@ -159,7 +145,7 @@ type receiveBody struct {
 
 // Receive records a delivery as a new lot ("Belanja masuk"). Staff only.
 func (s *Service) Receive(ctx context.Context, in ReceiveInput) (Lot, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleStock, identity.ActionReceive)
 	if err != nil {
 		return Lot{}, err
 	}
@@ -396,7 +382,7 @@ type IngredientStock struct {
 
 // Stock returns every ingredient's stock, by name. Staff only.
 func (s *Service) Stock(ctx context.Context) ([]IngredientStock, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleStock, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +438,7 @@ type LotToCheck struct {
 // a "masih bagus" check in the last 24 hours, and expired lots, by
 // ingredient then age. Staff only.
 func (s *Service) LotsToCheck(ctx context.Context) ([]LotToCheck, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleStock, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +484,7 @@ type CheckInput struct {
 // "Buang" throws away everything left: a waste movement with the reason,
 // and the lot is discarded. Staff only.
 func (s *Service) Check(ctx context.Context, lotID uuid.UUID, in CheckInput) (Lot, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleStock, identity.ActionCheck)
 	if err != nil {
 		return Lot{}, err
 	}
@@ -601,7 +587,7 @@ type countBody struct {
 // already recorded changes nothing. It returns the stock as it is now, also
 // for a retry. Staff only.
 func (s *Service) Count(ctx context.Context, in CountInput) (IngredientStock, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleStock, identity.ActionCount)
 	if err != nil {
 		return IngredientStock{}, err
 	}

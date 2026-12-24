@@ -72,9 +72,6 @@ type Transactor interface {
 	Tx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// staff buy for the kitchen (§8).
-var staff = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-
 const (
 	maxNote        = 500
 	maxQty         = 100_000_000
@@ -116,17 +113,6 @@ func NewService(d ServiceDeps) *Service {
 	}
 }
 
-func (s *Service) authorize(ctx context.Context) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(staff, p.HasRole) {
-		return identity.Principal{}, apperr.ErrForbidden
-	}
-	return p, nil
-}
-
 // View is an order as the PWA shows it, with names and its cost.
 type View struct {
 	Order
@@ -152,7 +138,7 @@ const ownShopping = "Belanja sendiri"
 // once. Ordering again finds nothing left and is refused, so a double tap
 // orders nothing twice. Staff only.
 func (s *Service) Create(ctx context.Context, date clock.Date, supplierID *uuid.UUID, note string) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePurchaseOrders, identity.ActionCreate)
 	if err != nil {
 		return View{}, err
 	}
@@ -265,7 +251,7 @@ type ReceiveInput struct {
 // ordered to received, so what arrived short is to buy again. Items not in
 // the checklist keep waiting. The order closes once none waits. Staff only.
 func (s *Service) Receive(ctx context.Context, orderID uuid.UUID, in ReceiveInput) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePurchaseOrders, identity.ActionReceive)
 	if err != nil {
 		return View{}, err
 	}
@@ -356,7 +342,7 @@ func (s *Service) Receive(ctx context.Context, orderID uuid.UUID, in ReceiveInpu
 // Cancel closes what is still ordered: the shopping list takes it back as
 // to buy. What already arrived stays. A reason is required. Staff only.
 func (s *Service) Cancel(ctx context.Context, orderID uuid.UUID, reason string) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePurchaseOrders, identity.ActionCancel)
 	if err != nil {
 		return View{}, err
 	}
@@ -429,7 +415,7 @@ func (s *Service) closeIfDone(ctx context.Context, tenant, orderID uuid.UUID, it
 
 // List returns the orders of a batch date, oldest first. Staff only.
 func (s *Service) List(ctx context.Context, date clock.Date) ([]View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePurchaseOrders, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +437,7 @@ func (s *Service) List(ctx context.Context, date clock.Date) ([]View, error) {
 // Get returns an order; apperr.ErrNotFound for another tenant's or none.
 // Staff only.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePurchaseOrders, identity.ActionRead)
 	if err != nil {
 		return View{}, err
 	}

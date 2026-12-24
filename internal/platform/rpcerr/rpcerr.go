@@ -52,6 +52,8 @@ func Wrap(ctx context.Context, logger *slog.Logger, err error, rename map[string
 	case errors.Is(err, apperr.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, errors.New("not found"))
 	case errors.Is(err, apperr.ErrForbidden):
+		// Routine, but whoever asks why needs to know which permission it was.
+		logger.InfoContext(ctx, "permission denied", slog.Any("error", err))
 		return connect.NewError(connect.CodePermissionDenied, errors.New("your role may not do this"))
 	case errors.Is(err, apperr.ErrUnauthenticated):
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))

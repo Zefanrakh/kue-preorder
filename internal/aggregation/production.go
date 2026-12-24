@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/inventory"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
@@ -98,7 +99,7 @@ const completedReason = "Produksi selesai"
 // locked, only on or after the production day, and only once; a mistake is
 // put right with a stock count, not undone. Staff only.
 func (s *Service) Complete(ctx context.Context, date clock.Date) (Completion, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleBatches, identity.ActionComplete)
 	if err != nil {
 		return Completion{}, err
 	}

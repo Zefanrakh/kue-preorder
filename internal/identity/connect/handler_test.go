@@ -190,9 +190,9 @@ func TestWhoAmI_NeverLogsTheToken(t *testing.T) {
 	}
 }
 
-// RequireRole refuses a request without a valid token, or without the role,
+// RequirePermission refuses a request without a valid token, or without the permission,
 // before anything reads its body, and lets an owner through.
-func TestRequireRole(t *testing.T) {
+func TestRequirePermission(t *testing.T) {
 	s := newTestServer(t)
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
@@ -206,7 +206,7 @@ func TestRequireRole(t *testing.T) {
 	}
 	auth := identityrpc.NewAuthInterceptor(identity.NewTokenVerifier(keys, identitytest.Issuer, clock.NewFake(now)), logger)
 	var read bool
-	guarded := auth.RequireRole(identity.NewService(s.repo, tenants), identity.RoleOwner, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	guarded := auth.RequirePermission(identity.NewService(s.repo, tenants), identity.ModulePhotos, identity.ActionCreate, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		read = true
 		w.WriteHeader(http.StatusOK)
 	}))

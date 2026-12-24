@@ -36,13 +36,6 @@ type Proofs interface {
 	PaymentProofURL(ctx context.Context, tenantID uuid.UUID, path string) (string, time.Time, error)
 }
 
-// Who may do what (§8): the kitchen sees the orders and moves them through
-// production; money (manual payments, forfeits, refunds) is the owner's.
-var (
-	owners = []identity.Role{identity.RoleOwner}
-	staff  = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-)
-
 const (
 	// maxStaffRange bounds one listing, in days of production.
 	maxStaffRange = 92
@@ -191,21 +184,10 @@ func NewAdmin(d AdminDeps) *Admin {
 	}
 }
 
-func (a *Admin) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {
-	p, err := a.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(roles, p.HasRole) {
-		return identity.Principal{}, apperr.ErrForbidden
-	}
-	return p, nil
-}
-
 // List returns the orders produced in f's dates that match it, by pickup
 // time, at most 200. Staff only.
 func (a *Admin) List(ctx context.Context, f StaffFilter) ([]StaffSummary, error) {
-	p, err := a.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +232,7 @@ func phoneQuery(q string) string {
 
 // Get returns the order with that code, with its payments. Staff only.
 func (a *Admin) Get(ctx context.Context, code string) (Order, error) {
-	p, err := a.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionRead)
 	if err != nil {
 		return Order{}, err
 	}
@@ -262,7 +244,7 @@ func (a *Admin) Get(ctx context.Context, code string) (Order, error) {
 // working. A payment without a photo, or not of that order, is ErrNotFound.
 // Staff only, like the proof itself (Get).
 func (a *Admin) PaymentProofURL(ctx context.Context, code string, paymentID uuid.UUID) (string, time.Time, error) {
-	p, err := a.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionRead)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -283,7 +265,7 @@ func (a *Admin) PaymentProofURL(ctx context.Context, code string, paymentID uuid
 // full. Asking for the status the order already has changes nothing, so a
 // second tap is harmless. Staff only.
 func (a *Admin) Advance(ctx context.Context, code string, to Status) (Order, error) {
-	p, err := a.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionAdvance)
 	if err != nil {
 		return Order{}, err
 	}
@@ -319,7 +301,7 @@ func (a *Admin) Advance(ctx context.Context, code string, to Status) (Order, err
 // the new statuses, the expiry of the order's open invoices, the audit entry,
 // and the events commit together. Owner only.
 func (a *Admin) RecordPayment(ctx context.Context, code string, in ManualPayment) (Order, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionRecordPayment)
 	if err != nil {
 		return Order{}, err
 	}
@@ -450,7 +432,7 @@ func manualKind(o Order, paid, amount int64) (payments.Kind, error) {
 // a negative manual payment. An order in production or later is not
 // cancelled here. The order's open invoices expire with it. Owner only.
 func (a *Admin) Cancel(ctx context.Context, code string, in CancelRequest) (Order, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleOrders, identity.ActionCancel)
 	if err != nil {
 		return Order{}, err
 	}

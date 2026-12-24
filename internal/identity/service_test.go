@@ -51,8 +51,8 @@ func TestPrincipal_StaffMember(t *testing.T) {
 	if want := []identity.Role{identity.RoleKitchen, identity.RoleOwner}; !slices.Equal(p.Roles, want) {
 		t.Errorf("Roles = %v, want %v", p.Roles, want)
 	}
-	if !p.HasRole(identity.RoleOwner) {
-		t.Error("HasRole(owner) = false, want true")
+	if !slices.Contains(p.Roles, identity.RoleOwner) {
+		t.Error("holds owner = false, want true")
 	}
 	if p.CustomerID != nil {
 		t.Errorf("CustomerID = %s, want nil for staff without a customer record", p.CustomerID)
@@ -73,7 +73,7 @@ func TestPrincipal_Customer(t *testing.T) {
 	if p.CustomerID == nil || *p.CustomerID != customerID {
 		t.Errorf("CustomerID = %v, want %s", p.CustomerID, customerID)
 	}
-	if len(p.Roles) != 0 || p.HasRole(identity.RoleOwner) {
+	if len(p.Roles) != 0 || slices.Contains(p.Roles, identity.RoleOwner) {
 		t.Errorf("Roles = %v, want none for a customer", p.Roles)
 	}
 }
@@ -89,8 +89,8 @@ func TestPrincipal_IgnoresRolesInOtherTenants(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Principal() error = %v", err)
 	}
-	if p.HasRole(identity.RoleOwner) {
-		t.Error("HasRole(owner) = true, want false: the role belongs to another tenant")
+	if slices.Contains(p.Roles, identity.RoleOwner) {
+		t.Error("holds owner = true, want false: the role belongs to another tenant")
 	}
 }
 

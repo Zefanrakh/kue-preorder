@@ -87,6 +87,7 @@ go test -race -tags=integration ./internal/aggregation/... ./cmd/api/   # butuh 
 
 ## Changelog
 
+- 2026-12-24 · #PRNUM · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #93 · Bahan `never` yang datang lewat procurement dihitung sebagai stok batch pesanannya (`Own`, tidak dikurangi `ClaimedBefore`); `fresh_only` M6.4 diambil dari stok itu; "Produksi selesai" memberi tanggal batch ke `Consume` (M4.3, #92).
 - 2026-12-23 · #91 · `Perishables` dan `AtRisk`: bahan mudah rusak yang dihitung batch dari stok, dipesan, atau dibeli baru, yang mungkin tidak tahan sampai tanggal baru order yang pindah (M6.4, §16).
 - 2026-12-17 · #79 · `RecomputeFrom` menerima tanggal tambahan, dan satu job menghitung batch lama lalu batch tujuan untuk `order.rescheduled` (M6.1). Hitungan batch satu toko bergantian (advisory lock per tenant), dan rantainya membaca batch berikutnya setiap langkah.

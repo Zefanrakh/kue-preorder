@@ -2,16 +2,17 @@
 
 ## Handoff
 
-- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
+- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Siapa boleh apa di CMS dan PWA ada di satu registry izin, dan semua service menanyakannya lewat `Authorize` (M5.11, #102, ADR 0006). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
 - **Berikutnya:** layar A1 dan C8 di `web/` (M5, menunggu desain disetujui). Sebelum go-live: SMTP sendiri (Resend) untuk lupa kata sandi, lalu nyalakan Confirm email (§8).
 - **Jebakan:**
   - Setiap baris `staff_roles` wajib punya `staff_members` (Traps 1).
-  - Perubahan staf memeriksa ulang peran owner setelah kunci diambil (Traps 2).
+  - Perubahan staf memeriksa ulang izin pemanggil setelah kunci diambil (Traps 2).
+  - RPC baru membuat test merah sampai didaftarkan (Traps 3).
 - **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
 
-Memberi tahu setiap request siapa pemanggilnya bagi toko: user Supabase yang terverifikasi, tenant, peran staf, dan record pelanggan. Juga mengelola siapa yang menjadi staf. Otorisasi tetap dikerjakan service setiap modul lewat `Service.Principal`. Desain: §8 dan §9.1–9.2 `docs/architecture.md`; keputusan staf: ADR 0001.
+Memberi tahu setiap request siapa pemanggilnya bagi toko: user Supabase yang terverifikasi, tenant, peran staf, dan record pelanggan. Juga mengelola siapa yang menjadi staf, dan memegang registry izin: siapa boleh melakukan apa di modul admin mana. Otorisasi tetap dikerjakan service setiap modul, dengan bertanya ke registry lewat `Authorize`. Desain: §8 dan §9.1–9.2 `docs/architecture.md`; keputusan staf: ADR 0001; registry izin: ADR 0006.
 
 ## Data
 
@@ -29,21 +30,21 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Alur
 
-1. **Request**: interceptor `connect.NewAuthInterceptor` memverifikasi token, lalu `identity.WithAuthUser` menaruhnya di context. Service modul memanggil `Service.Principal`.
+1. **Request**: interceptor `connect.NewAuthInterceptor` memverifikasi token, lalu `identity.WithAuthUser` menaruhnya di context. Service admin memanggil `Authorize(ctx, principals, modul, aksi)`: pemanggil dari `Service.Principal`, lalu `Can` mencarinya di registry. Hasilnya pemanggil itu, `ErrUnauthenticated`, atau `ErrForbidden` yang menyebut izinnya. Service pelanggan memanggil `Service.Principal` atau `EnsureCustomer` langsung.
 2. **Undang** (`StaffService.Invite`, owner):
    - normalisasi email (trim, huruf kecil) dan validasi;
-   - lalu dalam satu transaksi: kunci staf, cek ulang owner, tolak email yang sudah staf, cabut undangan terbuka untuk email itu, simpan undangan baru, audit.
+   - lalu dalam satu transaksi: kunci staf, cek ulang izin, tolak email yang sudah staf, cabut undangan terbuka untuk email itu, simpan undangan baru, audit.
 3. **Terima** (`StaffService.Accept`, siapa pun yang masuk):
    - email di token wajib ada;
    - lalu dalam satu transaksi: kunci staf, cari undangan dari hash token, cek masih berlaku, cek email sama, cek belum staf, lalu tambah member dan peran, tandai undangan terpakai, audit.
-4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang owner, baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan owner yang dicabut atau diturunkan (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
+4. **Ubah peran dan cabut** (`SetRole`, `Remove`, owner): kunci staf, cek ulang izin (`lockFor`), baca member, cek owner terakhir (`CountOtherOwners`), batalkan undangan terbuka buatan owner yang dicabut atau diturunkan (`revokeInvitesBy`), ubah, audit. Peran yang sama tidak mengubah dan tidak mencatat apa pun.
 5. **Token yang tidak cocok** dengan undangan mana pun ditolak di `Accept` sebelum kunci staf diambil.
-6. **Route dengan request besar** (upload foto, §9.10): `AuthInterceptor.RequireRole` memeriksa token dan peran di lapisan HTTP, sebelum Connect membaca body. Interceptor dan service tetap memeriksa lagi seperti biasa.
+6. **Route dengan request besar** (upload foto, §9.10): `AuthInterceptor.RequirePermission` memeriksa token dan izin di lapisan HTTP, sebelum Connect membaca body. Interceptor dan service tetap memeriksa lagi seperti biasa.
 
 ## Akses
 
 - `IdentityService.WhoAmI`: siapa pun yang masuk.
-- `StaffService`:
+- `StaffService` (izin `staff.read`, `staff.invite`, `staff.update`, `staff.delete`):
   - semua RPC untuk owner;
   - kitchen dan pelanggan mendapat `PermissionDenied`, dan tanpa login `Unauthenticated`;
   - pengecualian: `AcceptStaffInvite`, untuk siapa pun yang masuk dengan email yang diundang.
@@ -54,20 +55,27 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 | File | Isi |
 |---|---|
 | `internal/identity/domain.go` | `Role`, `AuthUser`, `Principal`, error bersama |
+| `internal/identity/permissions.go` | registry izin (`Module`, `Action`, `Permission`), `Can`, `Authorize`, port `Principals` |
 | `internal/identity/service.go` | `Service.Principal`, `EnsureCustomer` |
-| `internal/identity/staff.go` | `StaffService`: undang, terima, ubah peran, cabut; `lockAsOwner`, `keepAnOwner` |
+| `internal/identity/staff.go` | `StaffService`: undang, terima, ubah peran, cabut; `lockFor`, `keepAnOwner` |
 | `internal/identity/repo.go` | port `Repository` dan `StaffRepository` |
 | `internal/identity/postgres/staff.go` | `StaffRepository` di atas sqlc, ikut transaksi lewat `db.Conn` |
 | `internal/identity/connect/staff.go` | `StaffHandler`: proto ↔ domain, error lewat `rpcerr` |
 | `internal/identity/token.go`, `jwks.go` | verifikasi JWT Supabase |
-| `internal/identity/connect/interceptor.go` | `AuthInterceptor` (setiap RPC) dan `RequireRole` (pengaman HTTP untuk route upload) |
+| `internal/identity/connect/interceptor.go` | `AuthInterceptor` (setiap RPC) dan `RequirePermission` (pengaman HTTP untuk route upload) |
+| `cmd/api/permissions_test.go` | tabel semua RPC: izin dan peran setiap RPC admin, serta RPC publik dan pelanggan |
 | `internal/identity/otp/` | hook Send SMS untuk OTP WhatsApp |
 | `db/queries/identity.sql`, `db/migrations/00017_staff.sql` | query dan skema staf |
 
-**Dipakai oleh:** semua modul lewat `identity.Service.Principal` (port `Principals`). `orders` memakai `EnsureCustomer`. `cmd/api` memasang `StaffService`.
+**Dipakai oleh:** semua modul lewat `identity.Authorize` dan `identity.Service.Principal` (port `Principals`). `orders` memakai `EnsureCustomer`. `cmd/api` memasang `StaffService`.
 
 ## Verifikasi
 
+- Izin:
+  - `permissions_test.go`: `Can` dan `Authorize`, termasuk yang tidak terdaftar ditolak untuk owner, dan setiap pemegang aksi bisa membaca modulnya;
+  - `cmd/api/permissions_test.go`: setiap RPC dari descriptor hasil generate terdaftar, dan registry cocok dengan perannya;
+  - `cmd/api/permissions_integration_test.go`: setiap RPC lewat HTTP tanpa login, tanpa peran, dan dengan setiap peran, serta izin yang diminta service;
+  - `internal/archtest` `TestArch_OnlyIdentityLooksAtRoles`: tidak ada pemeriksaan peran di luar modul ini.
 - `staff_integration_test.go` (service, Postgres):
   - undang dan terima;
   - setiap penolakan, dan undangan tetap bisa dipakai sesudahnya;
@@ -98,10 +106,15 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 ## Traps
 
 1. **Peran tanpa member ditolak database.** Sejak `00017`, `staff_roles` punya foreign key ke `staff_members`. Test atau SQL yang menulis peran langsung harus membuat member dulu: `dbtest.AddStaff` di Go, langkah README di SQL.
-2. **`Principal` dibaca sebelum kunci staf.** Owner yang dicabut owner lain di antara `Principal` dan kunci masih terlihat sebagai owner. `lockAsOwner` membaca ulang perannya setelah kunci diambil; jangan memindahkan pemeriksaan owner keluar dari transaksi.
+2. **`Principal` dibaca sebelum kunci staf.** Owner yang dicabut owner lain di antara `Principal` dan kunci masih terlihat sebagai owner. `lockFor` membaca ulang perannya setelah kunci diambil dan menanyakan izinnya lagi; jangan memindahkan pemeriksaan itu keluar dari transaksi.
+3. **RPC baru wajib masuk tabel di `cmd/api/permissions_test.go`.**
+   - RPC admin: tambah aksinya di registry (`permissions.go`), panggil `Authorize` di service, lalu daftarkan izin dan perannya di tabel itu dan di §8.
+   - RPC publik atau pelanggan: daftarkan sebagai `public` atau `signedIn`.
+   - Handler yang mem-parse tanggal atau enum sebelum service dipanggil menjawab `invalid_argument` lebih dulu. Beri RPC itu isi permintaan (`body`) yang lolos parsing.
 
 ## Changelog
 
+- 2026-12-24 · #PRNUM · Registry izin: `permissions.go` (`Can`, `Authorize`) menggantikan `authorize` di tujuh modul dan pemeriksaan owner di `StaffService` dan `media`; `RequireRole` menjadi `RequirePermission`; `Principal.HasRole` dihapus; test untuk semua RPC (M5.11, #102, ADR 0006). Siapa boleh apa tidak berubah.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-03 · #69 · `AuthInterceptor.RequireRole`: token dan peran owner diperiksa sebelum body upload foto dibaca (celah API 5, ADR 0002).
 - 2026-12-02 · #66 · `StaffService`: staf masuk dengan email dan kata sandi dan ditambah lewat tautan undangan; ubah peran, cabut akses, owner terakhir dijaga, semua diaudit (`staff_members`, `staff_invites`, migrasi `00017`).

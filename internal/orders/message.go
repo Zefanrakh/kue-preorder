@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/scheduling"
@@ -41,7 +42,7 @@ func notWaiting(code string) error {
 // has an answer, or that was never moved, refuses them all. Owner only, like
 // the move.
 func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
