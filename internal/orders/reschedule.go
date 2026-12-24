@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Zefanrakh/kue-preorder/internal/catalog"
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/payments"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/apperr"
 	"github.com/Zefanrakh/kue-preorder/internal/platform/audit"
@@ -233,7 +234,7 @@ var (
 // PreviewReschedule says what moving the orders with those codes would do,
 // and which of them cannot move (§16). It stores nothing. Owner only.
 func (a *Admin) PreviewReschedule(ctx context.Context, codes []string, move Move) (ReschedulePreview, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionRead)
 	if err != nil {
 		return ReschedulePreview{}, err
 	}
@@ -322,7 +323,7 @@ func preview(moved []RescheduledOrder) ReschedulePreview {
 // with the orders' status and payments as they are by then.
 // Owner only.
 func (a *Admin) Reschedule(ctx context.Context, req RescheduleRequest) ([]RescheduledOrder, error) {
-	p, err := a.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionCreate)
 	if err != nil {
 		return nil, err
 	}

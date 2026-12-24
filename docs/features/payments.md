@@ -74,6 +74,7 @@ go test -race -tags=integration ./internal/payments/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · `Proofs.InUse` (`ProofsInUse` di repo): foto bukti yang disimpan pembayaran manual dan refund, untuk pembersihan foto di `media` (#96, ADR 0005).
 - 2026-12-17 · #86 · Refund terutang: `Ledger.OweRefund`, `SettleRefund`, `RefundsOwed`, dan `OwedRefund`; `ExpirePending` melewatinya (M6.2, ADR 0004).
 - 2026-12-03 · #69 · `ManualProof.ProofPath` untuk foto bukti (celah API 5). Dokumen modul ini dibuat.

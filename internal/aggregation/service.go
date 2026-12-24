@@ -20,9 +20,6 @@ type Principals interface {
 	Principal(ctx context.Context) (identity.Principal, error)
 }
 
-// staff may see and recompute batches (§8): the kitchen shops from them.
-var staff = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-
 // maxListRange bounds one listing of batches, in days.
 const maxListRange = 92
 
@@ -93,20 +90,9 @@ func NewService(d ServiceDeps) *Service {
 	return &Service{engine: d.Engine, repo: d.Repo, catalog: d.Catalog, stock: d.Stock, principals: d.Principals, tx: d.Tx, clock: d.Clock}
 }
 
-func (s *Service) authorize(ctx context.Context) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(staff, p.HasRole) {
-		return identity.Principal{}, apperr.ErrForbidden
-	}
-	return p, nil
-}
-
 // List returns the batches from..to, by date. Staff only.
 func (s *Service) List(ctx context.Context, from, to clock.Date) ([]Summary, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleBatches, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +108,7 @@ func (s *Service) List(ctx context.Context, from, to clock.Date) ([]Summary, err
 // Get returns the batch of date with its shopping list; apperr.ErrNotFound
 // when no order was ever confirmed for that date. Staff only.
 func (s *Service) Get(ctx context.Context, date clock.Date) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleBatches, identity.ActionRead)
 	if err != nil {
 		return View{}, err
 	}
@@ -134,7 +120,7 @@ func (s *Service) Get(ctx context.Context, date clock.Date) (View, error) {
 // ErrBrokenRecipe; the batch then shows which recipe. A done batch comes
 // back as it is. Staff only.
 func (s *Service) Recompute(ctx context.Context, date clock.Date) (View, error) {
-	p, err := s.authorize(ctx)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleBatches, identity.ActionRecompute)
 	if err != nil {
 		return View{}, err
 	}

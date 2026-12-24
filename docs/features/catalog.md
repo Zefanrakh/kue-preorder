@@ -41,7 +41,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 | File | Isi |
 |---|---|
 | `internal/catalog/domain.go` | tipe katalog dan `…Input` beserta validasinya, `BaseUnit.Rounding`, `LeftoverPolicy`, `PriceChange` |
-| `internal/catalog/service.go` | `Service`, `authorize` (tabel peran §8), CRUD produk sampai kemasan, `ChangeVariantPrice`, port `Photos` dan `checkPhoto` |
+| `internal/catalog/service.go` | `Service` (izin lewat `identity.Authorize`, §8), CRUD produk sampai kemasan, `ChangeVariantPrice`, port `Photos` dan `checkPhoto` |
 | `internal/catalog/recipes.go` | `VariantComponent`, `RecipeLine`, `RecipeLineInput.resolve`, `ExplainRecipeError` |
 | `internal/catalog/service_recipes.go` | komposisi varian, baris resep, `FitPreview` |
 | `internal/catalog/reader.go` | `Reader` untuk modul lain: `ComponentUses`, `RecipeModels`, `DefaultPacks`, `Labels`, `Variants`, `IngredientCosts`; `BrokenRecipeError` |
@@ -88,6 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · `CreateProduct`/`UpdateProduct` memeriksa foto dan menyimpan produk dalam satu transaksi (`NewService` menerima `Transactor`), supaya pembersihan foto tidak menghapus foto yang sedang dipasang; `Reader.ProductPhotosInUse` untuk `media.InUse` (#96, ADR 0005).
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-17 · #78 · NUL di semua teks katalog dibuang sebelum handler (`platform/rpctext`, §7), jadi tidak lagi menjadi error internal.

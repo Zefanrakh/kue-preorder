@@ -68,22 +68,17 @@ func (i *AuthInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc
 	}
 }
 
-// Principals tells who is calling; identity.Service implements it.
-type Principals interface {
-	Principal(ctx context.Context) (identity.Principal, error)
-}
-
-// RequireRole guards a route that takes large requests, such as photo
+// RequirePermission guards a route that takes large requests, such as photo
 // uploads (§9.10). Connect reads and decodes the whole message before any
-// interceptor runs, so this checks the bearer token and the caller's role
-// first, at the HTTP layer: anyone else is refused before the body is read
-// and before anything behind it, such as a cap on uploads in flight, counts
-// them. The interceptor still authenticates the request, and the service
-// still authorizes it.
-func (i *AuthInterceptor) RequireRole(principals Principals, role identity.Role, next http.Handler) http.Handler {
+// interceptor runs, so this checks the bearer token and that the caller may
+// do action in module first, at the HTTP layer: anyone else is refused before
+// the body is read and before anything behind it, such as a cap on uploads in
+// flight, counts them. The interceptor still authenticates the request, and
+// the service still authorizes it.
+func (i *AuthInterceptor) RequirePermission(principals identity.Principals, module identity.Module, action identity.Action, next http.Handler) http.Handler {
 	errs := connect.NewErrorWriter()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := i.requireRole(r, principals, role); err != nil {
+		if err := i.requirePermission(r, principals, module, action); err != nil {
 			// Close the connection after the answer: otherwise the server
 			// first reads up to 256 KB of the unread body, so a slow client
 			// would still wait, and hold a goroutine, for its refusal.
@@ -95,7 +90,7 @@ func (i *AuthInterceptor) RequireRole(principals Principals, role identity.Role,
 	})
 }
 
-func (i *AuthInterceptor) requireRole(r *http.Request, principals Principals, role identity.Role) error {
+func (i *AuthInterceptor) requirePermission(r *http.Request, principals identity.Principals, module identity.Module, action identity.Action) error {
 	if r.Header.Get("Authorization") == "" {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
 	}
@@ -103,12 +98,8 @@ func (i *AuthInterceptor) requireRole(r *http.Request, principals Principals, ro
 	if err != nil {
 		return err
 	}
-	p, err := principals.Principal(ctx)
-	switch {
-	case err != nil:
+	if _, err := identity.Authorize(ctx, principals, module, action); err != nil {
 		return rpcerr.Wrap(ctx, i.logger, err, nil)
-	case !p.HasRole(role):
-		return rpcerr.Wrap(ctx, i.logger, identity.ErrForbidden, nil)
 	}
 	return nil
 }

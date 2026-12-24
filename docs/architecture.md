@@ -157,7 +157,7 @@ Alur utama: pelanggan bayar DP → webhook Midtrans masuk ke `api` → order jad
 - Modul tidak pernah mengimpor paket `postgres/` milik modul lain. `cmd/` boleh, karena di sanalah semua adapter dirakit. (`internal/archtest`)
 - Waktu selalu lewat `platform/clock` (bukan `time.Now()`, `time.Since()`, atau `time.Until()` langsung), supaya cutoff dan tenggat bisa diuji. Zona bisnis selalu `clock.Jakarta`; `time.Local` dan `Time.Local()` dilarang, karena zona server bukan zona toko. Tanggal kalender WIB memakai `clock.Date`. (`forbidigo`)
 
-`depguard` dan `forbidigo` berjalan di golangci-lint. Dua aturan lainnya tidak bisa dinyatakan secara umum di `depguard`, jadi `internal/archtest` memeriksanya dari graf import hasil `go list`, termasuk import di file test. `archtest` juga menjaga repo tidak memakai pool langsung (lihat "Satu transaksi lintas modul").
+`depguard` dan `forbidigo` berjalan di golangci-lint. Dua aturan lainnya tidak bisa dinyatakan secara umum di `depguard`, jadi `internal/archtest` memeriksanya dari graf import hasil `go list`, termasuk import di file test. `archtest` juga menjaga repo tidak memakai pool langsung (lihat "Satu transaksi lintas modul"), dan tidak ada modul selain `identity` yang memeriksa peran staf sendiri (§8, "Registry izin").
 
 **Satu transaksi lintas modul** (sejak M2.4). Kadang satu unit kerja menyentuh tabel milik beberapa modul, misalnya order (milik `orders`) dan pembayaran pertamanya (milik `payments`), dan keduanya harus tersimpan atau batal bersama.
 - Service yang mengatur unit kerja itu memanggil `db.Tx(ctx, fn)` lewat interface `Transactor`.
@@ -173,7 +173,7 @@ Alur utama: pelanggan bayar DP → webhook Midtrans masuk ke `api` → order jad
 
 | Modul | Tanggung jawab | Port yang diekspos |
 |---|---|---|
-| `identity` | Verifikasi JWT Supabase, data `customers`, resolusi `tenant_id` | `CustomerService`, `TenantResolver` |
+| `identity` | Verifikasi JWT Supabase, data `customers`, resolusi `tenant_id`, staf, dan registry izin admin (§8) | `CustomerService`, `TenantResolver`, `Authorize`, `Can` |
 | `catalog` | Produk, varian, komponen, bahan, supplier, resep non-linear | `Service` (CMS, dengan otorisasi), `Storefront` (toko publik: hanya yang dijual, tanpa login), `Reader` (baca in-process untuk checkout dan agregasi, per tenant, tanpa peran) |
 | `recipe` | Hitung kebutuhan bahan per komponen dari model | `Model` (murni) |
 | `inventory` | Lot stok, ledger, cek stok harian, pencatatan bahan dibuang | `InventoryService` |
@@ -201,7 +201,7 @@ Tata letak:
 - `buf.gen.yaml` memakai managed mode untuk `go_package`. Plugin Go (`protoc-gen-go`, `protoc-gen-connect-go`) dijalankan lewat `go tool`, jadi versinya ikut `go.mod` dan selalu cocok dengan library runtime. Plugin TS (`buf.build/bufbuild/es`, protobuf-es v2) dikunci versinya di BSR; client memakai `@connectrpc/connect` v2.
 - Hasil generate (`api/gen/go`, `api/gen/ts`) di-commit.
 
-Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp), dan `kuepreorder.media.v1.MediaService` (`UploadImage`, owner, §9.10). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → rate limit → auth → buang NUL → handler, panic menjadi `Internal`, request maksimal 1 MiB. **Route dengan batas lebih besar** wajib memeriksa token dan peran serta membatasi request bersamaan di lapisan HTTP, karena Connect membaca seluruh pesan sebelum interceptor berjalan, dan batasnya dihitung untuk codec JSON (#70). Saat ini hanya `MediaService`: foto maksimal 5 MiB, dan pesannya boleh sampai sekitar 6,7 MiB supaya foto 5 MiB tetap muat dalam JSON, yang mengirim bytes sebagai base64 (§9.10).
+Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `kuepreorder.identity.v1.StaffService` (kelola staf dan tautan undangan, 6 RPC, §8), `kuepreorder.catalog.v1.CatalogAdminService` (CMS katalog, resep, dan profil toko, 28 RPC), `kuepreorder.catalog.v1.StorefrontService` (toko publik: `ListShopProducts`, `GetShopProduct`, `GetShopProfile`), `kuepreorder.scheduling.v1.ScheduleAdminService` (setelan jadwal dan tanggal libur), `kuepreorder.scheduling.v1.ShopScheduleService` (`GetShopSchedule`, kalender storefront, publik), `kuepreorder.orders.v1.CheckoutService` (`QuoteOrder`, publik), `kuepreorder.orders.v1.CustomerOrderService` (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`, untuk pelanggan yang masuk dengan WhatsApp), dan `kuepreorder.media.v1.MediaService` (`UploadImage`, owner, §9.10). Tanggal ditulis `2006-01-02` dan jam `15:04`, keduanya waktu Asia/Jakarta. Semuanya dipasang di `cmd/api` dengan urutan interceptor yang sama: tracing → rate limit → auth → buang NUL → handler, panic menjadi `Internal`, request maksimal 1 MiB. **Route dengan batas lebih besar** wajib memeriksa token dan izin serta membatasi request bersamaan di lapisan HTTP, karena Connect membaca seluruh pesan sebelum interceptor berjalan, dan batasnya dihitung untuk codec JSON (#70). Saat ini hanya `MediaService`: foto maksimal 5 MiB, dan pesannya boleh sampai sekitar 6,7 MiB supaya foto 5 MiB tetap muat dalam JSON, yang mengirim bytes sebagai base64 (§9.10).
 
 **Konvensi kontrak** (berlaku untuk service berikutnya juga):
 - Handler di `internal/<modul>/connect` hanya menerjemahkan proto ↔ domain. Aturan, normalisasi, dan otorisasi tetap di service.
@@ -298,7 +298,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
   - `RevokeStaffInvite`: membatalkan undangan.
   - `SetStaffRole`: tepat satu peran per staf.
   - `RemoveStaff`: mencabut semua peran. Akun Supabase-nya tetap ada, tetapi tidak lagi membuka CMS atau PWA. Orang itu bisa diundang lagi.
-  - Mencabut atau menurunkan owner juga membatalkan undangan terbuka yang dibuatnya, supaya ia tidak bisa masuk lagi lewat tautan yang ia kirim sendiri.
+  - Mencabut staf, atau memberinya peran yang tidak memegang `staff.invite` (hari ini: menurunkan owner), juga membatalkan undangan terbuka yang dibuatnya, supaya ia tidak bisa masuk lagi lewat tautan yang ia kirim sendiri.
   - `AcceptStaffInvite` dengan token yang tidak cocok dengan undangan mana pun ditolak sebelum kunci staf diambil, jadi tebakan tidak menahan perubahan owner.
 - **Owner terakhir** tidak bisa dicabut atau diturunkan menjadi kitchen (`last_owner`).
   - Setiap perubahan staf berjalan dalam satu transaksi di bawah advisory lock per tenant, jadi dua owner yang saling mencabut atau mundur bersamaan tetap menyisakan satu owner.
@@ -320,34 +320,43 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 **Autentikasi vs otorisasi:**
 - Interceptor Connect hanya **mengautentikasi**. Tanpa header `Authorization`, request lanjut sebagai anonim. Header yang ada tapi tidak valid langsung `Unauthenticated`, supaya client dengan sesi rusak tidak diam-diam menjadi anonim. Token tidak pernah di-log.
-- Service tiap modul **mengotorisasi** lewat `identity.Service.Principal(ctx)` (user, tenant, peran, `customer_id`).
+- Service tiap modul **mengotorisasi**: aksi admin lewat `identity.Authorize` (registry izin di bawah), dan RPC milik pelanggan lewat `identity.Service.Principal(ctx)` atau `EnsureCustomer` (user, tenant, `customer_id`).
 - Mode single-tenant: `api` menolak start kalau jumlah tenant bukan tepat satu.
 
-**Siapa boleh apa** (ditegakkan di service tiap modul; diputuskan 2026-09-25):
+**Registry izin** (`internal/identity/permissions.go`, sejak M5.11; ADR 0006):
+- Satu registry berisi semua modul admin, aksinya, dan peran yang memegangnya. Izin ditulis `modul.aksi`, misalnya `orders.cancel`. Aksi umumnya `read`, `create`, `update`, `delete`, `publish`; aksi yang tidak cocok dengan itu punya nama sendiri (`cancel`, `advance`, `change_price`). `publish` belum dipakai modul mana pun.
+- Satu fungsi yang memutuskan: `identity.Can(principal, modul, aksi)`. Service memanggilnya lewat `identity.Authorize(ctx, principals, modul, aksi)`, yang sekaligus mengembalikan pemanggilnya. Pengaman route upload (`RequirePermission`, §9.10) menanyakan hal yang sama.
+- **Yang tidak ada di registry ditolak, juga untuk owner.** Peran baru mulai tanpa izin apa pun. Siapa pun yang memegang sebuah aksi di suatu modul juga bisa membaca modul itu. Satu-satunya pengecualian `photos`, yang tidak punya `read`: foto dilihat lewat produk atau pesanannya.
+- Di luar `internal/identity`, tidak ada kode yang memeriksa peran sendiri (`internal/archtest`).
+- `cmd/api/permissions_test.go` mendaftar setiap RPC beserta izin dan perannya. RPC baru membuat test merah sampai didaftarkan di sana, sebagai RPC staf, publik, atau pelanggan.
+- Izin yang ditolak dicatat di log INFO dengan namanya (`permission denied`, `needs orders.cancel`), tetapi tidak dikirim ke client.
 
-| Aksi | `owner` | `kitchen` (ibu) | pelanggan / anonim |
-|---|---|---|---|
-| Produk, varian, **harga**, supplier, kemasan | ✅ | ❌ (hanya lihat) | ❌ |
-| Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
-| Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | ✅ | ❌ | ❌ |
-| Menerima undangan staf (`AcceptStaffInvite`) | — | — | ✅ siapa pun yang masuk dengan email yang diundang |
-| Komponen, bahan, dan resep (termasuk titik ukur) | ✅ | ✅ | ❌ |
-| Melihat seluruh katalog di CMS | ✅ | ✅ | ❌ |
-| Melihat yang dijual di storefront | ✅ | ✅ | ✅ |
-| Setelan jadwal (buffer belanja, jam ambil, kapasitas) | ✅ | ❌ (hanya lihat) | ❌ |
-| Setelan pembayaran: aturan DP dan tarif biaya admin per metode (`PaymentSettingsService`) | ✅ | ❌ (hanya lihat) | ❌ |
-| Batch dan daftar belanja per tanggal, "Hitung ulang", dan "Produksi selesai" (`BatchService`) | ✅ | ✅ | ❌ |
-| Stok: belanja masuk, cek "masih bagus / buang", stok opname (`InventoryService`) | ✅ | ✅ | ❌ |
-| Pesanan pembelian ke supplier: pesan, terima, batal (`ProcurementService`) | ✅ | ✅ | ❌ |
-| Tanggal libur | ✅ | ✅ | ❌ |
-| Penawaran order: harga, DP, dan jadwal (`QuoteOrder`) | ✅ | ✅ | ✅ |
-| Memesan dan melihat order sendiri (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`) | ❌ tanpa nomor HP | ❌ tanpa nomor HP | ✅ pelanggan dengan nomor terverifikasi; anonim ❌ |
-| Melihat semua order di CMS (`ListOrders`, `GetOrder`) | ✅ | ✅ | ❌ |
-| Status produksi: diproduksi, siap diambil, selesai (`AdvanceOrder`) | ✅ | ✅ | ❌ |
-| **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | ✅ | ❌ | ❌ |
-| Jadwal ulang massal: pratinjau dan pemindahan (`PreviewReschedule`, `RescheduleOrders`) | ✅ | ❌ | ❌ |
-| Menjawab jadwal ulang (`AnswerReschedule`) | ❌ | ❌ | ✅ pelanggan, pesanannya sendiri |
-| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | ✅ | ❌ | ❌ |
+**Siapa boleh apa** (ditegakkan di service tiap modul; diputuskan 2026-09-25). Perubahan di sini diikuti perubahan di registry dan di test-nya:
+
+| Aksi | Izin di registry | `owner` | `kitchen` (ibu) | pelanggan / anonim |
+|---|---|---|---|---|
+| Produk, varian, **harga**, supplier, kemasan | `products`, `variants`, `suppliers`, `packs`: `create`, `update`; `variants.change_price` | ✅ | ❌ (hanya lihat) | ❌ |
+| Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | `shop_profile.update` | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
+| Upload foto produk dan foto bukti pembayaran (`UploadImage`, §9.10) | `photos.create` | ✅ | ❌ | ❌ |
+| Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | `staff`: `read`, `invite`, `update`, `delete` | ✅ | ❌ | ❌ |
+| Menerima undangan staf (`AcceptStaffInvite`) | — | — | — | ✅ siapa pun yang masuk dengan email yang diundang |
+| Komponen, bahan, dan resep (termasuk titik ukur) | `components`, `ingredients`: `create`, `update`; `recipes.update` | ✅ | ✅ | ❌ |
+| Melihat seluruh katalog di CMS | `read` di modul katalog dan `shop_profile` | ✅ | ✅ | ❌ |
+| Melihat yang dijual di storefront | — | ✅ | ✅ | ✅ |
+| Setelan jadwal (buffer belanja, jam ambil, kapasitas) | `schedule_settings.update` | ✅ | ❌ (hanya lihat) | ❌ |
+| Setelan pembayaran: aturan DP dan tarif biaya admin per metode (`PaymentSettingsService`) | `payment_settings.update` | ✅ | ❌ (hanya lihat) | ❌ |
+| Batch dan daftar belanja per tanggal, "Hitung ulang", dan "Produksi selesai" (`BatchService`) | `batches`: `read`, `recompute`, `complete` | ✅ | ✅ | ❌ |
+| Stok: belanja masuk, cek "masih bagus / buang", stok opname (`InventoryService`) | `stock`: `read`, `receive`, `check`, `count` | ✅ | ✅ | ❌ |
+| Pesanan pembelian ke supplier: pesan, terima, batal (`ProcurementService`) | `purchase_orders`: `read`, `create`, `receive`, `cancel` | ✅ | ✅ | ❌ |
+| Tanggal libur | `closed_dates`: `read`, `create`, `delete` | ✅ | ✅ | ❌ |
+| Penawaran order: harga, DP, dan jadwal (`QuoteOrder`) | — | ✅ | ✅ | ✅ |
+| Memesan dan melihat order sendiri (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`) | — | ❌ tanpa nomor HP | ❌ tanpa nomor HP | ✅ pelanggan dengan nomor terverifikasi; anonim ❌ |
+| Melihat semua order di CMS dan membuka foto bukti pembayarannya (`ListOrders`, `GetOrder`, `GetPaymentProofUrl`) | `orders.read` | ✅ | ✅ | ❌ |
+| Status produksi: diproduksi, siap diambil, selesai (`AdvanceOrder`) | `orders.advance` | ✅ | ✅ | ❌ |
+| **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | `orders.record_payment`, `orders.cancel` | ✅ | ❌ | ❌ |
+| Jadwal ulang massal: pratinjau, pemindahan, dan pesan permintaan maaf (`PreviewReschedule`, `RescheduleOrders`, `GetRescheduleMessages`) | `reschedules`: `read`, `create` | ✅ | ❌ | ❌ |
+| Menjawab jadwal ulang (`AnswerReschedule`) | — | ❌ | ❌ | ✅ pelanggan, pesanannya sendiri |
+| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer`; `refunds`: `read`, `record` | ✅ | ❌ | ❌ |
 
 Tanpa login hasilnya `Unauthenticated`; login tanpa peran yang cocok hasilnya `PermissionDenied`. Storefront publik tidak memeriksa peran dan hanya menampilkan yang dijual: produk aktif yang punya minimal satu varian aktif, beserta varian aktifnya saja (termurah dulu). Tenant diambil dari `TenantResolver`, bukan dari orangnya. Slug dicocokkan tanpa membedakan huruf besar-kecil. Token yang ada tapi rusak tetap `Unauthenticated`.
 - Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (`StaffService`, sejak M5.6).
@@ -680,7 +689,7 @@ uploads (
   - Ukuran paling besar 5 MiB, lewat codec binary maupun JSON. Batas pesan `MediaService` dibuat cukup untuk foto 5 MiB dalam base64, dan foto yang lebih besar ditolak service dengan pesan per field.
   - CMS memperkecil dan meng-encode ulang foto di browser sebelum upload (sekitar 1600 piksel di sisi terpanjang). Encode ulang juga membuang metadata kamera, misalnya lokasi foto, yang tidak boleh ikut di foto produk publik. Server menyimpan byte apa adanya.
   - **Sebelum body dibaca:**
-    - token dan peran owner diperiksa di lapisan HTTP (`AuthInterceptor.RequireRole`);
+    - token dan izin `photos.create` (owner) diperiksa di lapisan HTTP (`AuthInterceptor.RequirePermission`);
     - paling banyak 4 upload berjalan bersamaan (`httpserver.LimitConcurrent`); yang kelima mendapat `Unavailable` ("coba lagi sebentar lagi").
 
     Connect membaca seluruh pesan sebelum interceptor berjalan. Tanpa dua pengaman ini, siapa pun bisa membuat server membaca pesan besar dulu baru ditolak. Kalau peran baru dicek di service, setelah body dibaca, satu pelanggan yang login dengan beberapa koneksi lambat bisa memenuhi semua slot. `ResourceExhausted` hanya berarti pesannya terlalu besar.
@@ -1409,7 +1418,7 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
   - **Panic:** middleware `Recover` mengubah panic HTTP menjadi 500 dan `ConnectRecover` mengubah panic RPC menjadi `Internal`; keduanya me-log ERROR dengan stack. Kegagalan fatal saat start juga di-log ERROR sebelum proses keluar.
   - Saat shutdown, span dan event yang tertahan dikirim dulu (batas 5 detik).
 - **Config dan secret:** dari environment variable atau secret manager. Divalidasi saat start; kalau kurang, aplikasi berhenti dengan pesan jelas.
-- **Keamanan:** JWT diverifikasi di batas sistem, otorisasi di service, validasi input, rate limit di endpoint publik, semua webhook diverifikasi.
+- **Keamanan:** JWT diverifikasi di batas sistem, otorisasi di service lewat satu registry izin (§8, ADR 0006), validasi input, rate limit di endpoint publik, semua webhook diverifikasi.
   - **Rate limit** (`platform/ratelimit`, sejak M2.3): token bucket per procedure per alamat klien, di memori server. Setiap instance menghitung sendiri, dan itu cukup untuk satu toko. Batasnya longgar karena banyak pengguna seluler Indonesia berbagi satu IP (CGNAT). Saat ini `QuoteOrder` dibatasi rata-rata 1 per detik dengan burst 30, `PlaceOrder` rata-rata 1 per 6 menit dengan burst 10 (cukup untuk satu keluarga yang memesan untuk acara), dan `GetMyOrder` 1 per detik dengan burst 30 karena bisa memanggil provider pembayaran. Kode OTP dibatasi 5 per jam per nomor di hook-nya sendiri (§8). Batas dicek sebelum auth, jadi banjir request tidak memakan biaya verifikasi token. Yang melewati batas mendapat `ResourceExhausted`.
   - **Alamat klien** (`httpserver.ClientIP`) diambil dari header proxy yang disebut `CLIENT_IP_HEADER`, misalnya `CF-Connecting-IP`; untuk `X-Forwarded-For`, entri terakhir. Setelan ini wajib di production, karena tanpa itu semua pelanggan terlihat sebagai IP proxy. Request yang tidak membawa header itu dihitung per alamat koneksinya, sehingga header yang dipalsukan tanpa melewati proxy tidak berguna. Alamat IPv6 dihitung per /64.
   - **Cache** (`httpserver.CacheControl`): semua respons `no-store`, kecuali respons 200 dari GET katalog publik (`ListShopProducts`, `GetShopProduct`), yang boleh disimpan CDN 60 detik. Error tidak pernah di-cache. Data order, pelanggan, dan CMS tidak boleh di-cache.
@@ -1457,6 +1466,7 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
 | Skema | Setiap tabel milik tenant punya `tenant_id uuid not null` + FK ke `tenants`; setiap tabel mengaktifkan RLS; migrasi bisa naik-turun-naik | Invariant §9 dan §25 |
 | Webhook | Event yang sama dua kali → satu efek | Semua provider |
 | Handler RPC | Integration test lewat HTTP sungguhan: interceptor auth asli, token dari issuer lokal, Postgres asli, client hasil generate. Setiap RPC minimal satu round trip; pemetaan error termasuk detail `FieldErrors` yang terbaca client. RPC yang merangkai beberapa modul (misalnya `QuoteOrder` membaca katalog, jadwal, dan pembayaran) diuji e2e di `cmd/api` lewat `wire`, satu-satunya tempat yang boleh merakit repo milik modul lain; di dalam modulnya, ia diuji dengan fake | Setiap RPC |
+| Otorisasi | Tabel semua RPC di `cmd/api/permissions_test.go`, dibandingkan dengan descriptor hasil generate dan registry izin (§8). Lewat HTTP, setiap RPC admin dicoba tanpa login, tanpa peran, dan dengan setiap peran, dan izin yang diminta service dicocokkan dari log | Setiap RPC |
 | Kontrak | `buf lint`, `buf format`, `buf breaking` terhadap branch tujuan PR, hasil `buf generate` sudah ter-commit, client TS lolos `tsc` strict (`api/`, sampai `web/` ada) | Setiap PR |
 | Konkurensi | `go test -race`; recompute paralel batch yang sama | Setiap PR |
 
@@ -1572,6 +1582,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Minimum order | Belum dipakai, tapi setelannya disiapkan (`min_order_idr`) |
 | Pembulatan bahan | Per komponen: `g`/`ml` ke terdekat, `pcs` ke atas (§10) |
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
+| Izin admin | Satu registry modul, aksi, dan peran di kode Go (`internal/identity`), ditanyakan lewat `Can`/`Authorize`; yang tidak terdaftar ditolak (2026-12-24, ADR 0006, §8) |
 | Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
 | Foto | Di-upload lewat API Go ke Supabase Storage dengan secret key server; bucket `products` publik dan `payment-proofs` privat; path dicatat di `uploads` (2026-12-03, ADR 0002, §9.10) |
 

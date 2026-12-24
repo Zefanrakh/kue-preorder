@@ -3,7 +3,6 @@ package scheduling
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -40,13 +39,6 @@ type PrincipalSource interface {
 	Principal(ctx context.Context) (identity.Principal, error)
 }
 
-// Who may do what (§8): the owner sets the rules; the kitchen also closes
-// days, since ibu knows best when she cannot bake.
-var (
-	owners = []identity.Role{identity.RoleOwner}
-	staff  = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-)
-
 // maxClosedDateRange bounds one listing of closed dates, in days.
 const maxClosedDateRange = 366
 
@@ -64,21 +56,10 @@ func NewService(repo Repository, principals PrincipalSource, orders OrderCounter
 	return &Service{repo: repo, principals: principals, orders: orders, clock: clk}
 }
 
-func (s *Service) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(roles, p.HasRole) {
-		return identity.Principal{}, ErrForbidden
-	}
-	return p, nil
-}
-
 // Settings returns the tenant's settings, or the defaults when it has none.
 // Staff only.
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleScheduleSettings, identity.ActionRead)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -93,7 +74,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 // now on; orders already placed keep the times locked at checkout. Owners
 // only.
 func (s *Service) UpdateSettings(ctx context.Context, in Settings) (Settings, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleScheduleSettings, identity.ActionUpdate)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -106,7 +87,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in Settings) (Settings, er
 // ClosedDates returns the closed dates from..to, both included, each with
 // its active orders: those above zero are on hold. Staff only.
 func (s *Service) ClosedDates(ctx context.Context, from, to clock.Date) ([]ClosedDate, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleClosedDates, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +113,7 @@ func (s *Service) ClosedDates(ctx context.Context, from, to clock.Date) ([]Close
 
 // AddClosedDate closes a day, from today on. Staff: the owner and the kitchen.
 func (s *Service) AddClosedDate(ctx context.Context, d clock.Date, reason string) (ClosedDate, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleClosedDates, identity.ActionCreate)
 	if err != nil {
 		return ClosedDate{}, err
 	}
@@ -149,7 +130,7 @@ func (s *Service) AddClosedDate(ctx context.Context, d clock.Date, reason string
 
 // RemoveClosedDate opens a closed day again. Staff.
 func (s *Service) RemoveClosedDate(ctx context.Context, d clock.Date) error {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleClosedDates, identity.ActionDelete)
 	if err != nil {
 		return err
 	}

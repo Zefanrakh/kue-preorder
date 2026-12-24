@@ -10,6 +10,7 @@ globs: "**/*.go"
 - `context.Context` selalu jadi parameter pertama untuk fungsi yang melakukan I/O.
 - Struktur per modul: `domain.go`, `service.go`, `repo.go` (interface), `postgres/` (implementasi), `connect/` (handler).
 - Handler Connect hanya validasi input + panggil service. Tidak ada logika bisnis di handler.
+- Otorisasi admin di service lewat `identity.Authorize(ctx, principals, modul, aksi)`; jangan memeriksa peran sendiri. RPC baru didaftarkan di registry `internal/identity/permissions.go` dan di tabel `cmd/api/permissions_test.go` (§8).
 - Transaksi lewat helper `platform/db` (`db.InTx(ctx, func(tx) error)`), bukan `Begin` manual di banyak tempat.
 - Query ditulis di `db/queries/*.sql` dan di-generate sqlc. Tidak ada SQL string bebas di kode Go, kecuali di `platform`.
 - Uang: `int64` rupiah. Gram hasil agregasi: `int64`. Hasil model resep: `float64` hanya di dalam `recipe`.

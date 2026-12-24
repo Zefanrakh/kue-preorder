@@ -65,6 +65,7 @@ Tabel di §9.4 (migrasi `00012_inventory.sql`, `00013_procurement.sql` untuk `pr
 
 <!-- Terbaru di atas. Satu baris per PR: tanggal · PR/commit · apa yang berubah. -->
 
+- 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #93 · `stock_lots.batch_date` (migrasi `00022`), `Countable` menghitung bahan `never` untuk batch pesanannya dengan cek 24 jam (dicek saat diterima), `Count{Shared, Own}` dari `Usable`, `LapseBy.FreshOnly`, `Consume` menerima tanggal batch dan mengambil lot `never`-nya dulu, `LotsToCheck` memuat lot `never` untuk batch mendatang, kelebihan opname `never` tidak masuk lot milik batch (M4.3, #92).
 - 2026-12-23 · #91 · `LapseBy` (kapan dan kenapa lot berhenti dihitung sebelum akhir suatu tanggal) dan `Reader.AvailableLots`, untuk pratinjau jadwal ulang (M6.4).
 - 2026-10-28 · #46 · `idempotency_key` di `ReceiveStock` dan `CountStock`, tabel `inventory_requests`; dokumen ini dibuat.

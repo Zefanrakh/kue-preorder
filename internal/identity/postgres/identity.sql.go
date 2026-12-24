@@ -589,7 +589,7 @@ type RevokeStaffInvitesByParams struct {
 	InvitedBy uuid.UUID
 }
 
-// Closes the open invites a staff member made, when they stop being owner.
+// Closes the open invites a staff member made, when they may no longer invite.
 func (q *Queries) RevokeStaffInvitesBy(ctx context.Context, arg RevokeStaffInvitesByParams) ([]StaffInvite, error) {
 	rows, err := q.db.Query(ctx, revokeStaffInvitesBy, arg.RevokedAt, arg.TenantID, arg.InvitedBy)
 	if err != nil {

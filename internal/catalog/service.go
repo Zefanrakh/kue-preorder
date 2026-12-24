@@ -3,7 +3,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/google/uuid"
 
@@ -23,12 +22,6 @@ type Photos interface {
 	// tenantID, and apperr.ErrNotFound otherwise.
 	CheckProductPhoto(ctx context.Context, tenantID uuid.UUID, path string) error
 }
-
-// Who may do what (§8).
-var (
-	owners = []identity.Role{identity.RoleOwner}
-	staff  = []identity.Role{identity.RoleOwner, identity.RoleKitchen}
-)
 
 // Service is the catalog's application service. Every method authorizes the
 // caller, normalizes and validates input, and works in the caller's tenant.
@@ -50,23 +43,9 @@ func NewService(repo Repository, principals PrincipalSource, photos Photos, tx T
 	return &Service{repo: repo, principals: principals, photos: photos, tx: tx, clock: clk}
 }
 
-// authorize returns the caller if they hold one of roles. It returns
-// identity.ErrUnauthenticated without a signed-in user and ErrForbidden
-// without a fitting role.
-func (s *Service) authorize(ctx context.Context, roles []identity.Role) (identity.Principal, error) {
-	p, err := s.principals.Principal(ctx)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if !slices.ContainsFunc(roles, p.HasRole) {
-		return identity.Principal{}, ErrForbidden
-	}
-	return p, nil
-}
-
 // ListProducts returns every product, active or not. Staff only.
 func (s *Service) ListProducts(ctx context.Context) ([]Product, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleProducts, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +54,7 @@ func (s *Service) ListProducts(ctx context.Context) ([]Product, error) {
 
 // CreateProduct adds a product. Owners only.
 func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleProducts, identity.ActionCreate)
 	if err != nil {
 		return Product{}, err
 	}
@@ -96,7 +75,7 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 
 // UpdateProduct replaces a product's editable fields. Owners only.
 func (s *Service) UpdateProduct(ctx context.Context, id uuid.UUID, in ProductInput) (Product, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleProducts, identity.ActionUpdate)
 	if err != nil {
 		return Product{}, err
 	}
@@ -132,7 +111,7 @@ func (s *Service) checkPhoto(ctx context.Context, tenantID uuid.UUID, path strin
 
 // ListVariants returns the variants of a product. Staff only.
 func (s *Service) ListVariants(ctx context.Context, productID uuid.UUID) ([]Variant, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +120,7 @@ func (s *Service) ListVariants(ctx context.Context, productID uuid.UUID) ([]Vari
 
 // CreateVariant adds a variant of a product with its first price. Owners only.
 func (s *Service) CreateVariant(ctx context.Context, productID uuid.UUID, in VariantInput, priceIDR int64) (Variant, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionCreate)
 	if err != nil {
 		return Variant{}, err
 	}
@@ -155,7 +134,7 @@ func (s *Service) CreateVariant(ctx context.Context, productID uuid.UUID, in Var
 // UpdateVariant replaces a variant's editable fields; the price and the
 // product stay. Owners only.
 func (s *Service) UpdateVariant(ctx context.Context, id uuid.UUID, in VariantInput) (Variant, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionUpdate)
 	if err != nil {
 		return Variant{}, err
 	}
@@ -169,7 +148,7 @@ func (s *Service) UpdateVariant(ctx context.Context, id uuid.UUID, in VariantInp
 // ChangeVariantPrice sets a new price and records who changed it, when, from
 // what, and why (§22). The reason is required. Owners only.
 func (s *Service) ChangeVariantPrice(ctx context.Context, id uuid.UUID, priceIDR int64, reason string) (Variant, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionChangePrice)
 	if err != nil {
 		return Variant{}, err
 	}
@@ -182,7 +161,7 @@ func (s *Service) ChangeVariantPrice(ctx context.Context, id uuid.UUID, priceIDR
 
 // ListComponents returns every component. Staff only.
 func (s *Service) ListComponents(ctx context.Context) ([]Component, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleComponents, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +170,7 @@ func (s *Service) ListComponents(ctx context.Context) ([]Component, error) {
 
 // CreateComponent adds a component. Owners and the kitchen.
 func (s *Service) CreateComponent(ctx context.Context, in ComponentInput) (Component, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleComponents, identity.ActionCreate)
 	if err != nil {
 		return Component{}, err
 	}
@@ -204,7 +183,7 @@ func (s *Service) CreateComponent(ctx context.Context, in ComponentInput) (Compo
 
 // UpdateComponent replaces a component's editable fields. Owners and the kitchen.
 func (s *Service) UpdateComponent(ctx context.Context, id uuid.UUID, in ComponentInput) (Component, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleComponents, identity.ActionUpdate)
 	if err != nil {
 		return Component{}, err
 	}
@@ -217,7 +196,7 @@ func (s *Service) UpdateComponent(ctx context.Context, id uuid.UUID, in Componen
 
 // ListIngredients returns every ingredient. Staff only.
 func (s *Service) ListIngredients(ctx context.Context) ([]Ingredient, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleIngredients, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +205,7 @@ func (s *Service) ListIngredients(ctx context.Context) ([]Ingredient, error) {
 
 // CreateIngredient adds an ingredient. Owners and the kitchen.
 func (s *Service) CreateIngredient(ctx context.Context, in IngredientInput) (Ingredient, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleIngredients, identity.ActionCreate)
 	if err != nil {
 		return Ingredient{}, err
 	}
@@ -239,7 +218,7 @@ func (s *Service) CreateIngredient(ctx context.Context, in IngredientInput) (Ing
 
 // UpdateIngredient replaces an ingredient's editable fields. Owners and the kitchen.
 func (s *Service) UpdateIngredient(ctx context.Context, id uuid.UUID, in IngredientInput) (Ingredient, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleIngredients, identity.ActionUpdate)
 	if err != nil {
 		return Ingredient{}, err
 	}
@@ -252,7 +231,7 @@ func (s *Service) UpdateIngredient(ctx context.Context, id uuid.UUID, in Ingredi
 
 // ListSuppliers returns every supplier. Staff only.
 func (s *Service) ListSuppliers(ctx context.Context) ([]Supplier, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleSuppliers, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +240,7 @@ func (s *Service) ListSuppliers(ctx context.Context) ([]Supplier, error) {
 
 // CreateSupplier adds a supplier. Owners only.
 func (s *Service) CreateSupplier(ctx context.Context, in SupplierInput) (Supplier, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleSuppliers, identity.ActionCreate)
 	if err != nil {
 		return Supplier{}, err
 	}
@@ -274,7 +253,7 @@ func (s *Service) CreateSupplier(ctx context.Context, in SupplierInput) (Supplie
 
 // UpdateSupplier replaces a supplier's editable fields. Owners only.
 func (s *Service) UpdateSupplier(ctx context.Context, id uuid.UUID, in SupplierInput) (Supplier, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleSuppliers, identity.ActionUpdate)
 	if err != nil {
 		return Supplier{}, err
 	}
@@ -287,7 +266,7 @@ func (s *Service) UpdateSupplier(ctx context.Context, id uuid.UUID, in SupplierI
 
 // ListPacks returns the packs an ingredient is sold in, the default first. Staff only.
 func (s *Service) ListPacks(ctx context.Context, ingredientID uuid.UUID) ([]Pack, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePacks, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +275,7 @@ func (s *Service) ListPacks(ctx context.Context, ingredientID uuid.UUID) ([]Pack
 
 // CreatePack adds a pack of an ingredient, not yet the default. Owners only.
 func (s *Service) CreatePack(ctx context.Context, ingredientID uuid.UUID, in PackInput) (Pack, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePacks, identity.ActionCreate)
 	if err != nil {
 		return Pack{}, err
 	}
@@ -309,7 +288,7 @@ func (s *Service) CreatePack(ctx context.Context, ingredientID uuid.UUID, in Pac
 
 // UpdatePack replaces a pack's editable fields; its ingredient stays. Owners only.
 func (s *Service) UpdatePack(ctx context.Context, id uuid.UUID, in PackInput) (Pack, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePacks, identity.ActionUpdate)
 	if err != nil {
 		return Pack{}, err
 	}
@@ -323,7 +302,7 @@ func (s *Service) UpdatePack(ctx context.Context, id uuid.UUID, in PackInput) (P
 // SetDefaultPack makes a pack the one its ingredient's shopping list rounds
 // to, replacing any other default. Owners only.
 func (s *Service) SetDefaultPack(ctx context.Context, id uuid.UUID) (Pack, error) {
-	p, err := s.authorize(ctx, owners)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModulePacks, identity.ActionUpdate)
 	if err != nil {
 		return Pack{}, err
 	}

@@ -258,3 +258,86 @@ func TestArch_RepositoriesJoinTheTransaction(t *testing.T) {
 		t.Errorf("the rule refuses db.Conn: %v", got)
 	}
 }
+
+// roleChecks returns where src looks at a staff role itself. Who may do what
+// is one registry in identity (§8): everything else asks identity.Authorize
+// or identity.Can, so no rule hides in a service or a handler.
+func roleChecks(t *testing.T, name string, src any) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	local := "" // what the file calls the identity package
+	for _, imp := range f.Imports {
+		if imp.Path.Value != `"`+internalRoot+`identity"` {
+			continue
+		}
+		local = "identity"
+		if imp.Name != nil {
+			local = imp.Name.Name
+		}
+		if local == "." {
+			out = append(out, fmt.Sprintf("%s hides which names are identity's: import it by name", fset.Position(imp.Pos())))
+		}
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		pkg, _ := sel.X.(*ast.Ident)
+		fromIdentity := pkg != nil && pkg.Name == local && strings.HasPrefix(sel.Sel.Name, "Role")
+		if fromIdentity || sel.Sel.Name == "Roles" || sel.Sel.Name == "HasRole" {
+			out = append(out, fmt.Sprintf("%s checks a role: ask identity.Authorize or identity.Can", fset.Position(sel.Pos())))
+		}
+		return true
+	})
+	return out
+}
+
+func TestArch_OnlyIdentityLooksAtRoles(t *testing.T) {
+	checked := 0
+	for _, root := range []string{"../../cmd", "../../internal"} {
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return err
+			case d.IsDir() && filepath.ToSlash(path) == "../../internal/identity":
+				return filepath.SkipDir // owns the roles and the registry
+			case d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go"):
+				return nil
+			}
+			checked++
+			for _, v := range roleChecks(t, path, nil) {
+				t.Error(v)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checked < 50 {
+		t.Fatalf("checked %d files, want all of cmd/ and internal/ but identity", checked)
+	}
+
+	const imported = "package orders\nimport \"" + internalRoot + "identity\"\n"
+	for name, src := range map[string]string{
+		"a role constant":    imported + "var owners = []string{string(identity.RoleOwner)}",
+		"a role list":        imported + "func f(p identity.Principal) bool { return len(p.Roles) > 0 }",
+		"a role type":        imported + "func f(r identity.Role) {}",
+		"a role method":      imported + "func f(m identity.StaffMember) bool { return m.HasRole(\"owner\") }",
+		"an aliased package": "package orders\nimport id \"" + internalRoot + "identity\"\nvar owner = id.RoleOwner",
+		"a dot import":       "package orders\nimport . \"" + internalRoot + "identity\"\nvar owner = RoleOwner",
+	} {
+		if len(roleChecks(t, "bad.go", src)) == 0 {
+			t.Errorf("the rule misses %s", name)
+		}
+	}
+	if got := roleChecks(t, "good.go", imported+"func f() { identity.Authorize(ctx, who, identity.ModuleOrders, identity.ActionRead) }"); len(got) != 0 {
+		t.Errorf("the rule refuses identity.Authorize: %v", got)
+	}
+}

@@ -578,34 +578,56 @@ func TestStaff_LastOwnerCheckWaitsForTheLock(t *testing.T) {
 // An owner's change that was waiting for the lock while another owner
 // removed or demoted them is refused: their role was read before.
 func TestStaff_ExOwnerCannotFinishAChange(t *testing.T) {
-	for name, change := range map[string]string{
+	left := map[string]string{
 		"removed": "delete from staff_members where tenant_id = $1 and auth_user_id = $2",
 		"demoted": "update staff_roles set role = 'kitchen' where tenant_id = $1 and auth_user_id = $2",
-	} {
-		t.Run(name, func(t *testing.T) {
-			d := dbtest.New(t)
-			e := newStaffEnv(t, d, dbtest.DefaultTenantID)
-			e.addStaff("", identity.RoleOwner)
-			b := e.addStaff("", identity.RoleOwner)
-			cook := e.addStaff("ibu@contoh.com", identity.RoleKitchen)
-			exec, release := holdStaffLock(t, d, e.tenant)
+	}
+	changes := map[string]func(e *staffEnv, ctx context.Context, cook, invite uuid.UUID) error{
+		"set role": func(e *staffEnv, ctx context.Context, cook, _ uuid.UUID) error {
+			_, err := e.svc.SetRole(ctx, cook, identity.RoleOwner)
+			return err
+		},
+		"remove": func(e *staffEnv, ctx context.Context, cook, _ uuid.UUID) error {
+			return e.svc.Remove(ctx, cook)
+		},
+		"invite": func(e *staffEnv, ctx context.Context, _, _ uuid.UUID) error {
+			_, err := e.svc.Invite(ctx, identity.StaffInviteInput{Email: "b2@contoh.com", Role: identity.RoleOwner})
+			return err
+		},
+		"revoke invite": func(e *staffEnv, ctx context.Context, _, invite uuid.UUID) error {
+			return e.svc.RevokeInvite(ctx, invite)
+		},
+	}
+	for how, leave := range left {
+		for name, change := range changes {
+			t.Run(name+" after being "+how, func(t *testing.T) {
+				d := dbtest.New(t)
+				e := newStaffEnv(t, d, dbtest.DefaultTenantID)
+				asA := as(t.Context(), e.addStaff("", identity.RoleOwner), "")
+				b := e.addStaff("", identity.RoleOwner)
+				cook := e.addStaff("ibu@contoh.com", identity.RoleKitchen)
+				open := e.invite(asA, "baru@contoh.com", identity.RoleKitchen).Invite.ID
+				exec, release := holdStaffLock(t, d, e.tenant)
 
-			done := make(chan error, 1)
-			go func() {
-				_, err := e.svc.SetRole(as(t.Context(), b, ""), cook, identity.RoleOwner)
-				done <- err
-			}()
-			waitForLockWaiters(t, d, 1)
-			exec(change, e.tenant, b)
-			release()
+				done := make(chan error, 1)
+				go func() { done <- change(e, as(t.Context(), b, ""), cook, open) }()
+				waitForLockWaiters(t, d, 1)
+				exec(leave, e.tenant, b)
+				release()
 
-			if err := <-done; !errors.Is(err, identity.ErrForbidden) {
-				t.Errorf("the waiting change: error = %v, want ErrForbidden", err)
-			}
-			if got := e.roles(cook); !slices.Equal(got, []identity.Role{identity.RoleKitchen}) {
-				t.Errorf("cook's roles = %v, want still [kitchen]", got)
-			}
-		})
+				if err := <-done; !errors.Is(err, identity.ErrForbidden) {
+					t.Errorf("the waiting change: error = %v, want ErrForbidden", err)
+				}
+				if got := e.roles(cook); !slices.Equal(got, []identity.Role{identity.RoleKitchen}) {
+					t.Errorf("cook's roles = %v, want still [kitchen]", got)
+				}
+				staff, err := e.svc.List(asA)
+				noErr(t, err)
+				if len(staff.Invites) != 1 || staff.Invites[0].ID != open {
+					t.Errorf("open invites = %+v, want still only a's", staff.Invites)
+				}
+			})
+		}
 	}
 }
 

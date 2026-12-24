@@ -78,6 +78,22 @@ func TestWrap_HidesAndLogsUnexpectedErrors(t *testing.T) {
 	}
 }
 
+// A refusal says which permission it was in the log, below ERROR because it
+// is routine, and not to the client.
+func TestWrap_LogsTheRefusedPermission(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+
+	err := rpcerr.Wrap(t.Context(), logger, fmt.Errorf("%w: needs orders.cancel", apperr.ErrForbidden), nil)
+
+	if connect.CodeOf(err) != connect.CodePermissionDenied || strings.Contains(err.Error(), "orders.cancel") {
+		t.Errorf("client sees %v, want PermissionDenied without the permission", err)
+	}
+	if !strings.Contains(logs.String(), `"level":"INFO"`) || !strings.Contains(logs.String(), "needs orders.cancel") {
+		t.Errorf("log = %s, want the permission at INFO", logs.String())
+	}
+}
+
 // A dependency that is down hides its detail from the client too, and is
 // logged at ERROR so someone looks.
 func TestWrap_UnavailableIsLoggedAndHidden(t *testing.T) {

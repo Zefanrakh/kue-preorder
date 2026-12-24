@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Zefanrakh/kue-preorder/internal/identity"
 	"github.com/Zefanrakh/kue-preorder/internal/recipe"
 )
 
@@ -12,7 +13,7 @@ import (
 
 // ListVariantComponents returns the components one item of a variant uses. Staff only.
 func (s *Service) ListVariantComponents(ctx context.Context, variantID uuid.UUID) ([]VariantComponent, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +23,7 @@ func (s *Service) ListVariantComponents(ctx context.Context, variantID uuid.UUID
 // SetVariantComponents replaces the components of a variant in one
 // transaction and returns them. Owners and the kitchen.
 func (s *Service) SetVariantComponents(ctx context.Context, variantID uuid.UUID, uses []VariantComponent) ([]VariantComponent, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -34,7 +35,7 @@ func (s *Service) SetVariantComponents(ctx context.Context, variantID uuid.UUID,
 
 // ListRecipeLines returns the recipe lines of a component. Staff only.
 func (s *Service) ListRecipeLines(ctx context.Context, componentID uuid.UUID) ([]RecipeLine, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionRead)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +46,7 @@ func (s *Service) ListRecipeLines(ctx context.Context, componentID uuid.UUID) ([
 // needs, from a model or from measured points. The model must pass the
 // recipe engine's validation. Owners and the kitchen.
 func (s *Service) SetRecipeLine(ctx context.Context, componentID, ingredientID uuid.UUID, in RecipeLineInput) (RecipeLine, error) {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionUpdate)
 	if err != nil {
 		return RecipeLine{}, err
 	}
@@ -59,7 +60,7 @@ func (s *Service) SetRecipeLine(ctx context.Context, componentID, ingredientID u
 // RemoveRecipeLine deletes an ingredient from a component's recipe. Owners
 // and the kitchen.
 func (s *Service) RemoveRecipeLine(ctx context.Context, componentID, ingredientID uuid.UUID) error {
-	p, err := s.authorize(ctx, staff)
+	p, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionUpdate)
 	if err != nil {
 		return err
 	}
@@ -69,7 +70,7 @@ func (s *Service) RemoveRecipeLine(ctx context.Context, componentID, ingredientI
 // FitPreview fits every fittable model to measured points for the CMS chart,
 // without saving anything. Staff only.
 func (s *Service) FitPreview(ctx context.Context, points []recipe.Point) ([]recipe.FitResult, error) {
-	if _, err := s.authorize(ctx, staff); err != nil {
+	if _, err := identity.Authorize(ctx, s.principals, identity.ModuleRecipes, identity.ActionRead); err != nil {
 		return nil, err
 	}
 	return recipe.FitAll(points), nil

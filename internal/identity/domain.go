@@ -4,13 +4,13 @@
 //
 // Authentication happens once per request in the Connect interceptor, which
 // puts the verified AuthUser in the context. Authorization belongs to each
-// module's service, which asks Service.Principal who the caller is.
+// module's service, which asks Authorize whether the caller may do what it is
+// about to do; who may do what is in one registry (permissions.go).
 package identity
 
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/google/uuid"
 
@@ -25,6 +25,9 @@ const (
 	RoleOwner   Role = "owner"
 	RoleKitchen Role = "kitchen"
 )
+
+// Roles are all staff roles.
+var Roles = []Role{RoleOwner, RoleKitchen}
 
 var (
 	// ErrUnauthenticated means the request carries no verified user. It is
@@ -80,11 +83,6 @@ type Principal struct {
 	Roles []Role
 	// CustomerID is nil until the user has a customer record in TenantID.
 	CustomerID *uuid.UUID
-}
-
-// HasRole reports whether the principal holds role.
-func (p Principal) HasRole(role Role) bool {
-	return slices.Contains(p.Roles, role)
 }
 
 type authUserKey struct{}
