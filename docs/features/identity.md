@@ -9,7 +9,7 @@
   - Perubahan staf memeriksa ulang izin pemanggil setelah kunci diambil (Traps 2).
   - RPC baru membuat test merah sampai didaftarkan (Traps 3).
   - Faktor kedua baru melindungi setelah owner mendaftarkan faktornya sendiri (Traps 5).
-- **Menunggu keputusan:** apakah `variants.update` juga wajib faktor kedua (ADR 0008).
+- **Menunggu keputusan:** apakah `variants.update`, `products.update`, dan `reschedules.create` juga wajib faktor kedua (ADR 0008).
 
 ## Tujuan
 
