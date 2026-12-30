@@ -156,6 +156,8 @@ $auth = Connect-Owner
 $auth = Add-OwnerFactor $auth 'HP owner'
 ```
 
+   Kalau berhenti di tengah jalan (Ctrl+C), ulangi dengan nama lain, misalnya `'HP owner 2'`. Supabase masih menyimpan nama yang belum selesai dan menolaknya.
+
 5. Daftarkan juga perangkat cadangan, karena Supabase tidak punya kode pemulihan:
 
 ```powershell

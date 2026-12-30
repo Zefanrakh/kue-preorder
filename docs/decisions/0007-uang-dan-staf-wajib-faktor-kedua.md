@@ -44,6 +44,6 @@
   - aksi owner di luar daftar masih cukup dengan kata sandi. Menandainya cukup mengganti satu kata di registry dan di tabel test. Yang paling dekat dengan uang:
     - `variants.create`: varian lama bisa dimatikan dan diganti varian baru dengan harga lain, jadi hasilnya sama dengan `variants.change_price`;
     - `shop_profile.update`: nomor WhatsApp toko yang dilihat pelanggan;
-    - `reschedules.create`: memindahkan order tidak mengubah uang, tetapi bisa mengacaukan jadwal dan mengirim pesan ke pelanggan.
+    - `reschedules.create`: memindahkan order tidak mengubah uang secara langsung, tetapi mengacaukan jadwal, dan setiap pelanggan yang ordernya dipindah boleh membatalkannya dengan uang kembali penuh (§16).
 - **Menunggu layar:** CMS harus menampilkan pendaftaran faktor dan meminta kode saat menerima `mfa_required` (M5, `docs/screens.md`).
 - **Dokumen yang diperbarui:** architecture.md §7, §8, §27; `docs/features/identity.md`; `docs/screens.md`; README "Staf pertama"; `.agents/rules/go-backend.md`.
