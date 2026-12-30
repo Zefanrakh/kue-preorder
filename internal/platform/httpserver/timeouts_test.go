@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -103,6 +104,27 @@ func TestNew_CutsABodyThatNeverFinishes(t *testing.T) {
 			t.Errorf("the connection was held for %v, want about a minute", held)
 		}
 	})
+}
+
+// net/http decides by its own request's body whether the connection may be
+// reused, so the server must hand on a copy and leave that one as it is.
+func TestNew_LeavesTheServersRequestAlone(t *testing.T) {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader("isi"))
+	body := req.Body
+	var got string
+	srv := httpserver.New(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read body: %v", err)
+		}
+		got = string(b)
+	}), discardLogger())
+
+	srv.Handler.ServeHTTP(httptest.NewRecorder(), req)
+
+	if got != "isi" || req.Body != body {
+		t.Errorf("handler read %q, the server's request kept its body: %v; want \"isi\" and true", got, req.Body == body)
+	}
 }
 
 // The largest photo (§9.10: 5 MiB, a third more in JSON) over a slow mobile

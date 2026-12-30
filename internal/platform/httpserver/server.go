@@ -24,9 +24,10 @@ const (
 	// writeTimeout runs from the end of the request's headers to the end of
 	// the response, so it covers receiving the body and the handler's work
 	// too: a photo that takes the whole readTimeout and then the 30 seconds
-	// Storage may take still gets its answer. It closes the connection, it
-	// does not stop the handler: work that outlives it is committed, and the
-	// client learns so by asking again.
+	// Storage may take still gets its answer. It does not stop the handler:
+	// the answer of one that outlives it is lost and the connection closes
+	// when it returns, but its work is committed, and the client learns so by
+	// asking again.
 	writeTimeout    = 2 * time.Minute
 	idleTimeout     = 2 * time.Minute
 	shutdownTimeout = 15 * time.Second
@@ -49,10 +50,14 @@ func New(handler http.Handler, logger *slog.Logger) *http.Server {
 // plainBodyTimeout makes a body cut by readTimeout fail with
 // os.ErrDeadlineExceeded alone. The error from net names the addresses of the
 // server and its proxy, and Connect repeats a failed read to the client.
+// It wraps the body in a copy of the request: net/http looks at the type of
+// its own request's body to decide whether the connection may be reused, and
+// Go up to 1.26.10 took what was left of a wrapped one for new requests.
 func plainBodyTimeout(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = timeoutBody{r.Body}
-		next.ServeHTTP(w, r)
+		r2 := *r
+		r2.Body = timeoutBody{r.Body}
+		next.ServeHTTP(w, &r2)
 	})
 }
 
