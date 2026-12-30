@@ -75,6 +75,7 @@ Tabel `uploads` (migrasi `00018_uploads.sql`, §9.10). Yang perlu diingat saat m
 | `cmd/worker/main.go` | `Cleaner` dengan `catalog.Reader.ProductPhotosInUse` dan `payments.Proofs.InUse`, hanya dengan Storage |
 | `internal/identity/connect/interceptor.go` | `AuthInterceptor.RequirePermission`: token dan izin diperiksa di lapisan HTTP |
 | `internal/platform/httpserver/limit.go` | `LimitConcurrent`: batas request bersamaan per route |
+| `internal/platform/httpserver/server.go` | batas waktu request dan jawaban (§22), dihitung dari upload foto terbesar dan `storage.Timeout` |
 
 **Dipakai oleh:**
 - `catalog`: port `Photos` (`CheckProductPhoto`);
@@ -145,7 +146,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
    - Batasnya dihitung untuk JSON, karena `connect-web` memakai JSON secara default dan bytes menjadi base64 (4/3). Batas `MaxImageBytes + sedikit` membuat foto di atas sekitar 3,75 MiB ditolak sebagai `ResourceExhausted` untuk client JSON.
 4. **Connect membaca seluruh pesan sebelum interceptor berjalan.**
    - Interceptor auth baru menolak setelah pesan 6,7 MiB dibaca dan di-decode. Karena itu route ini dibungkus `RequirePermission` (`photos.create`) lalu `LimitConcurrent` di lapisan HTTP.
-   - Izin harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai koneksinya putus, karena server tidak punya read deadline. Beberapa koneksi seperti itu memenuhi semua slot.
+   - Izin harus dicek sebelum body dibaca, bukan hanya di service. Kalau tidak, pelanggan yang login dan mengirim body sangat lambat menahan slot sampai batas terima request habis (60 detik, §22, #105), lalu bisa langsung mengulanginya. Beberapa koneksi seperti itu memenuhi semua slot.
    - Jangan memasang handler `MediaService` langsung ke mux.
 5. **`no-store` di objek tidak sampai ke browser lewat signed URL.**
    - Storage menyimpan `cache_control: no-store`, tetapi GET signed URL hanya membawa `Expires` (habisnya tautan), tanpa `Cache-Control`. GET dengan kunci server membawa `private, no-store`, jadi jangan menyimpulkan dari situ.
@@ -155,6 +156,7 @@ go test -race -tags=integration ./cmd/api/ -run 'TestMedia|PaymentProof'
 
 ## Changelog
 
+- 2026-12-30 · #115 · Request dibatasi 60 detik dan jawaban 2 menit untuk semua route, dengan ruang untuk foto 5 MiB (#105, §22).
 - 2026-12-24 · #103 · Upload meminta izin `photos.create` dari registry (`identity.Authorize`, `RequirePermission`); tetap hanya owner (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · Pembersihan foto yang tidak terpakai: migrasi `00023`, `Cleaner`, job `clean-uploads` dan `purge-upload`, `storage.Client.Delete`, `Check…` mengunci baris upload (#96, ADR 0005).
 - 2026-12-17 · #76 · Diuji ke Supabase Storage asli. Signed URL ternyata tidak membawa `no-store`, jadi aturannya pindah ke client (Traps 5).

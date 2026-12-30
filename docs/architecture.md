@@ -1422,6 +1422,19 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
   - **Rate limit** (`platform/ratelimit`, sejak M2.3): token bucket per procedure per alamat klien, di memori server. Setiap instance menghitung sendiri, dan itu cukup untuk satu toko. Batasnya longgar karena banyak pengguna seluler Indonesia berbagi satu IP (CGNAT). Saat ini `QuoteOrder` dibatasi rata-rata 1 per detik dengan burst 30, `PlaceOrder` rata-rata 1 per 6 menit dengan burst 10 (cukup untuk satu keluarga yang memesan untuk acara), dan `GetMyOrder` 1 per detik dengan burst 30 karena bisa memanggil provider pembayaran. Kode OTP dibatasi 5 per jam per nomor di hook-nya sendiri (§8). Batas dicek sebelum auth, jadi banjir request tidak memakan biaya verifikasi token. Yang melewati batas mendapat `ResourceExhausted`.
   - **Alamat klien** (`httpserver.ClientIP`) diambil dari header proxy yang disebut `CLIENT_IP_HEADER`, misalnya `CF-Connecting-IP`; untuk `X-Forwarded-For`, entri terakhir. Setelan ini wajib di production, karena tanpa itu semua pelanggan terlihat sebagai IP proxy. Request yang tidak membawa header itu dihitung per alamat koneksinya, sehingga header yang dipalsukan tanpa melewati proxy tidak berguna. Alamat IPv6 dihitung per /64.
   - **Cache** (`httpserver.CacheControl`): semua respons `no-store`, kecuali respons 200 dari GET katalog publik (`ListShopProducts`, `GetShopProduct`), yang boleh disimpan CDN 60 detik. Error tidak pernah di-cache. Data order, pelanggan, dan CMS tidak boleh di-cache.
+  - **Batas waktu koneksi** (`httpserver.New`, sejak #105): klien yang sengaja lambat, misalnya mengirim satu byte per detik, tidak bisa menahan koneksi dan goroutine tanpa batas. Nilainya sama untuk semua route:
+
+    | Batas | Nilai | Alasan |
+    |---|---|---|
+    | Header diterima | 10 detik | Header selalu kecil |
+    | Seluruh request diterima | 60 detik | Yang terbesar adalah foto 5 MiB, sekitar 6,7 MiB dalam JSON (§9.10), dan itu muat pada 1 Mbit/detik. Foto dari CMS jauh lebih kecil karena diperkecil dulu di browser |
+    | Jawaban selesai dikirim, dihitung sejak header diterima | 2 menit | Harus memuat upload paling lambat (60 detik) ditambah 30 detik batas Storage. RPC terpanjang adalah `RescheduleOrders` dengan 100 order: sekitar 1.000 query berurutan dalam satu transaksi, jadi masih muat selama satu query rata-rata di bawah 0,1 detik |
+    | Koneksi menganggur | 2 menit | Keep-alive |
+
+    - Batas terima hanya untuk klien. Setelah body lengkap, handler boleh bekerja lebih lama dari 60 detik.
+    - Batas jawaban memutus koneksi, **bukan** pekerjaannya: transaksi yang sedang berjalan tetap bisa selesai. Klien yang tidak mendapat jawaban tidak boleh menganggapnya gagal: ia mengirim ulang dengan kunci idempotensi yang sama (`PlaceOrder`, `RescheduleOrders`, stok), atau membaca ulang datanya dulu untuk RPC tanpa kunci.
+    - Body yang diputus dijawab `DeadlineExceeded` tanpa alamat IP server.
+    - Request baru yang bisa lebih lama dari ini (misalnya ekspor besar) menjadi job, bukan alasan untuk melonggarkan batas.
   - **Cloudflare menyusul setelah domain dibeli** (diputuskan 2026-09-26). Domain yang sama dipakai untuk website, API (`api.`), dan email Resend (`notif.`). Cloudflare menjadi lapisan luar: DDoS, bot, cache katalog, dan Turnstile di permintaan OTP. Rate limit Go tetap menjadi lapisan dalam untuk batas yang presisi, misalnya OTP per nomor HP. Saat itu `CLIENT_IP_HEADER=CF-Connecting-IP`, dan server asal harus menolak request yang tidak lewat Cloudflare (misalnya dengan Authenticated Origin Pulls atau header rahasia), karena tanpa itu header IP bisa dipalsukan.
 - **Waktu:** simpan `timestamptz` (UTC), tampilkan dalam WIB. `production_date` bertipe `date` dan ditafsirkan dalam WIB.
 - **Audit:** aksi admin yang mengubah uang, stok, atau jadwal selalu mencatat siapa, kapan, dan alasannya.

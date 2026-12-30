@@ -6,22 +6,64 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"time"
 )
 
-const shutdownTimeout = 15 * time.Second
+const (
+	readHeaderTimeout = 10 * time.Second
+	// readTimeout bounds receiving a whole request, headers included. The
+	// largest is a 5 MiB photo, 6.7 MiB in JSON (§9.10): it fits at 1 Mbit/s.
+	// It bounds the client only: once the body is in, a handler may take
+	// longer.
+	readTimeout = time.Minute
+	// writeTimeout runs from the end of the request's headers to the end of
+	// the response, so it covers receiving the body and the handler's work
+	// too: a photo that takes the whole readTimeout and then the 30 seconds
+	// Storage may take still gets its answer. It closes the connection, it
+	// does not stop the handler: work that outlives it is committed, and the
+	// client learns so by asking again.
+	writeTimeout    = 2 * time.Minute
+	idleTimeout     = 2 * time.Minute
+	shutdownTimeout = 15 * time.Second
+)
 
-// New returns a server with timeouts that protect against slow clients.
+// New returns a server with timeouts that protect against slow clients: each
+// connection is held for a bounded time, whatever the client sends or fails
+// to read (§22).
 func New(handler http.Handler, logger *slog.Logger) *http.Server {
 	return &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		Handler:           plainBodyTimeout(handler),
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
+}
+
+// plainBodyTimeout makes a body cut by readTimeout fail with
+// os.ErrDeadlineExceeded alone. The error from net names the addresses of the
+// server and its proxy, and Connect repeats a failed read to the client.
+func plainBodyTimeout(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = timeoutBody{r.Body}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type timeoutBody struct{ io.ReadCloser }
+
+func (b timeoutBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		err = os.ErrDeadlineExceeded
+	}
+	return n, err
 }
 
 // Run serves on ln until ctx is cancelled, then gives in-flight requests up to
