@@ -314,8 +314,8 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 3. Atur panjang minimal kata sandi (Authentication → Policies), misalnya 8.
 4. Lupa kata sandi lewat email baru bisa setelah SMTP terpasang. Sebelum itu, owner mencabut akses staf itu lalu mengundangnya lagi dengan email lain.
 
-**Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007):
-- Aksi yang mengubah uang dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah. Mencatat jawaban jadwal ulang termasuk, karena "pelanggan menolak" membatalkan order dan membuat refund terutang (§16). Yang masih cukup dengan kata sandi, dan kenapa, ada di ADR 0007.
+**Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007, 0008):
+- Aksi yang mengubah uang, profil toko, dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah. Mencatat jawaban jadwal ulang termasuk, karena "pelanggan menolak" membatalkan order dan membuat refund terutang (§16). Membuat varian termasuk, karena varian baru membawa harga. Yang masih cukup dengan kata sandi, dan kenapa, ada di ADR 0008.
 - Supabase menulis tingkat sesi di klaim `aal`: `aal1` setelah kata sandi atau OTP WhatsApp, `aal2` setelah kode diverifikasi. Go hanya menerima `aal2`. Token tanpa klaim itu dianggap satu faktor.
 - Kode diminta sekali setiap kali masuk, bukan setiap aksi: sesinya tetap `aal2` saat tokennya diperbarui, sampai owner keluar.
 - Tanpa faktor kedua, owner mendapat `PermissionDenied` dengan `reason` `mfa_required` (§7). Kitchen dan pelanggan tidak pernah mendapat alasan itu, dan tidak ada aksi dapur yang memintanya.
@@ -352,8 +352,8 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 | Aksi | Izin di registry | `owner` | `kitchen` (ibu) | pelanggan / anonim |
 |---|---|---|---|---|
-| Produk, varian, **harga**, supplier, kemasan | `products`, `variants`, `suppliers`, `packs`: `create`, `update`; `variants.change_price` 🔐 | ✅ | ❌ (hanya lihat) | ❌ |
-| Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | `shop_profile.update` | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
+| Produk, varian, **harga**, supplier, kemasan | `products`, `suppliers`, `packs`: `create`, `update`; `variants`: `create` 🔐, `update`, `change_price` 🔐 | ✅ | ❌ (hanya lihat) | ❌ |
+| Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | `shop_profile.update` 🔐 | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
 | Upload foto produk dan foto bukti pembayaran (`UploadImage`, §9.10) | `photos.create` | ✅ | ❌ | ❌ |
 | Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | `staff`: `read` 🔐, `invite` 🔐, `update` 🔐, `delete` 🔐 | ✅ | ❌ | ❌ |
 | Menerima undangan staf (`AcceptStaffInvite`) | — | — | — | ✅ siapa pun yang masuk dengan email yang diundang |
@@ -1614,7 +1614,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
 | Izin admin | Satu registry modul, aksi, dan peran di kode Go (`internal/identity`), ditanyakan lewat `Can`/`Authorize`; yang tidak terdaftar ditolak (2026-12-24, ADR 0006, §8) |
 | Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
-| Faktor kedua | Owner wajib TOTP Supabase (`aal2`) untuk mengubah uang dan staf; kitchen tidak (2026-12-30, ADR 0007, §8) |
+| Faktor kedua | Owner wajib TOTP Supabase (`aal2`) untuk mengubah uang, staf, dan profil toko; kitchen tidak (2026-12-30, ADR 0007 dan 0008, §8) |
 | Foto | Di-upload lewat API Go ke Supabase Storage dengan secret key server; bucket `products` publik dan `payment-proofs` privat; path dicatat di `uploads` (2026-12-03, ADR 0002, §9.10) |
 
 ### Default yang dipakai (bisa diubah di CMS)

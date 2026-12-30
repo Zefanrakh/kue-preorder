@@ -118,7 +118,8 @@ func (s *Service) ListVariants(ctx context.Context, productID uuid.UUID) ([]Vari
 	return s.repo.ListVariants(ctx, p.TenantID, productID)
 }
 
-// CreateVariant adds a variant of a product with its first price. Owners only.
+// CreateVariant adds a variant of a product with its first price. Owners
+// only, with a second factor.
 func (s *Service) CreateVariant(ctx context.Context, productID uuid.UUID, in VariantInput, priceIDR int64) (Variant, error) {
 	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionCreate)
 	if err != nil {
@@ -146,7 +147,8 @@ func (s *Service) UpdateVariant(ctx context.Context, id uuid.UUID, in VariantInp
 }
 
 // ChangeVariantPrice sets a new price and records who changed it, when, from
-// what, and why (§22). The reason is required. Owners only.
+// what, and why (§22). The reason is required. Owners only, with a second
+// factor.
 func (s *Service) ChangeVariantPrice(ctx context.Context, id uuid.UUID, priceIDR int64, reason string) (Variant, error) {
 	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionChangePrice)
 	if err != nil {
