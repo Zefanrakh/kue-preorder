@@ -2,13 +2,14 @@
 
 ## Handoff
 
-- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Siapa boleh apa di CMS dan PWA ada di satu registry izin, dan semua service menanyakannya lewat `Authorize` (M5.11, #102, ADR 0006). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
-- **Berikutnya:** layar A1 dan C8 di `web/` (M5, menunggu desain disetujui). Sebelum go-live: SMTP sendiri (Resend) untuk lupa kata sandi, lalu nyalakan Confirm email (§8).
+- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Siapa boleh apa di CMS dan PWA ada di satu registry izin, dan semua service menanyakannya lewat `Authorize` (M5.11, #102, ADR 0006). Mengubah uang dan staf butuh faktor kedua, `aal2` (#106, ADR 0007). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
+- **Berikutnya:** layar A1 dan C8 di `web/` (M5, menunggu desain disetujui). Layar pendaftaran faktor kedua dan permintaan kodenya ikut di sana. Sebelum go-live: Turnstile untuk OTP (#107), owner mendaftarkan faktor keduanya, dan SMTP sendiri (Resend) untuk lupa kata sandi, lalu nyalakan Confirm email (§8).
 - **Jebakan:**
   - Setiap baris `staff_roles` wajib punya `staff_members` (Traps 1).
   - Perubahan staf memeriksa ulang izin pemanggil setelah kunci diambil (Traps 2).
   - RPC baru membuat test merah sampai didaftarkan (Traps 3).
-- **Menunggu keputusan:** tidak ada.
+  - Faktor kedua baru melindungi setelah owner mendaftarkan faktornya sendiri (Traps 5).
+- **Menunggu keputusan:** apakah `variants.create` dan `shop_profile.update` juga wajib faktor kedua (ADR 0007).
 
 ## Tujuan
 
@@ -30,7 +31,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Alur
 
-1. **Request**: interceptor `connect.NewAuthInterceptor` memverifikasi token, lalu `identity.WithAuthUser` menaruhnya di context. Service admin memanggil `Authorize(ctx, principals, modul, aksi)`: pemanggil dari `Service.Principal`, lalu `Can` mencarinya di registry. Hasilnya pemanggil itu, `ErrUnauthenticated`, atau `ErrForbidden` yang menyebut izinnya. Service pelanggan memanggil `Service.Principal` atau `EnsureCustomer` langsung.
+1. **Request**: interceptor `connect.NewAuthInterceptor` memverifikasi token, lalu `identity.WithAuthUser` menaruhnya di context. Service admin memanggil `Authorize(ctx, principals, modul, aksi)`: pemanggil dari `Service.Principal` (dengan `MFA` dari klaim `aal`), lalu dicocokkan dengan registry. Hasilnya pemanggil itu, `ErrUnauthenticated`, `ErrMFARequired` (perannya boleh, tetapi masuknya tanpa faktor kedua), atau `ErrForbidden`. Dua yang terakhir menyebut izinnya, hanya untuk log. Service pelanggan memanggil `Service.Principal` atau `EnsureCustomer` langsung.
 2. **Undang** (`StaffService.Invite`, owner):
    - normalisasi email (trim, huruf kecil) dan validasi;
    - lalu dalam satu transaksi: kunci staf, cek ulang izin, tolak email yang sudah staf, cabut undangan terbuka untuk email itu, simpan undangan baru, audit.
@@ -45,7 +46,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 - `IdentityService.WhoAmI`: siapa pun yang masuk.
 - `StaffService` (izin `staff.read`, `staff.invite`, `staff.update`, `staff.delete`):
-  - semua RPC untuk owner;
+  - semua RPC untuk owner yang masuk dengan faktor kedua; tanpa itu `PermissionDenied` dengan `reason` `mfa_required`;
   - kitchen dan pelanggan mendapat `PermissionDenied`, dan tanpa login `Unauthenticated`;
   - pengecualian: `AcceptStaffInvite`, untuk siapa pun yang masuk dengan email yang diundang.
 - `POST /hooks/supabase/send-sms`: Supabase Auth, ditandatangani (§8).
@@ -55,7 +56,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 | File | Isi |
 |---|---|
 | `internal/identity/domain.go` | `Role`, `AuthUser`, `Principal`, error bersama |
-| `internal/identity/permissions.go` | registry izin (`Module`, `Action`, `Permission`), `Can`, `Authorize`, port `Principals` |
+| `internal/identity/permissions.go` | registry izin (`Module`, `Action`, `Permission`, `ownerWithMFA`), `Can`, `Authorize`, `roleHolds`, port `Principals` |
 | `internal/identity/service.go` | `Service.Principal`, `EnsureCustomer` |
 | `internal/identity/staff.go` | `StaffService`: undang, terima, ubah peran, cabut; `lockFor`, `keepAnOwner` |
 | `internal/identity/repo.go` | port `Repository` dan `StaffRepository` |
@@ -63,7 +64,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 | `internal/identity/connect/staff.go` | `StaffHandler`: proto ↔ domain, error lewat `rpcerr` |
 | `internal/identity/token.go`, `jwks.go` | verifikasi JWT Supabase |
 | `internal/identity/connect/interceptor.go` | `AuthInterceptor` (setiap RPC) dan `RequirePermission` (pengaman HTTP untuk route upload) |
-| `cmd/api/permissions_test.go` | tabel semua RPC: izin dan peran setiap RPC admin, serta RPC publik dan pelanggan |
+| `cmd/api/permissions_test.go` | tabel semua RPC: izin, peran, dan faktor kedua setiap RPC admin, serta RPC publik dan pelanggan |
 | `internal/identity/otp/` | hook Send SMS untuk OTP WhatsApp |
 | `db/queries/identity.sql`, `db/migrations/00017_staff.sql` | query dan skema staf |
 
@@ -72,9 +73,10 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 ## Verifikasi
 
 - Izin:
-  - `permissions_test.go`: `Can` dan `Authorize`, termasuk yang tidak terdaftar ditolak untuk owner, dan setiap pemegang aksi bisa membaca modulnya;
+  - `permissions_test.go`: `Can` dan `Authorize`, termasuk yang tidak terdaftar ditolak untuk owner, setiap pemegang aksi bisa membaca modulnya, dan tidak ada izin kitchen yang butuh faktor kedua;
+  - `token_test.go`: hanya `aal2` yang dihitung sebagai faktor kedua;
   - `cmd/api/permissions_test.go`: setiap RPC dari descriptor hasil generate terdaftar, dan registry cocok dengan perannya;
-  - `cmd/api/permissions_integration_test.go`: setiap RPC lewat HTTP tanpa login, tanpa peran, dan dengan setiap peran, serta izin yang diminta service;
+  - `cmd/api/permissions_integration_test.go`: setiap RPC lewat HTTP tanpa login, tanpa peran, dan dengan setiap peran (`aal1` dan `aal2`), serta izin yang diminta service;
   - `internal/archtest` `TestArch_OnlyIdentityLooksAtRoles`: tidak ada pemeriksaan peran di luar modul ini.
 - `staff_integration_test.go` (service, Postgres):
   - undang dan terima;
@@ -113,8 +115,12 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
    - Handler yang mem-parse tanggal atau enum sebelum service dipanggil menjawab `invalid_argument` lebih dulu. Beri RPC itu isi permintaan (`body`) yang lolos parsing.
 4. **`staff.invite` dan `staff.update` setara dengan kuasa owner.** Keduanya bisa memberi peran apa pun, termasuk `owner`, juga ke diri sendiri. Sebelum memberikannya ke peran selain owner, batasi dulu peran yang boleh diberikan. Alasan audit "Pengundang bukan owner lagi" juga hanya benar selama cuma owner yang memegang `staff.invite`.
 
+5. **`aal2` tidak membuktikan siapa pemilik faktornya.** Akun tanpa faktor bisa didaftari faktor pertama hanya dengan kata sandi, dan Go tidak bisa melihat apakah sebuah akun sudah punya faktor. Perlindungannya mulai saat owner mendaftarkan faktornya, jadi itu dilakukan sebelum go-live dan segera setelah owner baru bergabung (§8).
+6. **`Can` menjawab untuk sesi, bukan untuk peran.** `Can(Principal{Roles: …})` tanpa `MFA` selalu salah untuk izin yang butuh faktor kedua. Untuk menilai sebuah peran, misalnya apakah peran barunya masih boleh mengundang, pakai `roleHolds`.
+
 ## Changelog
 
+- 2026-12-30 · #116 · Faktor kedua untuk uang dan staf: klaim `aal` masuk `Principal.MFA`, `ownerWithMFA` di registry, `ErrMFARequired` dengan detail `mfa_required`; semua RPC diuji dengan `aal1` dan `aal2` (#106, ADR 0007).
 - 2026-12-24 · #103 · Registry izin: `permissions.go` (`Can`, `Authorize`) menggantikan `authorize` di tujuh modul dan pemeriksaan owner di `StaffService` dan `media`; `RequireRole` menjadi `RequirePermission`; `Principal.HasRole` dihapus; test untuk semua RPC (M5.11, #102, ADR 0006). Siapa boleh apa tidak berubah.
 - 2026-12-17 · #81 · Repo memakai `db.Conn(ctx)`, jadi ikut transaksi pemanggil dan tidak mengambil koneksi kedua (#80).
 - 2026-12-03 · #69 · `AuthInterceptor.RequireRole`: token dan peran owner diperiksa sebelum body upload foto dibaca (celah API 5, ADR 0002).

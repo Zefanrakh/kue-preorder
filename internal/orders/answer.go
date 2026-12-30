@@ -161,8 +161,8 @@ func (c *Checkout) AnswerMove(ctx context.Context, code string, accept bool, see
 }
 
 // RecordAnswer records an answer the customer gave the shop, such as on
-// WhatsApp. note says how, for the audit entry. Owner only: a declined move
-// is money to give back. seen is the new pickup time the customer answered
+// WhatsApp. note says how, for the audit entry. Owner only, with a
+// second factor: a declined move is money to give back. seen is the new pickup time the customer answered
 // about.
 func (a *Admin) RecordAnswer(ctx context.Context, code string, accept bool, seen time.Time, note string) (Order, error) {
 	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionRecordAnswer)

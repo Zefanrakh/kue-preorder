@@ -69,6 +69,11 @@ Peran: `owner` dan `kitchen`. Dipasang di HP sebagai PWA. Takaran gaya: sedikit 
   - Akun tanpa peran staf → "Akun ini bukan akun staf toko."
   - Salah kata sandi → pesan dari Supabase.
   - Lupa kata sandi → "Hubungi pemilik toko." Reset lewat email menunggu SMTP sendiri (§8).
+- **Faktor kedua, owner saja** (§8, ADR 0007):
+  - Owner yang sudah punya faktor diminta kode 6 digit setelah kata sandi (`supabase.auth.mfa`).
+  - Owner yang belum punya diminta mendaftarkannya sebelum melakukan hal lain.
+  - Jawaban `PermissionDenied` dengan `reason` `mfa_required` dari RPC mana pun membuka permintaan kode, lalu permintaannya dikirim ulang.
+  - Ibu tidak pernah diminta kode.
 - **Tautan undangan** (`/staf/gabung#<token>`, dikirim owner dari C8):
   - Tampil form daftar (email dan kata sandi) dengan pilihan "Sudah punya akun? Masuk".
   - Setelah masuk, web memanggil `StaffService.AcceptStaffInvite`.

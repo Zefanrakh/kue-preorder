@@ -55,7 +55,7 @@ func TestShopProfile(t *testing.T) {
 	// too, and records the new time.
 	later := now.Add(time.Hour)
 	bossLater := catalog.NewService(postgres.NewRepository(d), principals{p: identity.Principal{
-		AuthUserID: uuid.New(), TenantID: tenant, Roles: []identity.Role{identity.RoleOwner},
+		AuthUserID: uuid.New(), TenantID: tenant, Roles: []identity.Role{identity.RoleOwner}, MFA: true,
 	}}, photos{d}, d, clock.NewFake(later))
 	again, err := bossLater.UpdateShopProfile(ctx, catalog.ShopProfileInput{Story: "Cerita baru."})
 	noErr(t, err)

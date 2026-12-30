@@ -98,15 +98,17 @@ func (s *server) lastMethod() string {
 	return s.methods[len(s.methods)-1]
 }
 
-// as returns a client signed in as a new user holding roles; with no roles,
-// a user who is not staff.
+// as returns a client signed in, with a second factor, as a new user holding
+// roles; with no roles, a user who is not staff.
 func (s *server) as(t *testing.T, roles ...identity.Role) catalogv1connect.CatalogAdminServiceClient {
 	t.Helper()
 	user := uuid.New()
 	if len(roles) > 0 {
 		s.roles.Grant(dbtest.DefaultTenantID, user, roles...)
 	}
-	return s.withAuthorization("Bearer " + s.issuer.Sign(t, identitytest.Claims(user, now)))
+	claims := identitytest.Claims(user, now)
+	claims["aal"] = "aal2"
+	return s.withAuthorization("Bearer " + s.issuer.Sign(t, claims))
 }
 
 func (s *server) withAuthorization(value string) catalogv1connect.CatalogAdminServiceClient {

@@ -99,7 +99,8 @@ func (i *TokenIssuer) Sign(t *testing.T, claims jwt.Claims) string {
 	return signed
 }
 
-// Claims returns the claims of a valid access token for user issued at now.
+// Claims returns the claims of a valid access token for user issued at now,
+// signed in without a second factor: set "aal" to "aal2" for one with it.
 // Tests change them to build invalid tokens.
 func Claims(user uuid.UUID, now time.Time) jwt.MapClaims {
 	return jwt.MapClaims{
@@ -109,6 +110,7 @@ func Claims(user uuid.UUID, now time.Time) jwt.MapClaims {
 		"role":         "authenticated",
 		"email":        "user@example.com",
 		"is_anonymous": false,
+		"aal":          "aal1",
 		"iat":          now.Unix(),
 		"exp":          now.Add(time.Hour).Unix(),
 	}

@@ -36,7 +36,7 @@ func (s *Service) Principal(ctx context.Context) (Principal, error) {
 	if err != nil {
 		return Principal{}, fmt.Errorf("list staff roles of %s: %w", user.ID, err)
 	}
-	p := Principal{AuthUserID: user.ID, TenantID: tenantID, Roles: roles}
+	p := Principal{AuthUserID: user.ID, TenantID: tenantID, Roles: roles, MFA: user.MFA}
 
 	customerID, err := s.repo.FindCustomerID(ctx, tenantID, user.ID)
 	switch {

@@ -51,7 +51,7 @@ func newStaffEnv(t *testing.T, d *db.DB, tenant uuid.UUID) *staffEnv {
 
 // as signs ctx in as user with email ("" for a WhatsApp sign-in).
 func as(ctx context.Context, user uuid.UUID, email string) context.Context {
-	return identity.WithAuthUser(ctx, identity.AuthUser{ID: user, Email: email})
+	return identity.WithAuthUser(ctx, identity.AuthUser{ID: user, Email: email, MFA: true})
 }
 
 // addStaff makes a staff member directly, as the README's SQL does.
@@ -404,6 +404,24 @@ func TestStaff_SetRoleLeavesOneRole(t *testing.T) {
 	noErr(t, err)
 	if !slices.Equal(m.Roles, []identity.Role{identity.RoleKitchen}) || !slices.Equal(e.roles(both), m.Roles) {
 		t.Errorf("SetRole(kitchen) = %+v, roles %v; want only kitchen", m, e.roles(both))
+	}
+}
+
+// Someone who stays owner keeps the invites they made: whether a role may
+// invite does not depend on how its holder signed in.
+func TestStaff_SetRoleToOwnerKeepsTheirInvites(t *testing.T) {
+	d := dbtest.New(t)
+	e := newStaffEnv(t, d, dbtest.DefaultTenantID)
+	boss, both := e.addStaff("", identity.RoleOwner), uuid.New()
+	dbtest.AddStaff(t, d, e.tenant, both, "owner")
+	dbtest.AddStaff(t, d, e.tenant, both, "kitchen")
+	made := e.invite(as(t.Context(), both, ""), "ibu@contoh.com", identity.RoleKitchen)
+
+	_, err := e.svc.SetRole(as(t.Context(), boss, ""), both, identity.RoleOwner)
+	noErr(t, err)
+
+	if _, err := e.svc.Accept(as(t.Context(), uuid.New(), "ibu@contoh.com"), made.Token); err != nil {
+		t.Errorf("accepting the invite of someone still owner: error = %v, want nil", err)
 	}
 }
 

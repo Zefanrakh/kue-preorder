@@ -59,6 +59,19 @@ func TestPrincipal_StaffMember(t *testing.T) {
 	}
 }
 
+// How they signed in reaches the services, which refuse some of what a
+// password alone may do.
+func TestPrincipal_CarriesTheSecondFactor(t *testing.T) {
+	tenant, user := uuid.New(), uuid.New()
+	svc := newService(t, tenant, identitytest.NewRepository(tenant))
+	for _, mfa := range []bool{true, false} {
+		p, err := svc.Principal(identity.WithAuthUser(t.Context(), identity.AuthUser{ID: user, MFA: mfa}))
+		if err != nil || p.MFA != mfa {
+			t.Errorf("signed in with a second factor %v: MFA = %v, error %v", mfa, p.MFA, err)
+		}
+	}
+}
+
 func TestPrincipal_Customer(t *testing.T) {
 	tenant, user := uuid.New(), uuid.New()
 	repo := identitytest.NewRepository(tenant)

@@ -106,6 +106,68 @@ from auth.users u
 where u.id = m.auth_user_id and m.email = '';
 ```
 
+### Faktor kedua untuk owner
+
+Mengubah uang dan staf butuh kode dari aplikasi autentikator (§8 `docs/architecture.md`, ADR 0007). Lakukan **segera setelah akun owner dibuat, sebelum go-live**: selama akun itu belum punya faktor, siapa pun yang tahu kata sandinya bisa mendaftarkan HP-nya sendiri.
+
+1. Di dashboard Supabase, Authentication → Multi-Factor, pastikan TOTP menyala. Kerjakan langkah berikutnya **sebelum** CAPTCHA dinyalakan di Supabase (#107), karena perintah di bawah tidak bisa mengirim token CAPTCHA.
+2. Siapkan aplikasi autentikator di HP owner, misalnya Google Authenticator.
+3. Sampai layar CMS-nya ada, daftarkan lewat PowerShell. Tempel blok ini dulu. Kunci API yang dipakai adalah kunci publik (`sb_publishable_…` atau anon), bukan secret key:
+
+```powershell
+$url = 'https://<ref-project>.supabase.co/auth/v1'
+$api = @{ apikey = '<kunci publik>' }
+
+function Send-Auth($path, $body, $headers) {
+    $ErrorActionPreference = 'Stop'
+    Invoke-RestMethod "$url/$path" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ($body | ConvertTo-Json)
+}
+
+function Connect-Owner {
+    $ErrorActionPreference = 'Stop'
+    $owner = Get-Credential -Message 'Email dan kata sandi owner'
+    $session = Send-Auth 'token?grant_type=password' @{ email = $owner.UserName; password = $owner.GetNetworkCredential().Password } $api
+    $api + @{ Authorization = "Bearer $($session.access_token)" }
+}
+
+function Add-OwnerFactor($auth, $name) {
+    $ErrorActionPreference = 'Stop'
+    $factor = Send-Auth 'factors' @{ factor_type = 'totp'; friendly_name = $name } $auth
+    Write-Host "Masukkan kunci ini di aplikasi autentikator: $($factor.totp.secret)"
+    $session = $null
+    while (-not $session) {
+        $challenge = Send-Auth "factors/$($factor.id)/challenge" @{} $auth
+        $code = Read-Host 'Kode 6 digit'
+        try { $session = Send-Auth "factors/$($factor.id)/verify" @{ challenge_id = $challenge.id; code = $code } $auth }
+        catch { Write-Host "BELUM terdaftar: $_ Coba lagi dengan kode yang baru, atau Ctrl+C untuk berhenti." }
+    }
+    Write-Host "Terdaftar: $name"
+    $api + @{ Authorization = "Bearer $($session.access_token)" }
+}
+```
+
+4. Masuk, lalu daftarkan HP owner. Jalankan satu per satu. Selesai kalau tertulis `Terdaftar: HP owner`:
+
+```powershell
+$auth = Connect-Owner
+```
+
+```powershell
+$auth = Add-OwnerFactor $auth 'HP owner'
+```
+
+   Kalau berhenti di tengah jalan (Ctrl+C), ulangi dengan nama lain, misalnya `'HP owner 2'`. Supabase masih menyimpan nama yang belum selesai dan menolaknya.
+
+5. Daftarkan juga perangkat cadangan, karena Supabase tidak punya kode pemulihan:
+
+```powershell
+$auth = Add-OwnerFactor $auth 'Perangkat cadangan'
+```
+
+6. Tutup jendela PowerShell itu, karena kuncinya tampil di layar.
+
+Kalau semua perangkat hilang: di dashboard, Authentication → Users, buka akunnya, **Remove MFA factors**, lalu daftarkan lagi saat itu juga.
+
 ## Storage
 
 Foto produk dan foto bukti pembayaran disimpan di Supabase Storage lewat API Go (§9.10 `docs/architecture.md`, ADR 0002). Siapkan sekali per project, di dashboard Supabase:

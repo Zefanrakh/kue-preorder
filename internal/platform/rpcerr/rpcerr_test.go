@@ -94,6 +94,28 @@ func TestWrap_LogsTheRefusedPermission(t *testing.T) {
 	}
 }
 
+// A role that would do, signed in too weakly, is told what to do next: the
+// client acts on the reason. The permission stays in the log.
+func TestWrap_DeniedCarriesItsReason(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+
+	err := rpcerr.Wrap(t.Context(), logger, fmt.Errorf("%w: needs orders.cancel",
+		&apperr.DeniedError{Reason: "mfa_required", Message: "Masukkan kode dulu."}), nil)
+
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) || cerr.Code() != connect.CodePermissionDenied || cerr.Message() != "Masukkan kode dulu." || len(cerr.Details()) != 1 {
+		t.Fatalf("error = %v, want PermissionDenied with the message and one detail", err)
+	}
+	v, _ := cerr.Details()[0].Value()
+	if p, ok := v.(*validationv1.Precondition); !ok || p.GetReason() != "mfa_required" {
+		t.Errorf("detail = %v, want the reason", v)
+	}
+	if !strings.Contains(logs.String(), `"level":"INFO"`) || !strings.Contains(logs.String(), "needs orders.cancel") {
+		t.Errorf("log = %s, want the permission at INFO", logs.String())
+	}
+}
+
 // A dependency that is down hides its detail from the client too, and is
 // logged at ERROR so someone looks.
 func TestWrap_UnavailableIsLoggedAndHidden(t *testing.T) {

@@ -23,6 +23,7 @@ func Wrap(ctx context.Context, logger *slog.Logger, err error, rename map[string
 	var (
 		invalid      *apperr.ValidationError
 		precondition *apperr.PreconditionError
+		denied       *apperr.DeniedError
 	)
 	switch {
 	case errors.As(err, &invalid):
@@ -43,12 +44,10 @@ func Wrap(ctx context.Context, logger *slog.Logger, err error, rename map[string
 		}
 		return cerr
 	case errors.As(err, &precondition):
-		cerr := connect.NewError(connect.CodeFailedPrecondition, errors.New(precondition.Message))
-		detail := &validationv1.Precondition{Reason: precondition.Reason, Message: precondition.Message}
-		if detail, derr := connect.NewErrorDetail(detail); derr == nil {
-			cerr.AddDetail(detail)
-		}
-		return cerr
+		return withReason(connect.CodeFailedPrecondition, precondition.Reason, precondition.Message)
+	case errors.As(err, &denied):
+		logger.InfoContext(ctx, "permission denied", slog.Any("error", err))
+		return withReason(connect.CodePermissionDenied, denied.Reason, denied.Message)
 	case errors.Is(err, apperr.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, errors.New("not found"))
 	case errors.Is(err, apperr.ErrForbidden):
@@ -69,6 +68,15 @@ func Wrap(ctx context.Context, logger *slog.Logger, err error, rename map[string
 		logger.ErrorContext(ctx, "request failed", slog.Any("error", err))
 		return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 	}
+}
+
+// withReason is an error the client acts on: a stable reason, and what to do.
+func withReason(code connect.Code, reason, message string) error {
+	cerr := connect.NewError(code, errors.New(message))
+	if detail, err := connect.NewErrorDetail(&validationv1.Precondition{Reason: reason, Message: message}); err == nil {
+		cerr.AddDetail(detail)
+	}
+	return cerr
 }
 
 // IDs parses the UUID fields of one request, collecting every malformed one

@@ -14,7 +14,15 @@ import (
 // Which role holds which permission is tested per RPC in
 // cmd/api/permissions_test.go; here are the rules of the registry itself.
 
+// holding is someone with roles who signed in with a second factor.
 func holding(roles ...identity.Role) identity.Principal {
+	p := withPassword(roles...)
+	p.MFA = true
+	return p
+}
+
+// withPassword is someone with roles who signed in with a password alone.
+func withPassword(roles ...identity.Role) identity.Principal {
 	return identity.Principal{AuthUserID: uuid.New(), TenantID: uuid.New(), Roles: roles}
 }
 
@@ -30,6 +38,8 @@ func TestCan(t *testing.T) {
 		{"kitchen may not", holding(identity.RoleKitchen), identity.ModuleOrders, identity.ActionCancel, false},
 		{"kitchen reads orders", holding(identity.RoleKitchen), identity.ModuleOrders, identity.ActionRead, true},
 		{"one of two roles is enough", holding(identity.RoleKitchen, identity.RoleOwner), identity.ModuleOrders, identity.ActionCancel, true},
+		{"owner on a password alone cancels", withPassword(identity.RoleOwner), identity.ModuleOrders, identity.ActionCancel, false},
+		{"owner on a password alone reads orders", withPassword(identity.RoleOwner), identity.ModuleOrders, identity.ActionRead, true},
 		{"no role", holding(), identity.ModuleOrders, identity.ActionRead, false},
 		{"nobody", identity.Principal{}, identity.ModuleOrders, identity.ActionRead, false},
 		{"unknown role", holding("admin"), identity.ModuleOrders, identity.ActionRead, false},
@@ -61,6 +71,10 @@ func TestPermissions_Rules(t *testing.T) {
 		if !identity.Can(holding(identity.RoleOwner), p.Module, p.Action) {
 			t.Errorf("the owner may not %s", p)
 		}
+		// ibu's PWA stays a password away: nothing of the kitchen's asks for more.
+		if k := identity.RoleKitchen; identity.Can(holding(k), p.Module, p.Action) != identity.Can(withPassword(k), p.Module, p.Action) {
+			t.Errorf("the kitchen needs a second factor to %s", p)
+		}
 		for _, role := range identity.Roles {
 			who := holding(role)
 			if p.Module != identity.ModulePhotos && identity.Can(who, p.Module, p.Action) && !identity.Can(who, p.Module, identity.ActionRead) {
@@ -88,17 +102,23 @@ func TestAuthorize(t *testing.T) {
 		name string
 		who  caller
 		want error
+		mfa  bool // told to bring a second factor
 	}{
-		{"not signed in", caller{err: identity.ErrUnauthenticated}, identity.ErrUnauthenticated},
-		{"role lookup failing", caller{err: down}, down},
-		{"kitchen", caller{p: holding(identity.RoleKitchen)}, identity.ErrForbidden},
-		{"customer", caller{p: holding()}, identity.ErrForbidden},
+		{"not signed in", caller{err: identity.ErrUnauthenticated}, identity.ErrUnauthenticated, false},
+		{"role lookup failing", caller{err: down}, down, false},
+		{"owner on a password alone", caller{p: withPassword(identity.RoleOwner)}, identity.ErrForbidden, true},
+		{"kitchen", caller{p: holding(identity.RoleKitchen)}, identity.ErrForbidden, false},
+		{"kitchen on a password alone", caller{p: withPassword(identity.RoleKitchen)}, identity.ErrForbidden, false},
+		{"customer", caller{p: withPassword()}, identity.ErrForbidden, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := identity.Authorize(t.Context(), tt.who, identity.ModuleStaff, identity.ActionRead)
 			if !errors.Is(err, tt.want) || p.TenantID != uuid.Nil {
 				t.Errorf("Authorize() = %v, %v, want no principal and %v", p, err, tt.want)
+			}
+			if got := errors.Is(err, identity.ErrMFARequired); got != tt.mfa {
+				t.Errorf("asked for a second factor: %v, want %v", got, tt.mfa)
 			}
 			if errors.Is(tt.want, identity.ErrForbidden) && !strings.HasSuffix(err.Error(), "needs staff.read") {
 				t.Errorf("error = %q, want the permission named", err)

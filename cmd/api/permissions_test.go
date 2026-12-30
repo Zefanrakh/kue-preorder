@@ -45,6 +45,8 @@ type rpcAccess struct {
 	// here instead of asked from the registry, so a change of who may do what
 	// shows in this table too.
 	roles []identity.Role
+	// mfa is whether those roles need a second factor for it (§8).
+	mfa bool
 	// body is a JSON request that gets past the handler's own parsing, such
 	// as of dates, which runs before authorization; "" sends an empty one.
 	body string
@@ -73,7 +75,7 @@ var access = map[string]rpcAccess{
 	catalogv1connect.CatalogAdminServiceListVariantsProcedure:              {needs: may(identity.ModuleVariants, identity.ActionRead), roles: everyStaff},
 	catalogv1connect.CatalogAdminServiceCreateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionCreate), roles: ownerOnly},
 	catalogv1connect.CatalogAdminServiceUpdateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionUpdate), roles: ownerOnly},
-	catalogv1connect.CatalogAdminServiceChangeVariantPriceProcedure:        {needs: may(identity.ModuleVariants, identity.ActionChangePrice), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceChangeVariantPriceProcedure:        {needs: may(identity.ModuleVariants, identity.ActionChangePrice), roles: ownerOnly, mfa: true},
 	catalogv1connect.CatalogAdminServiceListComponentsProcedure:            {needs: may(identity.ModuleComponents, identity.ActionRead), roles: everyStaff},
 	catalogv1connect.CatalogAdminServiceCreateComponentProcedure:           {needs: may(identity.ModuleComponents, identity.ActionCreate), roles: everyStaff},
 	catalogv1connect.CatalogAdminServiceUpdateComponentProcedure:           {needs: may(identity.ModuleComponents, identity.ActionUpdate), roles: everyStaff},
@@ -132,14 +134,14 @@ var access = map[string]rpcAccess{
 	ordersv1connect.OrderAdminServiceGetOrderProcedure:               {needs: may(identity.ModuleOrders, identity.ActionRead), roles: everyStaff},
 	ordersv1connect.OrderAdminServiceGetPaymentProofUrlProcedure:     {needs: may(identity.ModuleOrders, identity.ActionRead), roles: everyStaff},
 	ordersv1connect.OrderAdminServiceAdvanceOrderProcedure:           {needs: may(identity.ModuleOrders, identity.ActionAdvance), roles: everyStaff},
-	ordersv1connect.OrderAdminServiceRecordManualPaymentProcedure:    {needs: may(identity.ModuleOrders, identity.ActionRecordPayment), roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceCancelOrderProcedure:            {needs: may(identity.ModuleOrders, identity.ActionCancel), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceRecordManualPaymentProcedure:    {needs: may(identity.ModuleOrders, identity.ActionRecordPayment), roles: ownerOnly, mfa: true},
+	ordersv1connect.OrderAdminServiceCancelOrderProcedure:            {needs: may(identity.ModuleOrders, identity.ActionCancel), roles: ownerOnly, mfa: true},
 	ordersv1connect.OrderAdminServicePreviewRescheduleProcedure:      {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
 	ordersv1connect.OrderAdminServiceRescheduleOrdersProcedure:       {needs: may(identity.ModuleReschedules, identity.ActionCreate), roles: ownerOnly},
 	ordersv1connect.OrderAdminServiceGetRescheduleMessagesProcedure:  {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {needs: may(identity.ModuleReschedules, identity.ActionRecordAnswer), roles: ownerOnly, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
+	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {needs: may(identity.ModuleReschedules, identity.ActionRecordAnswer), roles: ownerOnly, mfa: true, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
 	ordersv1connect.OrderAdminServiceListRefundsOwedProcedure:        {needs: may(identity.ModuleRefunds, identity.ActionRead), roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRecordRefundProcedure:           {needs: may(identity.ModuleRefunds, identity.ActionRecord), roles: ownerOnly},
+	ordersv1connect.OrderAdminServiceRecordRefundProcedure:           {needs: may(identity.ModuleRefunds, identity.ActionRecord), roles: ownerOnly, mfa: true},
 
 	ordersv1connect.CheckoutServiceQuoteOrderProcedure: {audience: public},
 	ordersv1connect.CustomerOrderServicePlaceOrderProcedure: {
@@ -151,18 +153,18 @@ var access = map[string]rpcAccess{
 	ordersv1connect.CustomerOrderServiceAnswerRescheduleProcedure: {audience: signedIn, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
 
 	paymentsv1connect.PaymentSettingsServiceGetPaymentSettingsProcedure:  {needs: may(identity.ModulePaymentSettings, identity.ActionRead), roles: everyStaff},
-	paymentsv1connect.PaymentSettingsServiceUpdatePaymentPolicyProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
-	paymentsv1connect.PaymentSettingsServiceUpdatePaymentMethodProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
-	paymentsv1connect.PaymentSettingsServiceResetPaymentMethodProcedure:  {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly},
+	paymentsv1connect.PaymentSettingsServiceUpdatePaymentPolicyProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly, mfa: true},
+	paymentsv1connect.PaymentSettingsServiceUpdatePaymentMethodProcedure: {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly, mfa: true},
+	paymentsv1connect.PaymentSettingsServiceResetPaymentMethodProcedure:  {needs: may(identity.ModulePaymentSettings, identity.ActionUpdate), roles: ownerOnly, mfa: true},
 
 	mediav1connect.MediaServiceUploadImageProcedure: {needs: may(identity.ModulePhotos, identity.ActionCreate), roles: ownerOnly},
 
 	identityv1connect.IdentityServiceWhoAmIProcedure:         {audience: signedIn},
-	identityv1connect.StaffServiceListStaffProcedure:         {needs: may(identity.ModuleStaff, identity.ActionRead), roles: ownerOnly},
-	identityv1connect.StaffServiceInviteStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly},
-	identityv1connect.StaffServiceRevokeStaffInviteProcedure: {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly},
-	identityv1connect.StaffServiceSetStaffRoleProcedure:      {needs: may(identity.ModuleStaff, identity.ActionUpdate), roles: ownerOnly},
-	identityv1connect.StaffServiceRemoveStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionDelete), roles: ownerOnly},
+	identityv1connect.StaffServiceListStaffProcedure:         {needs: may(identity.ModuleStaff, identity.ActionRead), roles: ownerOnly, mfa: true},
+	identityv1connect.StaffServiceInviteStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly, mfa: true},
+	identityv1connect.StaffServiceRevokeStaffInviteProcedure: {needs: may(identity.ModuleStaff, identity.ActionInvite), roles: ownerOnly, mfa: true},
+	identityv1connect.StaffServiceSetStaffRoleProcedure:      {needs: may(identity.ModuleStaff, identity.ActionUpdate), roles: ownerOnly, mfa: true},
+	identityv1connect.StaffServiceRemoveStaffProcedure:       {needs: may(identity.ModuleStaff, identity.ActionDelete), roles: ownerOnly, mfa: true},
 	identityv1connect.StaffServiceAcceptStaffInviteProcedure: {audience: signedIn},
 }
 
@@ -202,14 +204,15 @@ func TestAccess_ListsEveryRPC(t *testing.T) {
 		if !slices.Contains(served, procedure) {
 			t.Errorf("%s is in access but not in the generated descriptors", procedure)
 		}
-		if (a.audience == staffOnly) != (len(a.roles) > 0) || (a.audience == staffOnly) != (a.needs != identity.Permission{}) {
-			t.Errorf("%s: only a staffOnly RPC needs a permission and lists roles, and it lists at least one", procedure)
+		if (a.audience == staffOnly) != (len(a.roles) > 0) || (a.audience == staffOnly) != (a.needs != identity.Permission{}) || (a.mfa && a.audience != staffOnly) {
+			t.Errorf("%s: only a staffOnly RPC needs a permission, lists roles or asks for a second factor, and it lists at least one role", procedure)
 		}
 	}
 }
 
 // The registry gives every permission to the roles in access and to nobody
-// else, and holds no permission that no RPC needs.
+// else, asks for a second factor where access says so and nowhere else, and
+// holds no permission that no RPC needs.
 func TestAccess_MatchesTheRegistry(t *testing.T) {
 	needed := map[identity.Permission]bool{}
 	for _, procedure := range slices.Sorted(maps.Keys(access)) {
@@ -219,9 +222,11 @@ func TestAccess_MatchesTheRegistry(t *testing.T) {
 		}
 		needed[a.needs] = true
 		for _, role := range identity.Roles {
-			p := identity.Principal{Roles: []identity.Role{role}}
-			if got, want := identity.Can(p, a.needs.Module, a.needs.Action), slices.Contains(a.roles, role); got != want {
-				t.Errorf("%s needs %s: Can(%s) = %v, want %v", procedure, a.needs, role, got, want)
+			for _, mfa := range []bool{false, true} {
+				p := identity.Principal{Roles: []identity.Role{role}, MFA: mfa}
+				if got, want := identity.Can(p, a.needs.Module, a.needs.Action), slices.Contains(a.roles, role) && (mfa || !a.mfa); got != want {
+					t.Errorf("%s needs %s: Can(%s, second factor %v) = %v, want %v", procedure, a.needs, role, mfa, got, want)
+				}
 			}
 		}
 	}
