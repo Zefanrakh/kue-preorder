@@ -33,8 +33,8 @@ var (
 	// ErrUnauthenticated means the request carries no verified user. It is
 	// the shared apperr.ErrUnauthenticated, which every module maps alike.
 	ErrUnauthenticated = apperr.ErrUnauthenticated
-	// ErrForbidden means the caller's role may not do this. It is the shared
-	// apperr.ErrForbidden.
+	// ErrForbidden means the caller may not do this. It is the shared
+	// apperr.ErrForbidden; ErrMFARequired is one too.
 	ErrForbidden = apperr.ErrForbidden
 	// ErrInvalidToken means an access token failed verification.
 	ErrInvalidToken = errors.New("invalid access token")
@@ -52,6 +52,8 @@ type AuthUser struct {
 	// Phone is the number the user proved with an OTP, in E.164 (+62...);
 	// empty for a user who signed in another way (§8).
 	Phone string
+	// MFA is true when the session passed a second factor (aal2, §8).
+	MFA bool
 }
 
 // Customer is a signed-in customer's record in a tenant.
@@ -75,6 +77,13 @@ var ErrPhoneRequired = &apperr.PreconditionError{
 	Message: "Masuk dengan nomor WhatsApp dulu untuk memesan.",
 }
 
+// ErrMFARequired refuses an action that needs a second factor to someone whose
+// role allows it but who signed in with a password alone (§8, ADR 0007).
+var ErrMFARequired = &apperr.DeniedError{
+	Reason:  "mfa_required",
+	Message: "Masukkan kode dari aplikasi autentikator dulu, lalu ulangi.",
+}
+
 // Principal is the caller of a request as the shop sees them.
 type Principal struct {
 	AuthUserID uuid.UUID
@@ -83,6 +92,8 @@ type Principal struct {
 	Roles []Role
 	// CustomerID is nil until the user has a customer record in TenantID.
 	CustomerID *uuid.UUID
+	// MFA is true when they signed in with a second factor.
+	MFA bool
 }
 
 type authUserKey struct{}

@@ -41,7 +41,7 @@ func wib(day, hour, minute int) time.Time {
 type ownerOf uuid.UUID
 
 func (o ownerOf) Principal(context.Context) (identity.Principal, error) {
-	return identity.Principal{AuthUserID: uuid.New(), TenantID: uuid.UUID(o), Roles: []identity.Role{identity.RoleOwner}}, nil
+	return identity.Principal{AuthUserID: uuid.New(), TenantID: uuid.UUID(o), Roles: []identity.Role{identity.RoleOwner}, MFA: true}, nil
 }
 
 // wired is the API exactly as serve wires it, over a fresh database
@@ -65,11 +65,15 @@ func wiredCheckout(t *testing.T, opts ...connect.ClientOption) (ordersv1connect.
 }
 
 // bearer signs a token for user, valid for an hour from the wired clock's
-// now; with a phone, as after a WhatsApp sign-in.
+// now: with a phone a customer after a WhatsApp sign-in, without one staff
+// who signed in with their second factor.
 func (w *wired) bearer(t *testing.T, user uuid.UUID, phone string) connect.ClientOption {
 	t.Helper()
 	claims := identitytest.Claims(user, w.clock.Now())
 	claims["phone"] = phone
+	if phone == "" {
+		claims["aal"] = "aal2"
+	}
 	token := w.issuer.Sign(t, claims)
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {

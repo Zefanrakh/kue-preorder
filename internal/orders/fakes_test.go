@@ -388,7 +388,7 @@ func (f *fakeCustomers) Principal(context.Context) (identity.Principal, error) {
 	if user == uuid.Nil {
 		user = uuid.New()
 	}
-	p := identity.Principal{AuthUserID: user, TenantID: tenant, Roles: f.roles}
+	p := identity.Principal{AuthUserID: user, TenantID: tenant, Roles: f.roles, MFA: true}
 	if f.customer.ID != uuid.Nil {
 		p.CustomerID = &f.customer.ID
 	}

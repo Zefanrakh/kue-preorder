@@ -25,7 +25,7 @@ import (
 type owner struct{}
 
 func (owner) Principal(context.Context) (identity.Principal, error) {
-	return identity.Principal{AuthUserID: uuid.New(), TenantID: dbtest.DefaultTenantID, Roles: []identity.Role{identity.RoleOwner}}, nil
+	return identity.Principal{AuthUserID: uuid.New(), TenantID: dbtest.DefaultTenantID, Roles: []identity.Role{identity.RoleOwner}, MFA: true}, nil
 }
 
 // Five orders of Thursday move to Saturday in one action (§23): both

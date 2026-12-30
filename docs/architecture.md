@@ -220,6 +220,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
   | `ValidationError` dengan `Conflict` (slug/SKU/nama sudah dipakai) | `AlreadyExists` | `FieldErrors` |
   | `ErrNotFound` (termasuk record tenant lain) | `NotFound` | — |
   | `ErrForbidden` | `PermissionDenied` | — |
+  | `identity.ErrMFARequired` (`apperr.DeniedError`: perannya boleh, tetapi masuknya tanpa faktor kedua, §8) | `PermissionDenied` | `Precondition` dengan `reason` `mfa_required`. Client meminta kode autentikator, lalu mengirim ulang permintaannya |
   | `identity.ErrUnauthenticated` | `Unauthenticated` | — |
   | `apperr.PreconditionError` (permintaan benar, tapi ada yang harus terjadi dulu) | `FailedPrecondition` | `kuepreorder.validation.v1.Precondition`: `reason` yang stabil untuk client (`phone_required`, `too_many_unpaid`) dan `message` bahasa Indonesia |
   | `apperr.ErrUnavailable` (layanan yang dibutuhkan sedang mati atau belum disetel, misalnya Storage) | `Unavailable` | Pesan generik: coba lagi nanti. Detailnya di log ERROR (dan Sentry), karena seseorang perlu melihatnya |
@@ -313,10 +314,24 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 3. Atur panjang minimal kata sandi (Authentication → Policies), misalnya 8.
 4. Lupa kata sandi lewat email baru bisa setelah SMTP terpasang. Sebelum itu, owner mencabut akses staf itu lalu mengundangnya lagi dengan email lain.
 
+**Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007):
+- Aksi yang mengubah uang dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah.
+- Supabase menulis tingkat sesi di klaim `aal`: `aal1` setelah kata sandi atau OTP WhatsApp, `aal2` setelah kode diverifikasi. Go hanya menerima `aal2`. Token tanpa klaim itu dianggap satu faktor.
+- Kode diminta sekali setiap kali masuk, bukan setiap aksi: sesinya tetap `aal2` saat tokennya diperbarui, sampai owner keluar.
+- Tanpa faktor kedua, owner mendapat `PermissionDenied` dengan `reason` `mfa_required` (§7). Kitchen dan pelanggan tidak pernah mendapat alasan itu, dan tidak ada aksi dapur yang memintanya.
+
+**Mengaktifkan faktor kedua** (pekerjaan pemilik, **sebelum go-live**):
+1. Di dashboard Supabase, Authentication → Multi-Factor, pastikan **TOTP** menyala untuk pendaftaran dan verifikasi (bawaannya menyala, gratis). MFA lewat telepon tidak dipakai dan berbayar.
+2. Daftarkan faktor owner. Layarnya menyusul di CMS (M5); sebelum itu lewat perintah di README "Faktor kedua untuk owner".
+   - **Lakukan segera setelah akun owner dibuat.** Akun yang belum punya faktor bisa didaftari faktor pertama hanya dengan kata sandi, jadi pencuri kata sandi yang lebih cepat bisa mendaftarkan HP-nya sendiri. Setelah satu faktor terverifikasi, menambah atau menghapus faktor butuh `aal2`.
+   - Hal yang sama berlaku untuk setiap owner baru, segera setelah ia menerima undangannya.
+3. Daftarkan juga perangkat kedua sebagai cadangan. Supabase tidak menyediakan kode pemulihan untuk pengguna aplikasi.
+4. Kalau semua perangkat hilang: di dashboard, Authentication → Users, buka akunnya, lalu **Remove MFA factors**, dan daftarkan faktor baru saat itu juga. Akun dashboard Supabase karena itu juga harus memakai MFA.
+
 **Verifikasi token** (`internal/identity`):
 - Kunci publik diambil dari `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, di-refresh tiap jam. Token dengan `kid` baru (rotasi key) memicu refresh paling sering sekali per menit; refresh itu diberi waktu hingga 5 detik, dan `kid` tak dikenal berikutnya di menit yang sama langsung ditolak alih-alih menunggu slot berikutnya. Gagal mengambil JWKS saat start tidak menghentikan `api`; token ditolak sampai key berhasil dimuat, dan kegagalannya di-log.
 - Hanya algoritma **ES256/RS256** yang diterima. HS256 (secret lama) dan `none` ditolak, sehingga token tidak bisa memilih algoritma yang lebih lemah.
-- Klaim yang diperiksa: `iss` = `<SUPABASE_URL>/auth/v1`, `aud` = `authenticated`, `exp` wajib, `iat` tidak di masa depan, toleransi selisih jam 30 detik, waktu dari `platform/clock`. `role` harus `authenticated`, bukan anonymous sign-in, dan `sub` harus UUID.
+- Klaim yang diperiksa: `iss` = `<SUPABASE_URL>/auth/v1`, `aud` = `authenticated`, `exp` wajib, `iat` tidak di masa depan, toleransi selisih jam 30 detik, waktu dari `platform/clock`. `role` harus `authenticated`, bukan anonymous sign-in, dan `sub` harus UUID. `aal` dibaca ke `Principal.MFA`.
 
 **Autentikasi vs otorisasi:**
 - Interceptor Connect hanya **mengautentikasi**. Tanpa header `Authorization`, request lanjut sebagai anonim. Header yang ada tapi tidak valid langsung `Unauthenticated`, supaya client dengan sesi rusak tidak diam-diam menjadi anonim. Token tidak pernah di-log.
@@ -325,26 +340,27 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 **Registry izin** (`internal/identity/permissions.go`, sejak M5.11; ADR 0006):
 - Satu registry berisi semua modul admin, aksinya, dan peran yang memegangnya. Izin ditulis `modul.aksi`, misalnya `orders.cancel`. Aksi umumnya `read`, `create`, `update`, `delete`, `publish`; aksi yang tidak cocok dengan itu punya nama sendiri (`cancel`, `advance`, `change_price`). `publish` belum dipakai modul mana pun.
-- Satu fungsi yang memutuskan: `identity.Can(principal, modul, aksi)`. Service memanggilnya lewat `identity.Authorize(ctx, principals, modul, aksi)`, yang sekaligus mengembalikan pemanggilnya. Pengaman route upload (`RequirePermission`, §9.10) menanyakan hal yang sama.
+- Registry juga menandai izin yang butuh faktor kedua (`ownerWithMFA`, ADR 0007).
+- Satu fungsi yang memutuskan: `identity.Can(principal, modul, aksi)`, untuk peran dan cara masuk pemanggil saat itu. Service memanggilnya lewat `identity.Authorize(ctx, principals, modul, aksi)`, yang sekaligus mengembalikan pemanggilnya. Pengaman route upload (`RequirePermission`, §9.10) menanyakan hal yang sama.
 - **Yang tidak ada di registry ditolak, juga untuk owner.** Peran baru mulai tanpa izin apa pun. Siapa pun yang memegang sebuah aksi di suatu modul juga bisa membaca modul itu. Satu-satunya pengecualian `photos`, yang tidak punya `read`: foto dilihat lewat produk atau pesanannya.
 - Di luar `internal/identity`, tidak ada kode yang memeriksa peran sendiri (`internal/archtest`).
-- `cmd/api/permissions_test.go` mendaftar setiap RPC beserta izin dan perannya. RPC baru membuat test merah sampai didaftarkan di sana, sebagai RPC staf, publik, atau pelanggan.
+- `cmd/api/permissions_test.go` mendaftar setiap RPC beserta izin, peran, dan apakah butuh faktor kedua. RPC baru membuat test merah sampai didaftarkan di sana, sebagai RPC staf, publik, atau pelanggan.
 - Izin yang ditolak dicatat di log INFO dengan namanya (`permission denied`, `needs orders.cancel`), tetapi tidak dikirim ke client.
 
-**Siapa boleh apa** (ditegakkan di service tiap modul; diputuskan 2026-09-25). Perubahan di sini diikuti perubahan di registry dan di test-nya:
+**Siapa boleh apa** (ditegakkan di service tiap modul; diputuskan 2026-09-25). 🔐 di belakang sebuah izin berarti owner harus masuk dengan faktor kedua untuk izin itu. Perubahan di sini diikuti perubahan di registry dan di test-nya:
 
 | Aksi | Izin di registry | `owner` | `kitchen` (ibu) | pelanggan / anonim |
 |---|---|---|---|---|
-| Produk, varian, **harga**, supplier, kemasan | `products`, `variants`, `suppliers`, `packs`: `create`, `update`; `variants.change_price` | ✅ | ❌ (hanya lihat) | ❌ |
+| Produk, varian, **harga**, supplier, kemasan | `products`, `variants`, `suppliers`, `packs`: `create`, `update`; `variants.change_price` 🔐 | ✅ | ❌ (hanya lihat) | ❌ |
 | Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | `shop_profile.update` | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
 | Upload foto produk dan foto bukti pembayaran (`UploadImage`, §9.10) | `photos.create` | ✅ | ❌ | ❌ |
-| Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | `staff`: `read`, `invite`, `update`, `delete` | ✅ | ❌ | ❌ |
+| Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | `staff`: `read` 🔐, `invite` 🔐, `update` 🔐, `delete` 🔐 | ✅ | ❌ | ❌ |
 | Menerima undangan staf (`AcceptStaffInvite`) | — | — | — | ✅ siapa pun yang masuk dengan email yang diundang |
 | Komponen, bahan, dan resep (termasuk titik ukur) | `components`, `ingredients`: `create`, `update`; `recipes.update` | ✅ | ✅ | ❌ |
 | Melihat seluruh katalog di CMS | `read` di modul katalog dan `shop_profile` | ✅ | ✅ | ❌ |
 | Melihat yang dijual di storefront | — | ✅ | ✅ | ✅ |
 | Setelan jadwal (buffer belanja, jam ambil, kapasitas) | `schedule_settings.update` | ✅ | ❌ (hanya lihat) | ❌ |
-| Setelan pembayaran: aturan DP dan tarif biaya admin per metode (`PaymentSettingsService`) | `payment_settings.update` | ✅ | ❌ (hanya lihat) | ❌ |
+| Setelan pembayaran: aturan DP dan tarif biaya admin per metode (`PaymentSettingsService`) | `payment_settings.update` 🔐 | ✅ | ❌ (hanya lihat) | ❌ |
 | Batch dan daftar belanja per tanggal, "Hitung ulang", dan "Produksi selesai" (`BatchService`) | `batches`: `read`, `recompute`, `complete` | ✅ | ✅ | ❌ |
 | Stok: belanja masuk, cek "masih bagus / buang", stok opname (`InventoryService`) | `stock`: `read`, `receive`, `check`, `count` | ✅ | ✅ | ❌ |
 | Pesanan pembelian ke supplier: pesan, terima, batal (`ProcurementService`) | `purchase_orders`: `read`, `create`, `receive`, `cancel` | ✅ | ✅ | ❌ |
@@ -353,10 +369,10 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | Memesan dan melihat order sendiri (`PlaceOrder`, `ListMyOrders`, `GetMyOrder`) | — | ❌ tanpa nomor HP | ❌ tanpa nomor HP | ✅ pelanggan dengan nomor terverifikasi; anonim ❌ |
 | Melihat semua order di CMS dan membuka foto bukti pembayarannya (`ListOrders`, `GetOrder`, `GetPaymentProofUrl`) | `orders.read` | ✅ | ✅ | ❌ |
 | Status produksi: diproduksi, siap diambil, selesai (`AdvanceOrder`) | `orders.advance` | ✅ | ✅ | ❌ |
-| **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | `orders.record_payment`, `orders.cancel` | ✅ | ❌ | ❌ |
+| **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | `orders.record_payment` 🔐, `orders.cancel` 🔐 | ✅ | ❌ | ❌ |
 | Jadwal ulang massal: pratinjau, pemindahan, dan pesan permintaan maaf (`PreviewReschedule`, `RescheduleOrders`, `GetRescheduleMessages`) | `reschedules`: `read`, `create` | ✅ | ❌ | ❌ |
 | Menjawab jadwal ulang (`AnswerReschedule`) | — | ❌ | ❌ | ✅ pelanggan, pesanannya sendiri |
-| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer`; `refunds`: `read`, `record` | ✅ | ❌ | ❌ |
+| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer`; `refunds`: `read`, `record` 🔐 | ✅ | ❌ | ❌ |
 
 Tanpa login hasilnya `Unauthenticated`; login tanpa peran yang cocok hasilnya `PermissionDenied`. Storefront publik tidak memeriksa peran dan hanya menampilkan yang dijual: produk aktif yang punya minimal satu varian aktif, beserta varian aktifnya saja (termurah dulu). Tenant diambil dari `TenantResolver`, bukan dari orangnya. Slug dicocokkan tanpa membedakan huruf besar-kecil. Token yang ada tapi rusak tetap `Unauthenticated`.
 - Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (`StaffService`, sejak M5.6).
@@ -1466,7 +1482,7 @@ Retry berbatas dengan backoff. Job yang gagal permanen masuk antrean gagal River
 | Skema | Setiap tabel milik tenant punya `tenant_id uuid not null` + FK ke `tenants`; setiap tabel mengaktifkan RLS; migrasi bisa naik-turun-naik | Invariant §9 dan §25 |
 | Webhook | Event yang sama dua kali → satu efek | Semua provider |
 | Handler RPC | Integration test lewat HTTP sungguhan: interceptor auth asli, token dari issuer lokal, Postgres asli, client hasil generate. Setiap RPC minimal satu round trip; pemetaan error termasuk detail `FieldErrors` yang terbaca client. RPC yang merangkai beberapa modul (misalnya `QuoteOrder` membaca katalog, jadwal, dan pembayaran) diuji e2e di `cmd/api` lewat `wire`, satu-satunya tempat yang boleh merakit repo milik modul lain; di dalam modulnya, ia diuji dengan fake | Setiap RPC |
-| Otorisasi | Tabel semua RPC di `cmd/api/permissions_test.go`, dibandingkan dengan descriptor hasil generate dan registry izin (§8). Lewat HTTP, setiap RPC admin dicoba tanpa login, tanpa peran, dan dengan setiap peran, dan izin yang diminta service dicocokkan dari log | Setiap RPC |
+| Otorisasi | Tabel semua RPC di `cmd/api/permissions_test.go`, dibandingkan dengan descriptor hasil generate dan registry izin (§8). Lewat HTTP, setiap RPC admin dicoba tanpa login, tanpa peran, dan dengan setiap peran, masing-masing dengan dan tanpa faktor kedua, dan izin yang diminta service dicocokkan dari log | Setiap RPC |
 | Kontrak | `buf lint`, `buf format`, `buf breaking` terhadap branch tujuan PR, hasil `buf generate` sudah ter-commit, client TS lolos `tsc` strict (`api/`, sampai `web/` ada) | Setiap PR |
 | Konkurensi | `go test -race`; recompute paralel batch yang sama | Setiap PR |
 
@@ -1584,6 +1600,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
 | Izin admin | Satu registry modul, aksi, dan peran di kode Go (`internal/identity`), ditanyakan lewat `Can`/`Authorize`; yang tidak terdaftar ditolak (2026-12-24, ADR 0006, §8) |
 | Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
+| Faktor kedua | Owner wajib TOTP Supabase (`aal2`) untuk mengubah uang dan staf; kitchen tidak (2026-12-30, ADR 0007, §8) |
 | Foto | Di-upload lewat API Go ke Supabase Storage dengan secret key server; bucket `products` publik dan `payment-proofs` privat; path dicatat di `uploads` (2026-12-03, ADR 0002, §9.10) |
 
 ### Default yang dipakai (bisa diubah di CMS)

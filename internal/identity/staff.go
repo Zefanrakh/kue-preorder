@@ -359,7 +359,7 @@ func (s *StaffService) SetRole(ctx context.Context, userID uuid.UUID, role Role)
 				return err
 			}
 		}
-		if !Can(Principal{Roles: []Role{role}}, ModuleStaff, ActionInvite) {
+		if !roleHolds(role, ModuleStaff, ActionInvite) {
 			if err := s.revokeInvitesBy(ctx, p, userID, now); err != nil {
 				return err
 			}
@@ -438,15 +438,13 @@ func (s *StaffService) lockFor(ctx context.Context, p Principal, action Action) 
 	m, err := s.repo.GetStaffMember(ctx, p.TenantID, p.AuthUserID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return forbidden(ModuleStaff, action)
+		p.Roles = nil
 	case err != nil:
 		return err
+	default:
+		p.Roles = m.Roles
 	}
-	p.Roles = m.Roles
-	if !Can(p, ModuleStaff, action) {
-		return forbidden(ModuleStaff, action)
-	}
-	return nil
+	return refusal(p, ModuleStaff, action)
 }
 
 // revokeInvitesBy revokes the open invites userID made, because they may no

@@ -51,7 +51,7 @@ func newStaffEnv(t *testing.T, d *db.DB, tenant uuid.UUID) *staffEnv {
 
 // as signs ctx in as user with email ("" for a WhatsApp sign-in).
 func as(ctx context.Context, user uuid.UUID, email string) context.Context {
-	return identity.WithAuthUser(ctx, identity.AuthUser{ID: user, Email: email})
+	return identity.WithAuthUser(ctx, identity.AuthUser{ID: user, Email: email, MFA: true})
 }
 
 // addStaff makes a staff member directly, as the README's SQL does.

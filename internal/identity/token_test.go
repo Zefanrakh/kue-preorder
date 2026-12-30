@@ -50,6 +50,24 @@ func TestVerify_AcceptsValidToken(t *testing.T) {
 	}
 }
 
+// Only "aal2" is a second factor. A token without the claim, or with a value
+// Supabase does not document, is not one.
+func TestVerify_ReadsTheSecondFactor(t *testing.T) {
+	iss := identitytest.NewTokenIssuer(t)
+	v := newVerifier(t, iss.JWKSURL, clock.NewFake(now))
+	for aal, want := range map[any]bool{"aal2": true, "aal1": false, "": false, "AAL2": false, "aal3": false, nil: false} {
+		claims := identitytest.Claims(uuid.New(), now)
+		claims["aal"] = aal
+		if aal == nil {
+			delete(claims, "aal")
+		}
+		got, err := v.Verify(t.Context(), iss.Sign(t, claims))
+		if err != nil || got.MFA != want {
+			t.Errorf("aal %v: MFA = %v, error %v; want %v", aal, got.MFA, err, want)
+		}
+	}
+}
+
 func TestVerify_AcceptsExpiryWithinClockSkew(t *testing.T) {
 	iss := identitytest.NewTokenIssuer(t)
 	v := newVerifier(t, iss.JWKSURL, clock.NewFake(now))

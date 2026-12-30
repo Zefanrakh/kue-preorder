@@ -17,12 +17,12 @@ import (
 	"github.com/Zefanrakh/kue-preorder/internal/platform/db/dbtest"
 )
 
-// staffClient signs user in with an email and password, as staff do (§8),
-// and returns their StaffService client.
+// staffClient signs user in with an email, password and second factor, as an
+// owner does (§8), and returns their StaffService client.
 func (w *wired) staffClient(t *testing.T, user uuid.UUID, email string) identityv1connect.StaffServiceClient {
 	t.Helper()
 	claims := identitytest.Claims(user, w.clock.Now())
-	claims["email"] = email
+	claims["email"], claims["aal"] = email, "aal2"
 	token := w.issuer.Sign(t, claims)
 	auth := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {

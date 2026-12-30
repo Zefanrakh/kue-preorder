@@ -72,7 +72,11 @@ func (x *FieldErrors) GetFields() map[string]string {
 }
 
 // Precondition travels as a Connect error detail on FailedPrecondition: the
-// request is fine, but something must happen first.
+// request is fine, but something must happen first. It also travels on
+// PermissionDenied with reason "mfa_required": the caller's role allows the
+// action, but only in a session that passed a second factor (aal2). Ask for
+// the code, then send the request again. PermissionDenied without a detail is
+// a role that may not do it.
 type Precondition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable code the client acts on, such as "phone_required" (send the

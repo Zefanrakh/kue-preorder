@@ -106,6 +106,39 @@ from auth.users u
 where u.id = m.auth_user_id and m.email = '';
 ```
 
+### Faktor kedua untuk owner
+
+Mengubah uang dan staf butuh kode dari aplikasi autentikator (§8 `docs/architecture.md`, ADR 0007). Lakukan **segera setelah akun owner dibuat, sebelum go-live**: selama akun itu belum punya faktor, siapa pun yang tahu kata sandinya bisa mendaftarkan HP-nya sendiri.
+
+1. Di dashboard Supabase, Authentication → Multi-Factor, pastikan TOTP menyala.
+2. Siapkan aplikasi autentikator di HP owner, misalnya Google Authenticator.
+3. Sampai layar CMS-nya ada, daftarkan lewat PowerShell. Kunci API yang dipakai adalah kunci publik (`sb_publishable_…` atau anon), bukan secret key:
+
+```powershell
+$url = 'https://<ref-project>.supabase.co/auth/v1'
+$api = @{ apikey = '<kunci publik>' }
+$json = 'application/json; charset=utf-8'
+
+$owner = Get-Credential -Message 'Email dan kata sandi owner'
+$body = @{ email = $owner.UserName; password = $owner.GetNetworkCredential().Password } | ConvertTo-Json
+$session = Invoke-RestMethod "$url/token?grant_type=password" -Method Post -Headers $api -ContentType $json -Body $body
+$auth = $api + @{ Authorization = "Bearer $($session.access_token)" }
+
+$factor = Invoke-RestMethod "$url/factors" -Method Post -Headers $auth -ContentType $json -Body '{"factor_type":"totp","friendly_name":"HP owner"}'
+"Masukkan kunci ini di aplikasi autentikator: $($factor.totp.secret)"
+
+$challenge = Invoke-RestMethod "$url/factors/$($factor.id)/challenge" -Method Post -Headers $auth -ContentType $json -Body '{}'
+$body = @{ challenge_id = $challenge.id; code = (Read-Host 'Kode 6 digit') } | ConvertTo-Json
+$session = Invoke-RestMethod "$url/factors/$($factor.id)/verify" -Method Post -Headers $auth -ContentType $json -Body $body
+$auth = $api + @{ Authorization = "Bearer $($session.access_token)" }
+'Faktor terdaftar.'
+```
+
+4. Ulangi mulai dari baris `$factor = …` dengan `friendly_name` lain untuk perangkat cadangan. Supabase tidak punya kode pemulihan.
+5. Tutup jendela PowerShell itu, karena kuncinya tampil di layar.
+
+Kalau semua perangkat hilang: di dashboard, Authentication → Users, buka akunnya, **Remove MFA factors**, lalu daftarkan lagi saat itu juga.
+
 ## Storage
 
 Foto produk dan foto bukti pembayaran disimpan di Supabase Storage lewat API Go (§9.10 `docs/architecture.md`, ADR 0002). Siapkan sekali per project, di dashboard Supabase:

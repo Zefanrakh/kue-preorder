@@ -69,7 +69,7 @@ type caller struct {
 }
 
 func (c caller) service(d *db.DB) *catalog.Service {
-	p := identity.Principal{AuthUserID: c.user, TenantID: c.tenant, Roles: c.roles}
+	p := identity.Principal{AuthUserID: c.user, TenantID: c.tenant, Roles: c.roles, MFA: true}
 	return catalog.NewService(postgres.NewRepository(d), principals{p: p}, photos{d}, d, clock.NewFake(now))
 }
 

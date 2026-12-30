@@ -75,7 +75,7 @@ func (c *caller) Principal(context.Context) (identity.Principal, error) {
 	if c.anon {
 		return identity.Principal{}, identity.ErrUnauthenticated
 	}
-	return identity.Principal{AuthUserID: c.user, TenantID: shopTenant, Roles: c.roles}, nil
+	return identity.Principal{AuthUserID: c.user, TenantID: shopTenant, Roles: c.roles, MFA: true}, nil
 }
 
 type directTx struct{}

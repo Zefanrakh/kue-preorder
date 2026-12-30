@@ -63,21 +63,30 @@ const (
 	ActionInvite        Action = "invite"
 )
 
-// Who holds a permission. everyStaff names its roles rather than taking
-// Roles, so a new role starts with nothing.
+// grant is who holds a permission and how they must have signed in for it.
+type grant struct {
+	roles []Role
+	mfa   bool // only in a session that passed a second factor
+}
+
+// The grants there are. everyStaff names its roles rather than taking Roles,
+// so a new role starts with nothing. ownerWithMFA is for money and for who is
+// staff: the owner's password alone must not be enough to change either
+// (ADR 0007). The kitchen never needs a second factor.
 var (
-	ownerOnly  = []Role{RoleOwner}
-	everyStaff = []Role{RoleOwner, RoleKitchen}
+	ownerOnly    = grant{roles: []Role{RoleOwner}}
+	ownerWithMFA = grant{roles: []Role{RoleOwner}, mfa: true}
+	everyStaff   = grant{roles: []Role{RoleOwner, RoleKitchen}}
 )
 
 // registry is the one place that says who may do what in the admin (§8):
-// every module, its actions, and the roles that hold each. What is not here
-// is refused, also for the owner. Whoever holds an action in a module can
+// every module, its actions, and the grant of each. What is not here is
+// refused, also for the owner. Whoever holds an action in a module can
 // also read it; only ModulePhotos has nothing to read, because a photo is
 // seen through the product or the order it belongs to.
-var registry = map[Module]map[Action][]Role{
+var registry = map[Module]map[Action]grant{
 	ModuleProducts:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
-	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly, ActionChangePrice: ownerOnly},
+	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly, ActionChangePrice: ownerWithMFA},
 	ModuleComponents:  {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	ModuleIngredients: {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	// Taking an ingredient out of a recipe updates the recipe.
@@ -90,20 +99,20 @@ var registry = map[Module]map[Action][]Role{
 	ModuleScheduleSettings: {ActionRead: everyStaff, ActionUpdate: ownerOnly},
 	// The kitchen closes days too: ibu knows best when she cannot bake.
 	ModuleClosedDates:     {ActionRead: everyStaff, ActionCreate: everyStaff, ActionDelete: everyStaff},
-	ModulePaymentSettings: {ActionRead: everyStaff, ActionUpdate: ownerOnly},
+	ModulePaymentSettings: {ActionRead: everyStaff, ActionUpdate: ownerWithMFA},
 
 	ModuleBatches:        {ActionRead: everyStaff, ActionRecompute: everyStaff, ActionComplete: everyStaff},
 	ModuleStock:          {ActionRead: everyStaff, ActionReceive: everyStaff, ActionCheck: everyStaff, ActionCount: everyStaff},
 	ModulePurchaseOrders: {ActionRead: everyStaff, ActionCreate: everyStaff, ActionReceive: everyStaff, ActionCancel: everyStaff},
 
 	// The kitchen moves orders through production; money is the owner's.
-	ModuleOrders:      {ActionRead: everyStaff, ActionAdvance: everyStaff, ActionRecordPayment: ownerOnly, ActionCancel: ownerOnly},
+	ModuleOrders:      {ActionRead: everyStaff, ActionAdvance: everyStaff, ActionRecordPayment: ownerWithMFA, ActionCancel: ownerWithMFA},
 	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerOnly, ActionRecordAnswer: ownerOnly},
-	ModuleRefunds:     {ActionRead: ownerOnly, ActionRecord: ownerOnly},
+	ModuleRefunds:     {ActionRead: ownerOnly, ActionRecord: ownerWithMFA},
 
 	// Invite and update hand out any role, owner included, also to oneself:
 	// whoever holds one of them can become the owner.
-	ModuleStaff: {ActionRead: ownerOnly, ActionInvite: ownerOnly, ActionUpdate: ownerOnly, ActionDelete: ownerOnly},
+	ModuleStaff: {ActionRead: ownerWithMFA, ActionInvite: ownerWithMFA, ActionUpdate: ownerWithMFA, ActionDelete: ownerWithMFA},
 }
 
 // Permission is one action in one module.
@@ -129,12 +138,34 @@ func Permissions() []Permission {
 	return out
 }
 
-// Can reports whether p may do action in module. It is the only question
-// that decides access to the admin: services, the HTTP guard of uploads, and
-// the screens ask it instead of looking at roles.
+// Can reports whether p may do action in module, signed in as they are now.
+// It is the only question that decides access to the admin: services, the
+// HTTP guard of uploads, and the screens ask it instead of looking at roles.
 func Can(p Principal, module Module, action Action) bool {
-	holders := registry[module][action]
-	return slices.ContainsFunc(p.Roles, func(r Role) bool { return slices.Contains(holders, r) })
+	return refusal(p, module, action) == nil
+}
+
+// refusal says why p may not do action in module, naming the permission; nil
+// when they may. ErrMFARequired is only for someone whose role allows it, so
+// nobody else is told to bring a second factor.
+func refusal(p Principal, module Module, action Action) error {
+	holds := func(r Role) bool { return roleHolds(r, module, action) }
+	var why error
+	switch {
+	case !slices.ContainsFunc(p.Roles, holds):
+		why = ErrForbidden
+	case registry[module][action].mfa && !p.MFA:
+		why = ErrMFARequired
+	default:
+		return nil
+	}
+	return fmt.Errorf("%w: needs %s", why, Permission{Module: module, Action: action})
+}
+
+// roleHolds reports whether role holds the permission, however its holder
+// signs in. It is about what a role is worth, not about a caller: that is Can.
+func roleHolds(role Role, module Module, action Action) bool {
+	return slices.Contains(registry[module][action].roles, role)
 }
 
 // Principals tells who is calling; *Service implements it.
@@ -143,19 +174,16 @@ type Principals interface {
 }
 
 // Authorize returns the caller when they may do action in module. It returns
-// ErrUnauthenticated without a signed-in user, and ErrForbidden, naming the
-// permission, when Can says no.
+// ErrUnauthenticated without a signed-in user, ErrMFARequired when their role
+// allows it but only with a second factor, and ErrForbidden otherwise. Both
+// refusals name the permission, and errors.Is finds ErrForbidden in both.
 func Authorize(ctx context.Context, principals Principals, module Module, action Action) (Principal, error) {
 	p, err := principals.Principal(ctx)
 	if err != nil {
 		return Principal{}, err
 	}
-	if !Can(p, module, action) {
-		return Principal{}, forbidden(module, action)
+	if err := refusal(p, module, action); err != nil {
+		return Principal{}, err
 	}
 	return p, nil
-}
-
-func forbidden(module Module, action Action) error {
-	return fmt.Errorf("%w: needs %s", ErrForbidden, Permission{Module: module, Action: action})
 }

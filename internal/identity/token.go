@@ -18,6 +18,10 @@ const (
 	tokenAudience = "authenticated"
 	tokenRole     = "authenticated"
 
+	// aalMFA is the assurance level of a session that passed a second factor.
+	// A password or a WhatsApp code alone is "aal1".
+	aalMFA = "aal2"
+
 	// clockSkew tolerates small clock differences with Supabase Auth.
 	clockSkew = 30 * time.Second
 )
@@ -51,6 +55,7 @@ type accessTokenClaims struct {
 	Email       string `json:"email"`
 	Phone       string `json:"phone"`
 	IsAnonymous bool   `json:"is_anonymous"`
+	AAL         string `json:"aal"`
 }
 
 // Verify returns the user the access token was issued to. Every failure wraps
@@ -76,7 +81,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, token string) (AuthUser, err
 	if err != nil {
 		return AuthUser{}, fmt.Errorf("%w: subject is not a user id", ErrInvalidToken)
 	}
-	return AuthUser{ID: id, Email: claims.Email, Phone: NormalizePhone(claims.Phone)}, nil
+	return AuthUser{ID: id, Email: claims.Email, Phone: NormalizePhone(claims.Phone), MFA: claims.AAL == aalMFA}, nil
 }
 
 // e164 is a phone number in E.164: a plus and 7 to 15 digits.

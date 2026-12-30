@@ -14,7 +14,8 @@ import (
 var (
 	// ErrUnauthenticated means the request carries no verified user.
 	ErrUnauthenticated = errors.New("unauthenticated")
-	// ErrForbidden means the caller's roles do not allow the action.
+	// ErrForbidden means the caller may not do the action: their roles do not
+	// allow it, or, as a *DeniedError, their sign-in does not yet.
 	ErrForbidden = errors.New("forbidden")
 	// ErrNotFound means the record does not exist in the caller's tenant.
 	ErrNotFound = errors.New("not found")
@@ -40,6 +41,20 @@ func (e *PreconditionError) Error() string {
 
 // Is makes errors.Is(err, ErrFailedPrecondition) true.
 func (e *PreconditionError) Is(target error) bool { return target == ErrFailedPrecondition }
+
+// DeniedError refuses a caller whose role would allow the action, until they
+// change something about their sign-in. Reason and Message are as in
+// PreconditionError. A caller whose role does not allow it gets plain
+// ErrForbidden: there is nothing they can do about it.
+type DeniedError struct {
+	Reason  string
+	Message string
+}
+
+func (e *DeniedError) Error() string { return "forbidden " + e.Reason }
+
+// Is makes errors.Is(err, ErrForbidden) true.
+func (e *DeniedError) Is(target error) bool { return target == ErrForbidden }
 
 // ValidationError lists invalid fields with messages for the person editing,
 // in Indonesian. Conflict marks a clash with an existing record, such as a
