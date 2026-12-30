@@ -73,7 +73,7 @@ var access = map[string]rpcAccess{
 	catalogv1connect.CatalogAdminServiceCreateProductProcedure:             {needs: may(identity.ModuleProducts, identity.ActionCreate), roles: ownerOnly},
 	catalogv1connect.CatalogAdminServiceUpdateProductProcedure:             {needs: may(identity.ModuleProducts, identity.ActionUpdate), roles: ownerOnly},
 	catalogv1connect.CatalogAdminServiceListVariantsProcedure:              {needs: may(identity.ModuleVariants, identity.ActionRead), roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceCreateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionCreate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceCreateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionCreate), roles: ownerOnly, mfa: true},
 	catalogv1connect.CatalogAdminServiceUpdateVariantProcedure:             {needs: may(identity.ModuleVariants, identity.ActionUpdate), roles: ownerOnly},
 	catalogv1connect.CatalogAdminServiceChangeVariantPriceProcedure:        {needs: may(identity.ModuleVariants, identity.ActionChangePrice), roles: ownerOnly, mfa: true},
 	catalogv1connect.CatalogAdminServiceListComponentsProcedure:            {needs: may(identity.ModuleComponents, identity.ActionRead), roles: everyStaff},
@@ -96,7 +96,7 @@ var access = map[string]rpcAccess{
 	catalogv1connect.CatalogAdminServiceRemoveRecipeLineProcedure:          {needs: may(identity.ModuleRecipes, identity.ActionUpdate), roles: everyStaff},
 	catalogv1connect.CatalogAdminServiceFitPreviewProcedure:                {needs: may(identity.ModuleRecipes, identity.ActionRead), roles: everyStaff},
 	catalogv1connect.CatalogAdminServiceGetShopProfileSettingsProcedure:    {needs: may(identity.ModuleShopProfile, identity.ActionRead), roles: everyStaff},
-	catalogv1connect.CatalogAdminServiceUpdateShopProfileSettingsProcedure: {needs: may(identity.ModuleShopProfile, identity.ActionUpdate), roles: ownerOnly},
+	catalogv1connect.CatalogAdminServiceUpdateShopProfileSettingsProcedure: {needs: may(identity.ModuleShopProfile, identity.ActionUpdate), roles: ownerOnly, mfa: true},
 
 	catalogv1connect.StorefrontServiceListShopProductsProcedure: {audience: public},
 	catalogv1connect.StorefrontServiceGetShopProductProcedure:   {audience: public},

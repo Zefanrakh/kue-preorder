@@ -70,9 +70,10 @@ type grant struct {
 }
 
 // The grants there are. everyStaff names its roles rather than taking Roles,
-// so a new role starts with nothing. ownerWithMFA is for money and for who is
-// staff: the owner's password alone must not be enough to change either
-// (ADR 0007). The kitchen never needs a second factor.
+// so a new role starts with nothing. ownerWithMFA is for money, for who is
+// staff, and for how customers reach the shop: the owner's password alone must
+// not be enough to change any of them (ADR 0007, 0008). The kitchen never
+// needs a second factor.
 var (
 	ownerOnly    = grant{roles: []Role{RoleOwner}}
 	ownerWithMFA = grant{roles: []Role{RoleOwner}, mfa: true}
@@ -85,16 +86,19 @@ var (
 // also read it; only ModulePhotos has nothing to read, because a photo is
 // seen through the product or the order it belongs to.
 var registry = map[Module]map[Action]grant{
-	ModuleProducts:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
-	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly, ActionChangePrice: ownerWithMFA},
+	ModuleProducts: {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
+	// A new variant comes with a price, so creating one asks for as much as
+	// changing a price.
+	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerWithMFA, ActionUpdate: ownerOnly, ActionChangePrice: ownerWithMFA},
 	ModuleComponents:  {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	ModuleIngredients: {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	// Taking an ingredient out of a recipe updates the recipe.
-	ModuleRecipes:     {ActionRead: everyStaff, ActionUpdate: everyStaff},
-	ModuleSuppliers:   {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
-	ModulePacks:       {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
-	ModulePhotos:      {ActionCreate: ownerOnly},
-	ModuleShopProfile: {ActionRead: everyStaff, ActionUpdate: ownerOnly},
+	ModuleRecipes:   {ActionRead: everyStaff, ActionUpdate: everyStaff},
+	ModuleSuppliers: {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
+	ModulePacks:     {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
+	ModulePhotos:    {ActionCreate: ownerOnly},
+	// The profile holds the WhatsApp number customers write to about paying.
+	ModuleShopProfile: {ActionRead: everyStaff, ActionUpdate: ownerWithMFA},
 
 	ModuleScheduleSettings: {ActionRead: everyStaff, ActionUpdate: ownerOnly},
 	// The kitchen closes days too: ibu knows best when she cannot bake.

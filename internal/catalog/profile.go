@@ -94,7 +94,8 @@ func (s *Service) ShopProfile(ctx context.Context) (ShopProfile, error) {
 	return shopProfile(ctx, s.repo, p.TenantID)
 }
 
-// UpdateShopProfile replaces the shop's profile. Owners only.
+// UpdateShopProfile replaces the shop's profile. Owners only, with a
+// second factor.
 func (s *Service) UpdateShopProfile(ctx context.Context, in ShopProfileInput) (ShopProfile, error) {
 	p, err := identity.Authorize(ctx, s.principals, identity.ModuleShopProfile, identity.ActionUpdate)
 	if err != nil {
