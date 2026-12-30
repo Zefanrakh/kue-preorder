@@ -139,7 +139,7 @@ var access = map[string]rpcAccess{
 	ordersv1connect.OrderAdminServicePreviewRescheduleProcedure:      {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
 	ordersv1connect.OrderAdminServiceRescheduleOrdersProcedure:       {needs: may(identity.ModuleReschedules, identity.ActionCreate), roles: ownerOnly},
 	ordersv1connect.OrderAdminServiceGetRescheduleMessagesProcedure:  {needs: may(identity.ModuleReschedules, identity.ActionRead), roles: ownerOnly},
-	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {needs: may(identity.ModuleReschedules, identity.ActionRecordAnswer), roles: ownerOnly, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
+	ordersv1connect.OrderAdminServiceRecordRescheduleAnswerProcedure: {needs: may(identity.ModuleReschedules, identity.ActionRecordAnswer), roles: ownerOnly, mfa: true, body: `{"answer": "RESCHEDULE_ANSWER_ACCEPTED"}`},
 	ordersv1connect.OrderAdminServiceListRefundsOwedProcedure:        {needs: may(identity.ModuleRefunds, identity.ActionRead), roles: ownerOnly},
 	ordersv1connect.OrderAdminServiceRecordRefundProcedure:           {needs: may(identity.ModuleRefunds, identity.ActionRecord), roles: ownerOnly, mfa: true},
 

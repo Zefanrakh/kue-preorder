@@ -106,8 +106,11 @@ var registry = map[Module]map[Action]grant{
 	ModulePurchaseOrders: {ActionRead: everyStaff, ActionCreate: everyStaff, ActionReceive: everyStaff, ActionCancel: everyStaff},
 
 	// The kitchen moves orders through production; money is the owner's.
-	ModuleOrders:      {ActionRead: everyStaff, ActionAdvance: everyStaff, ActionRecordPayment: ownerWithMFA, ActionCancel: ownerWithMFA},
-	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerOnly, ActionRecordAnswer: ownerOnly},
+	ModuleOrders: {ActionRead: everyStaff, ActionAdvance: everyStaff, ActionRecordPayment: ownerWithMFA, ActionCancel: ownerWithMFA},
+	// Recording that a customer declined a move cancels the order and owes the
+	// money back, so it asks for as much as orders.cancel. Moving orders alone
+	// changes no money.
+	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerOnly, ActionRecordAnswer: ownerWithMFA},
 	ModuleRefunds:     {ActionRead: ownerOnly, ActionRecord: ownerWithMFA},
 
 	// Invite and update hand out any role, owner included, also to oneself:

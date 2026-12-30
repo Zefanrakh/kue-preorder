@@ -16,6 +16,7 @@
 
 1. **Aksi yang wajib faktor kedua ditandai di registry izin**, di baris yang sama dengan pemegangnya (`ownerWithMFA` di `internal/identity/permissions.go`). Daftarnya:
    - `orders.record_payment`, `orders.cancel`, `refunds.record`;
+   - `reschedules.record_answer`, karena mencatat "pelanggan menolak" membatalkan order dan membuat refund terutang, sama seperti `orders.cancel`. Ini tidak ada di daftar minimal #106. Ditemukan saat review: tanpa tanda ini, kata sandi saja cukup untuk menjadwal ulang order lalu membatalkannya;
    - `payment_settings.update`, `variants.change_price`;
    - semua aksi `staff`, termasuk melihat daftarnya.
 2. **Hanya `aal2` yang dihitung.** Token tanpa klaim `aal`, atau dengan nilai yang tidak dikenal, dianggap satu faktor.
@@ -37,9 +38,12 @@
 ## Konsekuensi
 
 - **Lebih aman:** kata sandi owner yang bocor tidak lagi cukup untuk mengubah uang atau staf.
-- **Berlaku hanya kalau owner sudah mendaftarkan faktornya.** Supabase mengizinkan akun yang belum punya faktor mendaftarkan faktor pertamanya dengan kata sandi saja. Pencuri kata sandi yang lebih cepat dari owner bisa mendaftarkan HP-nya sendiri. Karena itu owner mendaftar sebelum go-live, dan setiap owner baru segera setelah menerima undangan (§8). Setelah ada satu faktor terverifikasi, menambah atau menghapus faktor butuh `aal2`.
+- **Berlaku hanya kalau owner sudah mendaftarkan faktornya.** Supabase mengizinkan akun yang belum punya faktor mendaftarkan faktor pertamanya dengan kata sandi saja. Pencuri kata sandi yang lebih cepat dari owner bisa mendaftarkan HP-nya sendiri. Karena itu owner mendaftar sebelum go-live, setiap owner yang diundang segera setelah menerima undangannya, dan staf yang dinaikkan menjadi owner sebelum perannya diubah (§8). Setelah ada satu faktor terverifikasi, menambah atau menghapus faktor butuh `aal2`.
 - **Yang belum tertutup:**
   - sesi `aal2` yang dicuri tetap `aal2` sampai keluar atau dicabut;
-  - aksi owner di luar daftar masih cukup dengan kata sandi. Dua yang paling dekat dengan uang adalah `variants.create` (harga awal varian baru) dan `shop_profile.update` (nomor WhatsApp toko yang dilihat pelanggan). Menandainya cukup mengganti satu kata di registry dan di tabel test.
+  - aksi owner di luar daftar masih cukup dengan kata sandi. Menandainya cukup mengganti satu kata di registry dan di tabel test. Yang paling dekat dengan uang:
+    - `variants.create`: varian lama bisa dimatikan dan diganti varian baru dengan harga lain, jadi hasilnya sama dengan `variants.change_price`;
+    - `shop_profile.update`: nomor WhatsApp toko yang dilihat pelanggan;
+    - `reschedules.create`: memindahkan order tidak mengubah uang, tetapi bisa mengacaukan jadwal dan mengirim pesan ke pelanggan.
 - **Menunggu layar:** CMS harus menampilkan pendaftaran faktor dan meminta kode saat menerima `mfa_required` (M5, `docs/screens.md`).
 - **Dokumen yang diperbarui:** architecture.md §7, §8, §27; `docs/features/identity.md`; `docs/screens.md`; README "Staf pertama"; `.agents/rules/go-backend.md`.

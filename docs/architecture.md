@@ -315,7 +315,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 4. Lupa kata sandi lewat email baru bisa setelah SMTP terpasang. Sebelum itu, owner mencabut akses staf itu lalu mengundangnya lagi dengan email lain.
 
 **Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007):
-- Aksi yang mengubah uang dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah.
+- Aksi yang mengubah uang dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah. Mencatat jawaban jadwal ulang termasuk, karena "pelanggan menolak" membatalkan order dan membuat refund terutang (§16). Yang masih cukup dengan kata sandi, dan kenapa, ada di ADR 0007.
 - Supabase menulis tingkat sesi di klaim `aal`: `aal1` setelah kata sandi atau OTP WhatsApp, `aal2` setelah kode diverifikasi. Go hanya menerima `aal2`. Token tanpa klaim itu dianggap satu faktor.
 - Kode diminta sekali setiap kali masuk, bukan setiap aksi: sesinya tetap `aal2` saat tokennya diperbarui, sampai owner keluar.
 - Tanpa faktor kedua, owner mendapat `PermissionDenied` dengan `reason` `mfa_required` (§7). Kitchen dan pelanggan tidak pernah mendapat alasan itu, dan tidak ada aksi dapur yang memintanya.
@@ -324,7 +324,8 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 1. Di dashboard Supabase, Authentication → Multi-Factor, pastikan **TOTP** menyala untuk pendaftaran dan verifikasi (bawaannya menyala, gratis). MFA lewat telepon tidak dipakai dan berbayar.
 2. Daftarkan faktor owner. Layarnya menyusul di CMS (M5); sebelum itu lewat perintah di README "Faktor kedua untuk owner".
    - **Lakukan segera setelah akun owner dibuat.** Akun yang belum punya faktor bisa didaftari faktor pertama hanya dengan kata sandi, jadi pencuri kata sandi yang lebih cepat bisa mendaftarkan HP-nya sendiri. Setelah satu faktor terverifikasi, menambah atau menghapus faktor butuh `aal2`.
-   - Hal yang sama berlaku untuk setiap owner baru, segera setelah ia menerima undangannya.
+   - Hal yang sama berlaku untuk setiap orang yang menjadi owner. Yang diundang mendaftar segera setelah menerima undangannya. Staf yang dinaikkan menjadi owner (`SetStaffRole`) mendaftar **sebelum** perannya diubah.
+   - Lakukan sebelum CAPTCHA dinyalakan di Supabase (#107). Setelah itu masuk dengan kata sandi butuh token CAPTCHA, dan perintah di README tidak bisa mengirimnya.
 3. Daftarkan juga perangkat kedua sebagai cadangan. Supabase tidak menyediakan kode pemulihan untuk pengguna aplikasi.
 4. Kalau semua perangkat hilang: di dashboard, Authentication → Users, buka akunnya, lalu **Remove MFA factors**, dan daftarkan faktor baru saat itu juga. Akun dashboard Supabase karena itu juga harus memakai MFA.
 
@@ -372,7 +373,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | `orders.record_payment` 🔐, `orders.cancel` 🔐 | ✅ | ❌ | ❌ |
 | Jadwal ulang massal: pratinjau, pemindahan, dan pesan permintaan maaf (`PreviewReschedule`, `RescheduleOrders`, `GetRescheduleMessages`) | `reschedules`: `read`, `create` | ✅ | ❌ | ❌ |
 | Menjawab jadwal ulang (`AnswerReschedule`) | — | ❌ | ❌ | ✅ pelanggan, pesanannya sendiri |
-| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer`; `refunds`: `read`, `record` 🔐 | ✅ | ❌ | ❌ |
+| Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer` 🔐; `refunds`: `read`, `record` 🔐 | ✅ | ❌ | ❌ |
 
 Tanpa login hasilnya `Unauthenticated`; login tanpa peran yang cocok hasilnya `PermissionDenied`. Storefront publik tidak memeriksa peran dan hanya menampilkan yang dijual: produk aktif yang punya minimal satu varian aktif, beserta varian aktifnya saja (termurah dulu). Tenant diambil dari `TenantResolver`, bukan dari orangnya. Slug dicocokkan tanpa membedakan huruf besar-kecil. Token yang ada tapi rusak tetap `Unauthenticated`.
 - Peran `owner` pertama diberikan manual lewat SQL (lihat README). Setelah itu owner mengelola staf lewat CMS (`StaffService`, sejak M5.6).
