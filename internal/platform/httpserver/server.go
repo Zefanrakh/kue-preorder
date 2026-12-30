@@ -26,8 +26,9 @@ const (
 	// too: a photo that takes the whole readTimeout and then the 30 seconds
 	// Storage may take still gets its answer. It does not stop the handler:
 	// the answer of one that outlives it is lost and the connection closes
-	// when it returns, but its work is committed, and the client learns so by
-	// asking again.
+	// when it returns, but its work is committed, unless the client hung up
+	// first, which cancels the request. The client learns which by asking
+	// again.
 	writeTimeout    = 2 * time.Minute
 	idleTimeout     = 2 * time.Minute
 	shutdownTimeout = 15 * time.Second
