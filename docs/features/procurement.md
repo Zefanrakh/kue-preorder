@@ -3,7 +3,7 @@
 ## Handoff
 
 - **Posisi:** adapter manual (M4.1, #26): pesan dari daftar belanja satu tanggal, terima per item, batal. Lot yang diterima membawa tanggal batch pesanannya, sehingga bahan `never` dihitung untuk batch itu (M4.3, #93).
-- **Berikutnya:** adapter WhatsApp (M4.2), menunggu template Meta disetujui. Layar PWA belanja (M5, menunggu desain disetujui).
+- **Berikutnya:** adapter WhatsApp (M4.2), menunggu template Meta disetujui. Saat itu tinjau lagi apakah `suppliers.update` butuh faktor kedua, karena nomor supplier mulai dipakai untuk mengirim (ADR 0009). Layar PWA belanja (M5, menunggu desain disetujui).
 - **Jebakan:** urutan kunci pesanan → kunci tenant → baris batch → stok bahan (Traps 1). Adapter yang benar-benar mengirim hanya lewat outbox (Traps 2).
 - **Menunggu keputusan:** tidak ada.
 

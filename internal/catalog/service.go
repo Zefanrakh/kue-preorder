@@ -73,7 +73,8 @@ func (s *Service) CreateProduct(ctx context.Context, in ProductInput) (Product, 
 	return out, err
 }
 
-// UpdateProduct replaces a product's editable fields. Owners only.
+// UpdateProduct replaces a product's editable fields. Owners only, with a
+// second factor.
 func (s *Service) UpdateProduct(ctx context.Context, id uuid.UUID, in ProductInput) (Product, error) {
 	p, err := identity.Authorize(ctx, s.principals, identity.ModuleProducts, identity.ActionUpdate)
 	if err != nil {
@@ -133,7 +134,7 @@ func (s *Service) CreateVariant(ctx context.Context, productID uuid.UUID, in Var
 }
 
 // UpdateVariant replaces a variant's editable fields; the price and the
-// product stay. Owners only.
+// product stay. Owners only, with a second factor.
 func (s *Service) UpdateVariant(ctx context.Context, id uuid.UUID, in VariantInput) (Variant, error) {
 	p, err := identity.Authorize(ctx, s.principals, identity.ModuleVariants, identity.ActionUpdate)
 	if err != nil {

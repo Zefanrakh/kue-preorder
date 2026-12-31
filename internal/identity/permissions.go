@@ -71,9 +71,9 @@ type grant struct {
 
 // The grants there are. everyStaff names its roles rather than taking Roles,
 // so a new role starts with nothing. ownerWithMFA is for money, for who is
-// staff, and for how customers reach the shop: the owner's password alone must
-// not be enough to change any of them (ADR 0007, 0008). The kitchen never
-// needs a second factor.
+// staff, for what is on sale, and for what customers read about reaching the
+// shop: the owner's password alone must not be enough to change any of them
+// (ADR 0007 to 0009). The kitchen never needs a second factor.
 var (
 	ownerOnly    = grant{roles: []Role{RoleOwner}}
 	ownerWithMFA = grant{roles: []Role{RoleOwner}, mfa: true}
@@ -86,10 +86,12 @@ var (
 // also read it; only ModulePhotos has nothing to read, because a photo is
 // seen through the product or the order it belongs to.
 var registry = map[Module]map[Action]grant{
-	ModuleProducts: {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerOnly},
-	// A new variant comes with a price, so creating one asks for as much as
-	// changing a price.
-	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerWithMFA, ActionUpdate: ownerOnly, ActionChangePrice: ownerWithMFA},
+	// Updating a product or a variant can lower a price without changing one:
+	// a cheap one takes a dear one's name, or an old one goes back on sale. A
+	// new product alone is not on sale; it needs a variant, which comes with a
+	// price and so asks for as much as changing one.
+	ModuleProducts:    {ActionRead: everyStaff, ActionCreate: ownerOnly, ActionUpdate: ownerWithMFA},
+	ModuleVariants:    {ActionRead: everyStaff, ActionCreate: ownerWithMFA, ActionUpdate: ownerWithMFA, ActionChangePrice: ownerWithMFA},
 	ModuleComponents:  {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	ModuleIngredients: {ActionRead: everyStaff, ActionCreate: everyStaff, ActionUpdate: everyStaff},
 	// Taking an ingredient out of a recipe updates the recipe.
@@ -111,10 +113,10 @@ var registry = map[Module]map[Action]grant{
 
 	// The kitchen moves orders through production; money is the owner's.
 	ModuleOrders: {ActionRead: everyStaff, ActionAdvance: everyStaff, ActionRecordPayment: ownerWithMFA, ActionCancel: ownerWithMFA},
-	// Recording that a customer declined a move cancels the order and owes the
-	// money back, so it asks for as much as orders.cancel. Moving orders alone
-	// changes no money.
-	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerOnly, ActionRecordAnswer: ownerWithMFA},
+	// Moving orders sends the owner's own words to customers, who may then
+	// cancel for all their money back. Recording that one declined does cancel,
+	// so it asks for as much as orders.cancel.
+	ModuleReschedules: {ActionRead: ownerOnly, ActionCreate: ownerWithMFA, ActionRecordAnswer: ownerWithMFA},
 	ModuleRefunds:     {ActionRead: ownerOnly, ActionRecord: ownerWithMFA},
 
 	// Invite and update hand out any role, owner included, also to oneself:

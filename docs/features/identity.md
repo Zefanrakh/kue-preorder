@@ -2,14 +2,14 @@
 
 ## Handoff
 
-- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Siapa boleh apa di CMS dan PWA ada di satu registry izin, dan semua service menanyakannya lewat `Authorize` (M5.11, #102, ADR 0006). Mengubah uang, staf, dan profil toko butuh faktor kedua, `aal2` (#106, #117, ADR 0007 dan 0008). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
+- **Posisi:** verifikasi token Supabase (JWKS), tenant tunggal, `Principal` untuk semua modul, dan `WhoAmI` sudah jalan (M1). Siapa boleh apa di CMS dan PWA ada di satu registry izin, dan semua service menanyakannya lewat `Authorize` (M5.11, #102, ADR 0006). Mengubah uang, staf, produk dan varian, jadwal order, dan profil toko butuh faktor kedua, `aal2` (#106, #117, #119, ADR 0007 sampai 0009). Pelanggan masuk dengan OTP WhatsApp lewat hook Send SMS (M2.5). Staf masuk dengan email dan kata sandi, dan owner mengelola staf lewat `StaffService` dengan tautan undangan (M5.6, #66, ADR 0001).
 - **Berikutnya:** layar A1 dan C8 di `web/` (M5, menunggu desain disetujui). Layar pendaftaran faktor kedua dan permintaan kodenya ikut di sana. Sebelum go-live: Turnstile untuk OTP (#107), owner mendaftarkan faktor keduanya, dan SMTP sendiri (Resend) untuk lupa kata sandi, lalu nyalakan Confirm email (§8).
 - **Jebakan:**
   - Setiap baris `staff_roles` wajib punya `staff_members` (Traps 1).
   - Perubahan staf memeriksa ulang izin pemanggil setelah kunci diambil (Traps 2).
   - RPC baru membuat test merah sampai didaftarkan (Traps 3).
   - Faktor kedua baru melindungi setelah owner mendaftarkan faktornya sendiri (Traps 5).
-- **Menunggu keputusan:** apakah `variants.update`, `products.update`, dan `reschedules.create` juga wajib faktor kedua (ADR 0008).
+- **Menunggu keputusan:** tidak ada.
 
 ## Tujuan
 
@@ -120,6 +120,7 @@ Skema di §9.1–9.2. Yang perlu diingat saat mengubah kode:
 
 ## Changelog
 
+- 2026-12-31 · #120 · `variants.update`, `products.update`, dan `reschedules.create` ditandai `ownerWithMFA` (#119, ADR 0009).
 - 2026-12-30 · #118 · `variants.create` dan `shop_profile.update` ditandai `ownerWithMFA` (#117, ADR 0008).
 - 2026-12-30 · #116 · Faktor kedua untuk uang dan staf: klaim `aal` masuk `Principal.MFA`, `ownerWithMFA` di registry, `ErrMFARequired` dengan detail `mfa_required`; semua RPC diuji dengan `aal1` dan `aal2` (#106, ADR 0007).
 - 2026-12-24 · #103 · Registry izin: `permissions.go` (`Can`, `Authorize`) menggantikan `authorize` di tujuh modul dan pemeriksaan owner di `StaffService` dan `media`; `RequireRole` menjadi `RequirePermission`; `Principal.HasRole` dihapus; test untuk semua RPC (M5.11, #102, ADR 0006). Siapa boleh apa tidak berubah.

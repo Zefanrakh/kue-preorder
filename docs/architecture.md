@@ -314,8 +314,8 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 3. Atur panjang minimal kata sandi (Authentication → Policies), misalnya 8.
 4. Lupa kata sandi lewat email baru bisa setelah SMTP terpasang. Sebelum itu, owner mencabut akses staf itu lalu mengundangnya lagi dengan email lain.
 
-**Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007, 0008):
-- Aksi yang mengubah uang, profil toko, dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah. Mencatat jawaban jadwal ulang termasuk, karena "pelanggan menolak" membatalkan order dan membuat refund terutang (§16). Membuat varian termasuk, karena varian baru membawa harga. Yang masih cukup dengan kata sandi, dan kenapa, ada di ADR 0008.
+**Faktor kedua untuk owner** (MFA, sejak #106; ADR 0007 sampai 0009):
+- Aksi yang mengubah uang, produk dan varian yang dijual, jadwal order, profil toko, dan semua aksi staf hanya bisa dilakukan setelah owner memasukkan kode 6 digit dari aplikasi autentikator (TOTP Supabase). Kata sandi yang bocor saja tidak cukup. Aksinya ditandai 🔐 di tabel di bawah. Mencatat jawaban jadwal ulang termasuk, karena "pelanggan menolak" membatalkan order dan membuat refund terutang (§16). Membuat varian termasuk, karena varian baru membawa harga. Mengubah produk dan varian termasuk, karena yang murah bisa diberi nama yang mahal. Memindahkan order termasuk, karena alasan bebasnya sampai ke pelanggan; pratinjaunya tidak. Yang masih cukup dengan kata sandi, dan kenapa, ada di ADR 0009.
 - Supabase menulis tingkat sesi di klaim `aal`: `aal1` setelah kata sandi atau OTP WhatsApp, `aal2` setelah kode diverifikasi. Go hanya menerima `aal2`. Token tanpa klaim itu dianggap satu faktor.
 - Kode diminta sekali setiap kali masuk, bukan setiap aksi: sesinya tetap `aal2` saat tokennya diperbarui, sampai owner keluar.
 - Tanpa faktor kedua, owner mendapat `PermissionDenied` dengan `reason` `mfa_required` (§7). Kitchen dan pelanggan tidak pernah mendapat alasan itu, dan tidak ada aksi dapur yang memintanya.
@@ -352,7 +352,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 
 | Aksi | Izin di registry | `owner` | `kitchen` (ibu) | pelanggan / anonim |
 |---|---|---|---|---|
-| Produk, varian, **harga**, supplier, kemasan | `products`, `suppliers`, `packs`: `create`, `update`; `variants`: `create` 🔐, `update`, `change_price` 🔐 | ✅ | ❌ (hanya lihat) | ❌ |
+| Produk, varian, **harga**, supplier, kemasan | `products`: `create`, `update` 🔐; `variants`: `create` 🔐, `update` 🔐, `change_price` 🔐; `suppliers`, `packs`: `create`, `update` | ✅ | ❌ (hanya lihat) | ❌ |
 | Profil toko: cerita, alamat, tautan peta, nomor WhatsApp | `shop_profile.update` 🔐 | ✅ | ❌ (hanya lihat) | ✅ lihat lewat storefront |
 | Upload foto produk dan foto bukti pembayaran (`UploadImage`, §9.10) | `photos.create` | ✅ | ❌ | ❌ |
 | Staf: lihat, undang, batalkan undangan, ubah peran, cabut akses (`StaffService`) | `staff`: `read` 🔐, `invite` 🔐, `update` 🔐, `delete` 🔐 | ✅ | ❌ | ❌ |
@@ -371,7 +371,7 @@ Service yang sudah ada: `kuepreorder.identity.v1.IdentityService` (`WhoAmI`), `k
 | Melihat semua order di CMS dan membuka foto bukti pembayarannya (`ListOrders`, `GetOrder`, `GetPaymentProofUrl`) | `orders.read` | ✅ | ✅ | ❌ |
 | Status produksi: diproduksi, siap diambil, selesai (`AdvanceOrder`) | `orders.advance` | ✅ | ✅ | ❌ |
 | **Uang**: pembayaran manual, pembatalan, DP hangus, refund (`RecordManualPayment`, `CancelOrder`) | `orders.record_payment` 🔐, `orders.cancel` 🔐 | ✅ | ❌ | ❌ |
-| Jadwal ulang massal: pratinjau, pemindahan, dan pesan permintaan maaf (`PreviewReschedule`, `RescheduleOrders`, `GetRescheduleMessages`) | `reschedules`: `read`, `create` | ✅ | ❌ | ❌ |
+| Jadwal ulang massal: pratinjau, pemindahan, dan pesan permintaan maaf (`PreviewReschedule`, `RescheduleOrders`, `GetRescheduleMessages`) | `reschedules`: `read`, `create` 🔐 | ✅ | ❌ | ❌ |
 | Menjawab jadwal ulang (`AnswerReschedule`) | — | ❌ | ❌ | ✅ pelanggan, pesanannya sendiri |
 | Mencatat jawaban yang datang lewat WhatsApp, melihat refund terutang, dan mencatat refund (`RecordRescheduleAnswer`, `ListRefundsOwed`, `RecordRefund`) | `reschedules.record_answer` 🔐; `refunds`: `read`, `record` 🔐 | ✅ | ❌ | ❌ |
 
@@ -1207,7 +1207,7 @@ Kebutuhan: memilih beberapa order sekaligus (misalnya 5 order dengan 5 produk be
    - tanggal baru yang bentrok dengan `closed_dates` (kapasitas menyusul bersama model loyang dan oven, §15).
 4. Konfirmasi → **satu transaksi**: buat `reschedule_requests`, satu `order_reschedules` per order, ubah `pickup_at` dan `production_date`, tulis outbox `order.rescheduled`.
 
-**Yang sudah ada** (sejak M6.1, `orders.Admin` lewat `OrderAdminService`, hanya owner):
+**Yang sudah ada** (sejak M6.1, `orders.Admin` lewat `OrderAdminService`, hanya owner; memindahkan butuh faktor kedua, §8):
 - **Pratinjau** (`PreviewReschedule`) tidak menyimpan apa pun. Isinya:
   - per order: jam ambil dan tanggal produksi baru, uang yang sudah masuk, dan alasan kalau tidak bisa dipindah;
   - jumlah order yang keluar dan masuk per batch, jumlah pelanggan, dan total uang masuk;
@@ -1614,7 +1614,7 @@ Artifact di atas privat milik pemilik; orang lain (termasuk ibu) baru bisa membu
 | Email transaksional | Resend (paket gratis) di balik port `Notifier`; WhatsApp tetap kanal utama (§27.1) |
 | Izin admin | Satu registry modul, aksi, dan peran di kode Go (`internal/identity`), ditanyakan lewat `Can`/`Authorize`; yang tidak terdaftar ditolak (2026-12-24, ADR 0006, §8) |
 | Login staf | Email dan kata sandi Supabase; staf ditambah lewat tautan undangan yang dikirim owner (2026-12-02, ADR 0001, §8) |
-| Faktor kedua | Owner wajib TOTP Supabase (`aal2`) untuk mengubah uang, staf, dan profil toko; kitchen tidak (2026-12-30, ADR 0007 dan 0008, §8) |
+| Faktor kedua | Owner wajib TOTP Supabase (`aal2`) untuk mengubah uang, staf, produk dan varian, jadwal order, dan profil toko; kitchen tidak (2026-12-31, ADR 0007 sampai 0009, §8) |
 | Foto | Di-upload lewat API Go ke Supabase Storage dengan secret key server; bucket `products` publik dan `payment-proofs` privat; path dicatat di `uploads` (2026-12-03, ADR 0002, §9.10) |
 
 ### Default yang dipakai (bisa diubah di CMS)

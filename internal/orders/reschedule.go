@@ -321,7 +321,7 @@ func preview(moved []RescheduledOrder) ReschedulePreview {
 //
 // Sent twice with one idempotency key, it moves once and answers what it did,
 // with the orders' status and payments as they are by then.
-// Owner only.
+// Owner only, with a second factor.
 func (a *Admin) Reschedule(ctx context.Context, req RescheduleRequest) ([]RescheduledOrder, error) {
 	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionCreate)
 	if err != nil {

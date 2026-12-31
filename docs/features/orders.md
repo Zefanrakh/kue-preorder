@@ -74,7 +74,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 - `CustomerOrderService`: pelanggan yang masuk dengan WhatsApp.
 - `OrderAdminService`:
   - semua staf: daftar, detail, langkah produksi, `GetPaymentProofUrl`;
-  - hanya owner: pembayaran manual, pembatalan, dan jadwal ulang (§8). Yang mengubah uang butuh faktor kedua: pembayaran manual, pembatalan, mencatat refund, dan mencatat jawaban jadwal ulang (ADR 0007).
+  - hanya owner: pembayaran manual, pembatalan, dan jadwal ulang (§8). Yang butuh faktor kedua: pembayaran manual, pembatalan, mencatat refund, memindahkan order, dan mencatat jawaban jadwal ulang (ADR 0007, 0009). Pratinjau dan teks pesannya tidak.
 
 ## Peta kode
 
@@ -143,6 +143,7 @@ go test -race -tags=integration ./internal/orders/... ./cmd/api/          # butu
 
 ## Changelog
 
+- 2026-12-31 · #120 · `RescheduleOrders` butuh faktor kedua, lewat registry izin (#119, ADR 0009).
 - 2026-12-30 · #116 · Pembayaran manual, pembatalan, refund, dan jawaban jadwal ulang yang dicatat owner butuh faktor kedua, lewat registry izin (#106, ADR 0007).
 - 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #100 · Waktu menjawab jadwal ulang dibaca dari setelan jadwal (`scheduling.Settings.RescheduleAnswerHours`) saat pesan pertama dibuat; konstanta `RescheduleAnswerWithin` dihapus; batas menjawab tidak pernah lewat dari mulai produksi tanggal baru, untuk semua pesanan (#99).
