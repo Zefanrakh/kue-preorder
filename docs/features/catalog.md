@@ -33,7 +33,7 @@ Tabel dan aturan skema di §9.3 (migrasi `00003_catalog.sql`). Yang perlu diinga
 
 ## Akses
 
-- `kuepreorder.catalog.v1.CatalogAdminService` (staf, §8): owner mengelola produk, varian, harga, supplier, kemasan, dan profil toko (`UpdateShopProfileSettings`). Membuat varian, mengubah harga, dan mengubah profil toko butuh faktor kedua (ADR 0007, 0008); owner dan kitchen mengelola komponen, bahan, dan resep (termasuk `FitPreview`); semua staf boleh membaca.
+- `kuepreorder.catalog.v1.CatalogAdminService` (staf, §8): owner mengelola produk, varian, harga, supplier, kemasan, dan profil toko (`UpdateShopProfileSettings`). Mengubah produk, membuat dan mengubah varian, mengubah harga, dan mengubah profil toko butuh faktor kedua (ADR 0007 sampai 0009); owner dan kitchen mengelola komponen, bahan, dan resep (termasuk `FitPreview`); semua staf boleh membaca.
 - `kuepreorder.catalog.v1.StorefrontService` (publik): `ListShopProducts`, `GetShopProduct`, `GetShopProfile`, tanpa login dan boleh di-cache CDN 1 menit (`cacheable` di `cmd/api/main.go`).
 
 ## Peta kode
@@ -88,6 +88,7 @@ go test -race -tags=integration ./internal/catalog/...   # butuh Docker
 
 ## Changelog
 
+- 2026-12-31 · #120 · `UpdateProduct` dan `UpdateVariant` butuh faktor kedua, lewat registry izin (#119, ADR 0009).
 - 2026-12-30 · #118 · `CreateVariant` dan `UpdateShopProfile` butuh faktor kedua, lewat registry izin (#117, ADR 0008).
 - 2026-12-24 · #103 · Otorisasi lewat `identity.Authorize` dan registry izin, menggantikan `authorize` milik modul ini; siapa boleh apa tidak berubah (M5.11, #102, ADR 0006).
 - 2026-12-23 · #97 · `CreateProduct`/`UpdateProduct` memeriksa foto dan menyimpan produk dalam satu transaksi (`NewService` menerima `Transactor`), supaya pembersihan foto tidak menghapus foto yang sedang dipasang; `Reader.ProductPhotosInUse` untuk `media.InUse` (#96, ADR 0005).

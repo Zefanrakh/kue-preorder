@@ -108,7 +108,7 @@ where u.id = m.auth_user_id and m.email = '';
 
 ### Faktor kedua untuk owner
 
-Mengubah uang, staf, dan profil toko butuh kode dari aplikasi autentikator (§8 `docs/architecture.md`, ADR 0007 dan 0008). Lakukan **segera setelah akun owner dibuat, sebelum go-live**: selama akun itu belum punya faktor, siapa pun yang tahu kata sandinya bisa mendaftarkan HP-nya sendiri.
+Mengubah uang, staf, produk, varian, jadwal order, dan profil toko butuh kode dari aplikasi autentikator (§8 `docs/architecture.md`, ADR 0007 sampai 0009). Lakukan **segera setelah akun owner dibuat, sebelum go-live**: selama akun itu belum punya faktor, siapa pun yang tahu kata sandinya bisa mendaftarkan HP-nya sendiri.
 
 1. Di dashboard Supabase, Authentication → Multi-Factor, pastikan TOTP menyala. Kerjakan langkah berikutnya **sebelum** CAPTCHA dinyalakan di Supabase (#107), karena perintah di bawah tidak bisa mengirim token CAPTCHA.
 2. Siapkan aplikasi autentikator di HP owner, misalnya Google Authenticator.
