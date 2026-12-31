@@ -74,7 +74,7 @@ Tabel di §9.6; pembayaran ada di ledger `payments` (§9.8). Yang perlu diingat 
 - `CustomerOrderService`: pelanggan yang masuk dengan WhatsApp.
 - `OrderAdminService`:
   - semua staf: daftar, detail, langkah produksi, `GetPaymentProofUrl`;
-  - hanya owner: pembayaran manual, pembatalan, dan jadwal ulang (§8). Yang butuh faktor kedua: pembayaran manual, pembatalan, mencatat refund, memindahkan order, dan mencatat jawaban jadwal ulang (ADR 0007, 0009). Pratinjau dan teks pesannya tidak.
+  - hanya owner: pembayaran manual, pembatalan, dan jadwal ulang (§8). Yang butuh faktor kedua: pembayaran manual, pembatalan, mencatat refund, memindahkan order, dan mencatat jawaban jadwal ulang (ADR 0007, 0009). Pratinjau dan teks pesannya tidak, padahal pesan pertama memulai waktu pelanggan untuk menjawab (ADR 0009, menunggu keputusan).
 
 ## Peta kode
 

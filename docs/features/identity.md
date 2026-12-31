@@ -9,7 +9,7 @@
   - Perubahan staf memeriksa ulang izin pemanggil setelah kunci diambil (Traps 2).
   - RPC baru membuat test merah sampai didaftarkan (Traps 3).
   - Faktor kedua baru melindungi setelah owner mendaftarkan faktornya sendiri (Traps 5).
-- **Menunggu keputusan:** tidak ada.
+- **Menunggu keputusan:** apakah membuka pesan jadwal ulang (`GetRescheduleMessages`, yang memulai waktu pelanggan untuk menjawab) dan `schedule_settings.update` juga wajib faktor kedua (ADR 0009).
 
 ## Tujuan
 

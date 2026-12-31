@@ -37,10 +37,10 @@ func notWaiting(code string) error {
 // MoveMessages returns the apology for the last move of each order, by its
 // code. The first message for a move starts the customer's time to answer,
 // the tenant's RescheduleAnswerHours (scheduling.Settings, #99); asked again,
-// it keeps that deadline, so
-// the same words go out however often the owner taps. An order whose move
-// has an answer, or that was never moved, refuses them all. Owner only, like
-// the move.
+// it keeps that deadline, so the same words go out however often the owner
+// taps. An order whose move has an answer, or that was never moved, refuses
+// them all. Owner only, without the second factor the move asks for
+// (ADR 0009).
 func (a *Admin) MoveMessages(ctx context.Context, codes []string) ([]MoveMessage, error) {
 	p, err := identity.Authorize(ctx, a.principals, identity.ModuleReschedules, identity.ActionRead)
 	if err != nil {
