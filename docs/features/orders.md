@@ -20,7 +20,7 @@
   - `proof_path` dicek lewat `media`, bukan dari format (Traps 2).
   - Jadwal order hanya berubah lewat `Admin.Reschedule`, dan hanya lebih lambat (Traps 3).
   - Pembayaran `pending` tidak selalu tagihan: refund terutang juga `pending` (Traps 4).
-- **Menunggu keputusan:** tidak ada.
+- **Menunggu keputusan:** apakah membuka pesan jadwal ulang (`GetRescheduleMessages`) juga wajib faktor kedua, karena pesan pertama memulai waktu pelanggan untuk menjawab (ADR 0009).
 
 ## Tujuan
 
